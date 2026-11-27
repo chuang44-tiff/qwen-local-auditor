@@ -71,6 +71,11 @@ QA_CONFIG="${QWEN_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/qwen-agent/config}"
 # exported QWEN_PLAN etc. is dropped before the file is read, so Config.example's
 # KEY="${KEY:-value}" style reads the file's value, and none of the four reaches a child.
 unset QWEN_PLAN QWEN_ADVISOR QWEN_RESCUE QWEN_CONFIRM
+# The three pin names are taken from the ENVIRONMENT HERE, before the file is eval'd,
+# and applied after it (see "env pins" below the defaults): the config file is shell,
+# and one that could name these three could also clear them -- and a pin a config file
+# can switch off pins nothing.
+_QA_CHILD="${QA_TEAM_CHILD:-}"; _QA_PIN_CMD="${QA_PIN_TEST_CMD:-}"; _QA_PIN_WT="${QA_PIN_TEST_WORKTREES:-}"
 if [ -f "$QA_CONFIG" ] && [ -r "$QA_CONFIG" ]; then
   # CRs stripped first: a config saved by a Windows editor would otherwise leave
   # a trailing \r on every value (and a URL that silently never connects).
@@ -81,9 +86,14 @@ fi
 CFG_PLAN="${QWEN_PLAN:-}"; CFG_ADVISOR="${QWEN_ADVISOR:-}"; CFG_RESCUE="${QWEN_RESCUE:-}"
 unset QWEN_PLAN QWEN_ADVISOR QWEN_RESCUE QWEN_CONFIRM
 # Under an --until-done supervisor the loop owns every Claude call and hands each round
-# its settings as typed flags; a round must not read the config on top of that.
+# its settings as typed flags; a round must not read the config on top of that. A pinned
+# build-team child (QA_TEAM_CHILD, taken from the environment above the eval) gets the
+# same blanking: it runs no Claude call the config names, only the typed ones. All three
+# are read by name (indirection), so the disable below has to cover them as the ONE
+# command it attaches to -- keep the three assignments inside this if, not on a line of
+# their own, or two of them go back to warning SC2034.
 # shellcheck disable=SC2034
-if [ "${QA_SUPERVISED:-}" = 1 ]; then CFG_PLAN=""; CFG_ADVISOR=""; CFG_RESCUE=""; fi
+if [ "${QA_SUPERVISED:-}" = 1 ] || [ "${_QA_CHILD:-}" = 1 ]; then CFG_PLAN=""; CFG_ADVISOR=""; CFG_RESCUE=""; fi
 # Native Windows Python defaults to cp1252 for files and pipes; model output is UTF-8.
 export PYTHONUTF8=1
 
@@ -133,6 +143,8 @@ TOOLS=""            # --allowed-tools : GRANTS permission, does not restrict
 TOOLS_EXPLICIT=0
 TOOLSET=""          # --tools         : RESTRICTS the available built-in set
 TOOLSET_EXPLICIT=0
+TOOLSET_TYPED=""    # the TYPED --toolset value (--read-only sets TOOLSET_EXPLICIT too, so
+                    #                   a pin that needs the parent's own toolset asks for this)
 DISALLOWED=""       # --disallowedTools: HIDES tools from the model, grant or no grant
 READ_ONLY_FLAG=0    # --read-only given (refused with --test)
 WRITE_MODE=0       # --write     : allow Edit/Write
@@ -146,6 +158,28 @@ NO_SUBAGENTS=0      # --no-subagents : forces SUBAGENTS off, beating the env, th
                     #                  file and default depth alike
 WEB_TYPED=""        # --web was TYPED (a config QWEN_WEB=1 never counts: beating it is --no-web's job)
 SUBAGENTS_TYPED=""  # name of the first typed --subagents* flag (the value names it in the refusal)
+
+# ------------------------------------------------------------------- env pins
+# Applied HERE, after the config file was eval'd above and after the config's own
+# QWEN_* were read: what a pin forces must not be negotiable by the machine's config
+# file. The three names were taken from the environment before that eval (above), so
+# a config cannot switch a pin off by naming it either.
+#   QA_TEAM_CHILD=1  a build-team child: exactly as if --no-subagents and --no-web
+#                    had been typed -- the same force points, so neither the depth
+#                    block, the env nor the config can bring Task or WebFetch back --
+#                    plus no Claude call the config names: the CFG_PLAN/CFG_ADVISOR/
+#                    CFG_RESCUE blanking rides on the QA_SUPERVISED guard above the
+#                    defaults, so such a call happens only when typed.
+#   QA_PIN_TEST_CMD / QA_PIN_TEST_WORKTREES
+#                    the test command and the worktree root the parent chose,
+#                    beating QWEN_TEST_CMD / QWEN_TEST_WORKTREES. qwen-test.sh
+#                    applies the same pair after ITS config eval, so a child that
+#                    calls qwen-test directly resolves exactly what this run pinned.
+if [ "${_QA_CHILD:-}" = 1 ]; then NO_WEB=1; NO_SUBAGENTS=1; fi
+[ -n "${_QA_PIN_CMD:-}" ] && QWEN_TEST_CMD="$_QA_PIN_CMD"
+[ -n "${_QA_PIN_WT:-}" ] && QWEN_TEST_WORKTREES="$_QA_PIN_WT"
+unset _QA_CHILD _QA_PIN_CMD _QA_PIN_WT
+
 BROWSER=0           # --browser : a real browser through the Playwright MCP server (role tester implies it)
 HEADED=0            # --headed      : --browser with a visible window (implies --browser)
 BROWSER_EVAL=0      # --browser-eval: add mcp__playwright__browser_evaluate (implies --browser)
@@ -231,6 +265,9 @@ TEST_NO_CMD=0       # --test-no-cmd : --test's fence without qwen-test (internal
                     #                 with no `test` check in the checklist)
 TEST_REPO=""        # --test-repo : the repo whose tests run (default: the -C dir)
 TEST_WT=""
+CONFINED=0          # --confined : the build-team child launcher mode (see --confined setup)
+CONFINED_QT=0       # --confined AND Bash(qwen-test:*) among the grants: the child may run qwen-test
+CONFINE_SRC=""      # the -C directory, realpath'd: where a confined child's tests run (in place)
 ROLE_VARIANT=""     # --role-variant NAME : the NAME variant of the built-in -r role (auditor/coder: deep)
 NUDGE=0             # --subagents-nudge   : --subagents plus a section on when and how to delegate
 PUSH=0              # --subagents-push    : --subagents plus a section that makes delegation
@@ -363,6 +400,15 @@ EXECUTION  (the DEFAULT never writes your tree — mutation must be asked for; s
                        (--restricted, dontAsk, the same refusals) without
                        qwen-test: no Bash, no worktree, no QWEN_TEST_CMD needed.
       --test-repo DIR  Repo whose tests run (default: the -C directory).
+      --confined       Launcher mode for a build-team child agent: needs
+                       --toolset, and every -t entry must be Read, Glob, Grep, an
+                       Edit(//path...) rule or exactly Bash(qwen-test:*) --
+                       anything else is refused. Always claude --restricted, with
+                       the permission mode fixed to dontAsk. With the qwen-test
+                       grant the child gets the --test env and the same fence note,
+                       and runs the suite in place in the -C directory: no worktree
+                       is made and none is prepared. Not with --test,
+                       --test-no-cmd, -w, --all-tools, --unrestricted.
       --all-tools      No toolset restriction at all: every built-in, including
                        Bash and Write, plus any configured MCP servers. This is
                        the widest setting; a warning is printed. Costs many
@@ -1159,7 +1205,7 @@ while [ $# -gt 0 ]; do
     --list-roles)         list_roles; exit 0 ;;
     -o|--out)             need_arg "$1" $(($#-1)); OUT="$2"; shift 2 ;;
     -t|--tools)           need_arg "$1" $(($#-1)); TOOLS="$2"; TOOLS_EXPLICIT=1; shift 2 ;;
-    --toolset)            need_arg "$1" $(($#-1)); TOOLSET="$2"; TOOLSET_EXPLICIT=1
+    --toolset)            need_arg "$1" $(($#-1)); TOOLSET="$2"; TOOLSET_EXPLICIT=1; TOOLSET_TYPED="$2"
                           # 'none' MEANS THE EMPTY TOOLSET; inside a list it would
                           # be silently dropped (or read as a tool literally named
                           # 'none'), so it only means something on its own.
@@ -1189,6 +1235,7 @@ while [ $# -gt 0 ]; do
     --test)               TEST_MODE=1; shift ;;
     --test-no-cmd)        TEST_MODE=1; TEST_NO_CMD=1; shift ;;
     --test-repo)          need_arg "$1" $(($#-1)); TEST_REPO="$2"; shift 2 ;;
+    --confined)           CONFINED=1; shift ;;
     --all-tools|--unrestricted) ALL_TOOLS=1; shift ;;
     --strict-mcp)         STRICT_MCP=1; STRICT_MCP_EXPLICIT=1; shift ;;
     --mcp-config)         need_arg "$1" $(($#-1))
@@ -2382,7 +2429,7 @@ if [ "$TEST_MODE" -eq 1 ]; then
   # the fence: refuse it here (before the write warning below can print it).
   [ "$PERM_MODE_EXPLICIT" -eq 1 ] && { die "--test cannot be combined with --permission-mode: --test fixes the permission mode to dontAsk (got '$PERM_MODE'); drop --permission-mode"; exit $QA_USAGE; }
   PERM_MODE="dontAsk"
-elif [ "$PROBING" -eq 1 ]; then
+elif [ "$PROBING" -eq 1 ] || [ "$CONFINED" -eq 1 ]; then
   PERM_MODE="dontAsk"               # the grants below are the whole fence, as under --test
 elif [ "$WRITE_MODE" -eq 1 ] && [ -z "$PERM_MODE" ]; then
   PERM_MODE="acceptEdits"
@@ -2436,6 +2483,90 @@ case "$RECORD" in ''|/*|[A-Za-z]:*) ;; *) RECORD="$PWD/$RECORD" ;; esac
 if [ -n "$WORKDIR" ]; then
   [ -d "$WORKDIR" ] || { die "--cd: not a directory: $WORKDIR"; exit $QA_USAGE; }
   cd -- "$WORKDIR" || { die "--cd failed: $WORKDIR"; exit $QA_USAGE; }
+fi
+
+# ---------------------------------------------------------- --confined setup
+# The launcher mode for a build-team CHILD agent: the parent chose the toolset and
+# the grants, and this run may not go past either of them. --test builds a fence of
+# its own (its own toolset, its own grants, a throwaway worktree), -w detaches the
+# process, and --all-tools takes the fence away: all three contradict a confined
+# run, so they are refused rather than quietly rearranged.
+#
+# The one text the two fenced modes share. Without it the fence is invisible to the
+# model: it burns turns on the cat, grep, find and git calls the permission system
+# denies. --test appends it below (its own variant when there is no command at all),
+# and --confined appends the very same words when it grants qwen-test.
+# shellcheck disable=SC2016  # the backticks are literal prompt text, not command substitution
+_QA_FENCE_NOTE='Your only shell command is `qwen-test [SELECTOR]`, run with the Bash tool (it is a command, not a tool). Every other Bash command is denied and wastes a turn. Instead of cat/head/tail use Read; instead of grep/rg use Grep; instead of find/ls use Glob. You cannot run git, python, pip, env or which. To check a change, run its test with qwen-test.'
+# confined_check_grants LIST: die on the first entry of a comma-separated grant list
+# that a confined child must not be handed, and set CONFINED_QT when the qwen-test
+# grant is among them. The three read tools; an Edit rule scoped to an absolute path (a
+# bare Edit is Edit ANYWHERE), and Bash narrowed to qwen-test and nothing else. A rule
+# path is //POSIX-form, which is how Claude Code matches an absolute one, it has to
+# close, and the path has to be there -- checked by stripping the quoted prefix and
+# suffix, since a case pattern cannot carry a closing paren in a way bash reads as
+# literal. No trimming and no case fold: an entry is taken exactly as typed, spaces
+# included. Run from the --confined setup AND again at the last gate before claude is
+# handed the list, because everything between the two is free to append to TOOLS.
+# The second argument, given only by the last gate, is a tool prefix THIS script wires
+# in itself (the qla_msg server's tools, appended when the run really has an inbox): a
+# confined child that cannot answer its parent is not a usable child, and a caller
+# cannot put such a name in the list anyway -- the early call takes no exemption.
+confined_check_grants() {  # LIST [launcher-owned-tool-prefix]
+  local _list="${1:+$1,}" _g _p _ok _may="${2:-}"
+  while [ -n "$_list" ]; do
+    _g="${_list%%,*}"
+    _list="${_list#*,}"
+    _ok=1
+    case "$_g" in
+      Read|Glob|Grep) ;;
+      'Bash(qwen-test:*)') CONFINED_QT=1 ;;
+      'Edit(//'*)
+        _p="${_g%")"}"                      # it has to close: strip the trailing paren
+        [ "$_p" != "$_g" ] || _ok=0         # (unchanged means there was none)
+        _p="${_p#"Edit(//"}"                # and the path has to be there
+        [ -n "$_p" ] || _ok=0 ;;
+      *) # the launcher's own tool, when this caller of the gate allows for it
+        if [ -z "$_may" ] || [ "${_g#"$_may"}" = "$_g" ]; then _ok=0; fi ;;
+    esac
+    [ "$_ok" -eq 1 ] || { die "--confined: grant '$_g' is not allowed (only Read, Glob, Grep, an Edit(//path...) rule and Bash(qwen-test:*))"
+                          exit $QA_USAGE; }
+  done
+}
+if [ "$CONFINED" -eq 1 ]; then
+  [ "$TEST_MODE" -eq 1 ] && { die "--confined cannot be combined with --test/--test-no-cmd: --confined is itself a fence and runs the tests in place, where --test builds its own and runs them in a worktree"; exit $QA_USAGE; }
+  [ "$BG" -eq 1 ] && { die "--confined cannot be combined with -w: a confined run is the build team's own child process, and a detached one outlives the parent that fenced it"; exit $QA_USAGE; }
+  [ "$ALL_TOOLS" -eq 1 ] && { die "--confined cannot be combined with --all-tools/--unrestricted: --confined IS the fence and those take it away"; exit $QA_USAGE; }
+  # The child's toolset is the parent's decision, TYPED as --toolset. TOOLSET_EXPLICIT
+  # is not enough: --read-only sets it too (it is the explicit form of the default
+  # toolset), and a toolset this script picked is not one the parent chose. Blank is
+  # not a toolset either -- an empty --tools would leave claude's WHOLE default built-in
+  # set in play with only the grants fenced, the opposite of this mode -- while 'none'
+  # is the maximally restricted one and stays valid (it empties TOOLSET, not this).
+  case "$TOOLSET_TYPED" in
+    *[![:space:]]*) ;;
+    *) die "--confined needs --toolset"; exit $QA_USAGE ;;
+  esac
+  # The grants, checked where the message can still name the entry. The same check runs
+  # again at the last gate (see confined_check_grants and the argv build below): the
+  # --web/--subagents blocks and --browser all append to TOOLS after this point, and the
+  # list claude is handed has to be one the child cannot climb out of.
+  CONFINED_QT=0
+  confined_check_grants "$TOOLS"
+  # Where a confined child's tests run: this directory, the -C one, in its physical
+  # spelling. SOURCE and WORKTREE name the SAME tree, so testrun.py syncs a tree
+  # onto itself and no wt-* worktree is ever made (nothing is prepared, and nothing
+  # is cleaned up: the child edited the tree it was given, in place).
+  CONFINE_SRC="$(pwd -P)"
+  command -v cygpath >/dev/null 2>&1 && CONFINE_SRC="$(cygpath -u "$CONFINE_SRC")"
+  # The same fence note a --test run gets, appended after the role and any -s text.
+  # Only when there is a command to fence the run down to: with no qwen-test grant
+  # the child has no Bash grant either, and the note would name a command it lacks.
+  if [ "$CONFINED_QT" -eq 1 ]; then
+    if [ -n "$SYSTEM" ]; then SYSTEM="$SYSTEM
+
+$_QA_FENCE_NOTE"; else SYSTEM="$_QA_FENCE_NOTE"; fi
+  fi
 fi
 
 # shellcheck disable=SC2329  # invoked via trap
@@ -2539,9 +2670,9 @@ if [ "$TEST_MODE" -eq 1 ]; then
   TEST_REPO="${TEST_REPO:-$PWD}"
   # The fence is invisible to the model: without this it burns turns on cat,
   # grep, find and git calls the permission system denies. Every role, every
-  # --test run; appended after the role text and any -s text.
-  # shellcheck disable=SC2016  # the backticks are literal prompt text, not command substitution
-  _fence_note='Your only shell command is `qwen-test [SELECTOR]`, run with the Bash tool (it is a command, not a tool). Every other Bash command is denied and wastes a turn. Instead of cat/head/tail use Read; instead of grep/rg use Grep; instead of find/ls use Glob. You cannot run git, python, pip, env or which. To check a change, run its test with qwen-test.'
+  # --test run; appended after the role text and any -s text. The words are the
+  # ones --confined shares (see _QA_FENCE_NOTE above the --confined setup).
+  _fence_note="$_QA_FENCE_NOTE"
   # --test-no-cmd has no shell at all. Nothing this run reads may name a command it
   # does not have: the coder role already drops its qwen-test bullet for this flag
   # (see builtin_role), and the note states the same without naming one either.
@@ -2722,6 +2853,19 @@ fi
 # file at the top of this script, and this block is the only place that names
 # WebFetch -- forcing off at this last gate keeps the tool out of every list.
 [ "$NO_WEB" -eq 1 ] && WEB_MODE=0
+# A confined run's grant list is the parent's, checked as a whole: QWEN_WEB from the env
+# or the config file (or a typed --web) would have WebFetch appended to it by the block
+# below, and that is a grant nobody vetted. Web access comes off at this same last gate.
+# A typed --web is answered where it can still be heard (die, not note: -q must not hide
+# a switch this run does not honour); the implied one gets a note.
+if [ "$CONFINED" -eq 1 ] && [ "$WEB_MODE" -eq 1 ]; then
+  if [ -n "$WEB_TYPED" ]; then
+    die "--confined drops --web: the -t list IS the grant list, and WebFetch is not in it"
+  else
+    note "confined: no WebFetch (--web/QWEN_WEB would widen the validated -t grant list)"
+  fi
+  WEB_MODE=0
+fi
 # Web access is opt-in (--web / QWEN_WEB=1): nothing above ever names WebFetch,
 # so by default no role, no --write run and no --test run reaches the web at all.
 # --web adds ONLY WebFetch -- never WebSearch, which is a server-side tool that
@@ -2752,6 +2896,21 @@ fi
 # SUBAGENTS=1 implied at the depth block is set long before this line, and this
 # block is the only place that names Task -- forcing off here is final).
 [ "$NO_SUBAGENTS" -eq 1 ] && SUBAGENTS=0
+# The same for Task, for the same reason: default depth sets SUBAGENTS=1 long before
+# this line (as does QWEN_SUBAGENTS=1 in the env or the config file), and the block
+# below names Task in both lists and tells the model to delegate. A confined run has the
+# grants it was given, so the implied Task never rides along -- and the push/nudge
+# delegation text goes with it, which would otherwise send the child looking for a tool
+# the fence did not grant. (QA_TEAM_CHILD pins both off at their own force points, so a
+# build team's child never arrives here with them on.)
+if [ "$CONFINED" -eq 1 ] && [ "$SUBAGENTS" -eq 1 ]; then
+  if [ -n "$SUBAGENTS_TYPED" ]; then
+    die "--confined drops $SUBAGENTS_TYPED: the -t list IS the grant list, and Task is not in it"
+  else
+    note "confined: no Task (default depth's --subagents would widen the validated -t grant list)"
+  fi
+  SUBAGENTS=0; PUSH=0; NUDGE=0
+fi
 # Task subagents (--subagents / QWEN_SUBAGENTS=1, also set by default depth): each one is another
 # concurrent request against the same server, too much for a small GPU. A
 # subagent inherits this run's tool restrictions and grants (and --restricted
@@ -3759,6 +3918,15 @@ PY
   fi
 fi
 
+# The last gate on a confined run's grants. --web and --subagents are forced off above,
+# but TOOLS is appended to in more than one place (the Playwright tools, the desktop
+# command, the advisor's ask tool, the probe's whole shell), and the list claude is
+# handed must be one the child cannot climb out of -- so the check the --confined setup
+# ran runs again here, on the list exactly as it is going out the door. The one name it
+# lets through is the qla_msg server this script wires in itself two blocks above: a
+# confined child still has to be able to answer the parent that launched it.
+[ "$CONFINED" -eq 1 ] && confined_check_grants "$TOOLS" mcp__qla_msg__
+
 # --------------------------------------------------- build the claude argv
 if [ "$INTERACTIVE" -eq 1 ]; then
   # No -p/--print, and none of the flags a headless run needs a fence for: no
@@ -3818,7 +3986,7 @@ else
   [ "$STRICT_MCP" -eq 1 ] && CLAUDE_ARGV+=(--strict-mcp-config)
   [ -n "$SYSTEM" ]    && CLAUDE_ARGV+=(--append-system-prompt "$SYSTEM")
   [ -n "$PERM_MODE" ] && CLAUDE_ARGV+=(--permission-mode "$PERM_MODE")
-  if [ "$TEST_MODE" -eq 1 ] || [ "$PROBING" -eq 1 ]; then CLAUDE_ARGV+=(--restricted); fi
+  if [ "$TEST_MODE" -eq 1 ] || [ "$PROBING" -eq 1 ] || [ "$CONFINED" -eq 1 ]; then CLAUDE_ARGV+=(--restricted); fi
   if [ "${#ADD_DIRS[@]}" -gt 0 ]; then
     for d in "${ADD_DIRS[@]}"; do CLAUDE_ARGV+=(--add-dir "$(native_path "$d")"); done
   fi
@@ -3860,16 +4028,31 @@ CHILD_ENV=(
 # reports after that answer starts one more turn, and the model's reply to it (a
 # postscript) replaces the answer as the result. Subagents run in the foreground.
 [ "$INTERACTIVE" -eq 1 ] || CHILD_ENV+=("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1")
-if [ "$TEST_MODE" -eq 1 ] && [ "$TEST_NO_CMD" -eq 0 ]; then
-  # The Bash tool must never cut qwen-test off before the test timeout does:
-  # qwen-test itself kills the test's process group at QWEN_TEST_TIMEOUT (600
-  # default), and gets a 60s margin on top for the worktree sync and teardown.
-  _qt="${QWEN_TEST_TIMEOUT:-600}"
+# The Bash tool's timeouts, in ms, for a run that may call qwen-test: the test's own
+# deadline plus a 60s margin (qwen-test kills the test's process group at
+# QWEN_TEST_TIMEOUT, 600 by default, and needs room for the sync and the teardown).
+# One formula for both modes that grant it, so they cannot drift apart.
+qwen_test_bash_ms() {
+  local _qt="${QWEN_TEST_TIMEOUT:-600}"
   case "$_qt" in ''|*[!0-9]*) _qt=600 ;; esac
-  _bash_ms=$(( _qt * 1000 + 60000 ))
+  printf '%s' "$(( _qt * 1000 + 60000 ))"
+}
+if [ "$TEST_MODE" -eq 1 ] && [ "$TEST_NO_CMD" -eq 0 ]; then
+  _bash_ms="$(qwen_test_bash_ms)"
   CHILD_ENV+=("QWEN_TEST_CMD=$QWEN_TEST_CMD" "QWEN_TEST_SOURCE=$TEST_REPO" "QWEN_TEST_WORKTREE=${TEST_WT:-<worktree>}"
               "BASH_DEFAULT_TIMEOUT_MS=$_bash_ms" "BASH_MAX_TIMEOUT_MS=$_bash_ms")
-  unset _qt _bash_ms
+  unset _bash_ms
+elif [ "$CONFINED" -eq 1 ] && [ "$CONFINED_QT" -eq 1 ]; then
+  # A --test run's child env, with the one difference the mode exists for: SOURCE and
+  # WORKTREE name the SAME directory, the -C one. qwen-test then finds the tree
+  # already in place -- no wt-* worktree under QWEN_TEST_WORKTREES, no --prepare
+  # call, and the unit's edits and its tests look at one and the same files. Without
+  # the qwen-test grant none of this is set: the child has no shell command to run,
+  # and an env naming one would only mislead it.
+  _bash_ms="$(qwen_test_bash_ms)"
+  CHILD_ENV+=("QWEN_TEST_CMD=${QWEN_TEST_CMD:-}" "QWEN_TEST_SOURCE=$CONFINE_SRC" "QWEN_TEST_WORKTREE=$CONFINE_SRC"
+              "BASH_DEFAULT_TIMEOUT_MS=$_bash_ms" "BASH_MAX_TIMEOUT_MS=$_bash_ms")
+  unset _bash_ms
 fi
 # Git Bash rewrites any argument that looks like a POSIX path when it starts a
 # native program: a prompt or a model id beginning with "/" would reach claude as

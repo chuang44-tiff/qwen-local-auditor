@@ -14,11 +14,20 @@ unset _src _dir
 _cfg="${QWEN_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/qwen-agent/config}"
 # Claude settings in the config are qwen-agent's; dropped before and after the read so no child sees them.
 unset QWEN_PLAN QWEN_ADVISOR QWEN_RESCUE QWEN_CONFIRM
+# The pin names come from the ENVIRONMENT, taken before the file is eval'd and applied
+# after it: the config is shell, and one that could name these could also clear them.
+_pin_cmd="${QA_PIN_TEST_CMD:-}"; _pin_wt="${QA_PIN_TEST_WORKTREES:-}"
 if [ -f "$_cfg" ] && [ -r "$_cfg" ]; then
   eval "$(tr -d '\r' < "$_cfg")"
 fi
 unset _cfg
 unset QWEN_PLAN QWEN_ADVISOR QWEN_RESCUE QWEN_CONFIRM
+# The pins, applied after the config was read (and taken from the environment before
+# it): qwen-agent.sh pins the same two the same way, so a child that ends up calling
+# qwen-test directly resolves exactly what the launcher pinned for it.
+[ -n "${_pin_cmd:-}" ] && QWEN_TEST_CMD="$_pin_cmd"
+[ -n "${_pin_wt:-}" ] && QWEN_TEST_WORKTREES="$_pin_wt"
+unset _pin_cmd _pin_wt
 # testrun.py reads these from the ENVIRONMENT; eval set shell variables only.
 # Export whatever the config defined (guard unset ones for set -u).
 [ -n "${QWEN_TEST_CMD:-}" ] && export QWEN_TEST_CMD
