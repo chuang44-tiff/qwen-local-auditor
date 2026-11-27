@@ -31,20 +31,29 @@ def _cmd(item, repo, timeout):
                        testrun._trim(out, DETAIL_BYTES) if status == "FAIL" else "")
 
 
-def run_checks(items, repo, *, test_cmd, timeout):
+def run_checks(items, repo, *, test_cmd, timeout, worktree=None):
+    """Run a task's checks; with worktree= given they run IN PLACE there (no worktree
+    is prepared or removed, and the test items read source=worktree=worktree), so a
+    part clone shows the tests its .git/info/exclude keeps out of a prepared one --
+    the judge's files among them. With worktree=None nothing about the old path moves:
+    one prepared worktree for all test items, cmd items in the repo."""
     results, wt = [], None
     try:
         for it in items:
             if it.kind == "none":
                 results.append(CheckResult(it.index, it.text, "UNVERIFIED", "no check given"))
             elif it.kind == "cmd":
-                results.append(_cmd(it, repo, timeout))
+                results.append(_cmd(it, repo if worktree is None else worktree, timeout))
             else:
-                if wt is None:
-                    wt = testrun.prepare(testrun.toplevel(repo))
+                if worktree is not None:
+                    source, run_wt = worktree, worktree
+                else:
+                    if wt is None:
+                        wt = testrun.prepare(testrun.toplevel(repo))
+                    source, run_wt = repo, wt
                 try:
-                    code, text = testrun.run_tests(shlex.split(it.arg), cmd=test_cmd, source=repo,
-                                                   worktree=wt, timeout=timeout, max_bytes=DETAIL_BYTES)
+                    code, text = testrun.run_tests(shlex.split(it.arg), cmd=test_cmd, source=source,
+                                                   worktree=run_wt, timeout=timeout, max_bytes=DETAIL_BYTES)
                 except ValueError as exc:
                     code, text = 1, "TEST %s ERROR: %s" % (it.arg, exc)
                 head, _, rest = text.partition("\n")
