@@ -417,6 +417,11 @@ class Swarm:
             argv += ["-t", u.grants]
         if u.web:
             argv.append("--web")
+        else:
+            # pin the capability off: the unit's own qwen-agent reads its host's
+            # config file, and a QWEN_WEB=1 line there must not hand WebFetch to a
+            # unit that did not ask for it (same for --no-subagents below)
+            argv.append("--no-web")
         if u.browser:
             # qwen-agent writes the Playwright MCP config for this itself and grants its
             # tools; a repair call resumes the same session, so it keeps its browser.
@@ -459,6 +464,12 @@ class Swarm:
                 argv.append("--subagents-push")
             elif "subagents" in u.deep:
                 argv.append("--subagents-nudge")
+        # Task is pinned off unless THIS call gets a subagent switch: a resumed
+        # (repair) call gets none today, so it is pinned off too -- and a
+        # QWEN_SUBAGENTS=1 in the host's config file never reaches a unit that
+        # did not ask for subagents
+        if resume or not ("subagents" in u.deep or "subagents_push" in u.deep):
+            argv.append("--no-subagents")
         if resume:
             argv += ["--resume", resume]
         return argv

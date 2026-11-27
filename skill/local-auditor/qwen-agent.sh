@@ -139,8 +139,13 @@ WRITE_MODE=0       # --write     : allow Edit/Write
 ALL_TOOLS=0         # --all-tools : no restriction at all (dangerous)
 WEB_MODE=0          # --web       : web access is opt-in (adds WebFetch only, never WebSearch)
 case "${QWEN_WEB:-}" in 1) WEB_MODE=1 ;; esac
+NO_WEB=0            # --no-web    : forces WEB_MODE off, beating the env and the config file
 SUBAGENTS=0         # --subagents : Task tool (default depth sets it) (each subagent is one more concurrent request)
 case "${QWEN_SUBAGENTS:-}" in 1) SUBAGENTS=1 ;; esac
+NO_SUBAGENTS=0      # --no-subagents : forces SUBAGENTS off, beating the env, the config
+                    #                  file and default depth alike
+WEB_TYPED=""        # --web was TYPED (a config QWEN_WEB=1 never counts: beating it is --no-web's job)
+SUBAGENTS_TYPED=""  # name of the first typed --subagents* flag (the value names it in the refusal)
 BROWSER=0           # --browser : a real browser through the Playwright MCP server (role tester implies it)
 HEADED=0            # --headed      : --browser with a visible window (implies --browser)
 BROWSER_EVAL=0      # --browser-eval: add mcp__playwright__browser_evaluate (implies --browser)
@@ -378,6 +383,10 @@ EXECUTION  (the DEFAULT never writes your tree — mutation must be asked for; s
                        request: leave it off on a small GPU. Depth turns it on --
                        every session gets it (opt-in again with --shallow).
                        (env QWEN_SUBAGENTS=1)
+      --no-web         Forces web access OFF even when QWEN_WEB=1 comes from the env or
+                       the config file: no WebFetch in any list. Refused with --web.
+      --no-subagents   Forces the Task tool OFF even when QWEN_SUBAGENTS=1 comes from the env
+                       or the config file, or under default depth. Refused with --subagents*/--deep.
       --toolset LIST   Passed to claude as --tools — the REAL restriction: it
                        removes every built-in tool you do not name. Overrides
                        --write/--all-tools. Default: '$TOOLSET_READONLY'.
@@ -1134,7 +1143,8 @@ while [ $# -gt 0 ]; do
   # the until-done refusals of the switches named here need no such repeat.
   case "$arg" in
     --probe=*|--probe-here=*|--keep-sandbox=*|--review-round=*|--deep=*|--subagents-nudge=*|\
-    --subagents-push=*|--shallow=*|--browser=*|--headed=*|--browser-eval=*)
+    --subagents-push=*|--shallow=*|--browser=*|--headed=*|--browser-eval=*|\
+    --no-web=*|--no-subagents=*)
       die "option ${arg%%=*} takes no value (got '$arg')"; exit $QA_USAGE ;;
   esac
   # support --opt=value
@@ -1161,10 +1171,12 @@ while [ $# -gt 0 ]; do
     --read-only)          TOOLSET="$TOOLSET_READONLY"; TOOLSET_EXPLICIT=1; READ_ONLY_FLAG=1
                           STRICT_MCP=1; STRICT_MCP_EXPLICIT=1; shift ;;
     --write)              WRITE_MODE=1; shift ;;
-    --web)                WEB_MODE=1; shift ;;
-    --subagents)          SUBAGENTS=1; shift ;;
-    --subagents-nudge)    SUBAGENTS=1; NUDGE=1; shift ;;
-    --subagents-push)     SUBAGENTS=1; PUSH=1; shift ;;
+    --web)                WEB_MODE=1; WEB_TYPED=1; shift ;;
+    --no-web)             NO_WEB=1; shift ;;
+    --subagents)          SUBAGENTS=1; [ -n "$SUBAGENTS_TYPED" ] || SUBAGENTS_TYPED=--subagents; shift ;;
+    --subagents-nudge)    SUBAGENTS=1; NUDGE=1; [ -n "$SUBAGENTS_TYPED" ] || SUBAGENTS_TYPED=--subagents-nudge; shift ;;
+    --subagents-push)     SUBAGENTS=1; PUSH=1; [ -n "$SUBAGENTS_TYPED" ] || SUBAGENTS_TYPED=--subagents-push; shift ;;
+    --no-subagents)       NO_SUBAGENTS=1; shift ;;
     --role-variant)       need_arg "$1" $(($#-1)); ROLE_VARIANT="$2"; shift 2 ;;
     --review-round)       REVIEW_ROUND=1; shift ;;
     --probe)              PROBE=1; PROBE_EXPLICIT=1; shift ;;
@@ -1315,6 +1327,25 @@ esac
 if [ "$SHALLOW" -eq 1 ] && [ "$DEEP" -eq 1 ]; then
   die "--shallow and --deep together: depth is on by default (drop --shallow) or you asked"
   die "for all of it by name (drop --deep) -- pick one"
+  exit $QA_USAGE
+fi
+# The force-off pins contradict a TYPED request for the same capability: one command
+# line cannot name Task/WebFetch by flag and pin it off. The env and the config file
+# are no contradiction -- beating them is what the pins exist for -- and neither is
+# the SUBAGENTS=1 that default depth implies (an implied part never causes a refusal).
+if [ "$NO_SUBAGENTS" -eq 1 ] && [ -n "$SUBAGENTS_TYPED" ]; then
+  die "--no-subagents cannot be combined with $SUBAGENTS_TYPED: the pin forces Task off,"
+  die "the flag asks for it -- pick one"
+  exit $QA_USAGE
+fi
+if [ "$NO_SUBAGENTS" -eq 1 ] && [ "$DEEP" -eq 1 ]; then
+  die "--no-subagents cannot be combined with --deep: --deep asks for the subagent push"
+  die "the pin forces off -- pick one"
+  exit $QA_USAGE
+fi
+if [ "$NO_WEB" -eq 1 ] && [ "$WEB_TYPED" = 1 ]; then
+  die "--no-web cannot be combined with --web: the pin forces WebFetch off,"
+  die "the flag asks for it -- pick one"
   exit $QA_USAGE
 fi
 # Plan / advisor / rescue: a typed flag wins for this run (both directions: "off" too),
@@ -1923,7 +1954,10 @@ if [ -n "$UNTIL_DONE" ]; then
       esac
     done
     [ "$_ud_v" -eq 1 ] || FWD+=(--role-variant deep)
-    [ "$_ud_n" -eq 1 ] || FWD+=(--subagents-push)
+    # --no-subagents (in FWD, so every round gets it too) outranks the implied
+    # push exactly as a typed delegation token does: the pin wins over default
+    # depth, and a round given both flags would refuse the pair and die.
+    [ "$_ud_n" -eq 1 ] || [ "$NO_SUBAGENTS" -eq 1 ] || FWD+=(--subagents-push)
     unset _ud_v _ud_n _ua
   fi
   # The rounds run shallow (the supervisor types --shallow and sets QWEN_DEPTH, so
@@ -2684,6 +2718,10 @@ $_probe_note"; else SYSTEM="$_probe_note"; fi
   die "WARNING: $_pf: this run has a shell (Bash) and edits inside a throwaway sandbox${PROBE_CWD:+ ($PROBE_CWD)}; the sandbox isolates against accidents, not against a hostile model"
 fi
 
+# --no-web wins over everything above it: WEB_MODE came from the env or the config
+# file at the top of this script, and this block is the only place that names
+# WebFetch -- forcing off at this last gate keeps the tool out of every list.
+[ "$NO_WEB" -eq 1 ] && WEB_MODE=0
 # Web access is opt-in (--web / QWEN_WEB=1): nothing above ever names WebFetch,
 # so by default no role, no --write run and no --test run reaches the web at all.
 # --web adds ONLY WebFetch -- never WebSearch, which is a server-side tool that
@@ -2710,6 +2748,10 @@ if [ "$WEB_MODE" -eq 1 ] && [ "$ALL_TOOLS" -eq 0 ]; then
   fi
 fi
 
+# --no-subagents wins over the env, the config file and default depth alike (the
+# SUBAGENTS=1 implied at the depth block is set long before this line, and this
+# block is the only place that names Task -- forcing off here is final).
+[ "$NO_SUBAGENTS" -eq 1 ] && SUBAGENTS=0
 # Task subagents (--subagents / QWEN_SUBAGENTS=1, also set by default depth): each one is another
 # concurrent request against the same server, too much for a small GPU. A
 # subagent inherits this run's tool restrictions and grants (and --restricted

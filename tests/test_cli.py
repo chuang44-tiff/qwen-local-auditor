@@ -1150,6 +1150,108 @@ def test_subagents_note_only_when_enabled(tmp_path, server):
     assert note not in (_sys_prompt(tmp_path, server, ["-r", "coder", "hi"]) or "")
 
 
+# ------------------------------------------------- --no-subagents / --no-web (the pins)
+# The hole the pins close: a QWEN_SUBAGENTS=1 or QWEN_WEB=1 line in the env or the
+# config file reached every session -- the launcher reads them right after sourcing
+# the config (lines ~141/143) -- and no flag could turn them back off. Each pin
+# forces its capability off whatever its source, and contradicts a typed request.
+
+def test_no_subagents_beats_config_qwen_subagents(tmp_path, server, fake):
+    cfg = tmp_path / "config"
+    cfg.write_text("QWEN_SUBAGENTS=1\n", encoding="utf-8")
+    extra = {"QWEN_CONFIG": posix(cfg)}
+    # --shallow keeps depth out of the way: the config line is the only thing here
+    # that can add Task -- and it really does (so it is the pin that removes it)
+    r = run(tmp_path, ["--shallow", "hi"], server, fake, extra=extra)
+    assert r.returncode == 0, r.stderr
+    argv, _ = record(tmp_path)
+    assert "Task" in flag(argv, "--tools").split(",")
+    assert "Task" in flag(argv, "--allowed-tools").split(",")
+    r = run(tmp_path, ["--no-subagents", "--shallow", "hi"], server, fake, extra=extra)
+    assert r.returncode == 0, r.stderr
+    argv, _ = record(tmp_path)
+    assert "Task" not in (flag(argv, "--tools") or "").split(",")
+    assert "Task" not in (flag(argv, "--allowed-tools") or "").split(",")
+
+
+def test_no_web_beats_env_qwen_web(tmp_path, server, fake):
+    # the env form this time: QWEN_WEB=1 exports in, WebFetch is in, the pin kicks it out
+    extra = {"QWEN_WEB": "1"}
+    r = run(tmp_path, ["--shallow", "hi"], server, fake, extra=extra)
+    assert r.returncode == 0, r.stderr
+    argv, _ = record(tmp_path)
+    assert "WebFetch" in flag(argv, "--allowed-tools").split(",")
+    r = run(tmp_path, ["--no-web", "--shallow", "hi"], server, fake, extra=extra)
+    assert r.returncode == 0, r.stderr
+    argv, _ = record(tmp_path)
+    assert "WebFetch" not in (flag(argv, "--tools") or "").split(",")
+    assert "WebFetch" not in (flag(argv, "--allowed-tools") or "").split(",")
+
+
+def test_no_subagents_beats_default_depth(tmp_path, server, fake):
+    # default depth (no --shallow) implies SUBAGENTS=1; the pin wins over that too.
+    # --dry-run prints the FIRST call's argv, so the assertion sees the call the
+    # depth block acts on, not the review round's resume of it.
+    r = run(tmp_path, ["--dry-run", "-r", "coder", "hi"], None, fake,
+            extra={"QWEN_DEPTH": ""})
+    assert r.returncode == 0, r.stderr
+    argv = _dry_argv(r)
+    assert "Task" in flag(argv, "--allowed-tools").split(",")
+    r = run(tmp_path, ["--no-subagents", "--dry-run", "-r", "coder", "hi"], None, fake,
+            extra={"QWEN_DEPTH": ""})
+    assert r.returncode == 0, r.stderr
+    argv = _dry_argv(r)
+    assert "Task" not in (flag(argv, "--tools") or "").split(",")
+    assert "Task" not in (flag(argv, "--allowed-tools") or "").split(",")
+
+
+@pytest.mark.parametrize("other", ["--subagents", "--subagents-nudge",
+                                   "--subagents-push", "--deep"])
+def test_no_subagents_refuses_typed_subagents_flags(tmp_path, server, fake, other):
+    # a typed request for Task contradicts the pin that forces it off -- the env and
+    # the config file are no contradiction (beating them is the pin's job)
+    r = run(tmp_path, ["--no-subagents", other, "hi"], server, fake)
+    assert r.returncode == 2, r.stdout + r.stderr
+    assert "--no-subagents" in r.stderr and other in r.stderr
+    assert not (tmp_path / "record.txt").exists()       # nothing ran
+
+
+def test_no_web_refuses_web(tmp_path, server, fake):
+    r = run(tmp_path, ["--no-web", "--web", "hi"], server, fake)
+    assert r.returncode == 2, r.stdout + r.stderr
+    assert "--no-web" in r.stderr and "--web" in r.stderr
+    assert not (tmp_path / "record.txt").exists()       # nothing ran
+
+
+def test_no_subagents_until_done_rounds_get_the_pin_not_the_push(tmp_path):
+    # The loop's own default-depth decomposition implies --subagents-push for the
+    # rounds; a typed pin outranks an implied part (and a round handed both flags
+    # would refuse the pair and die), exactly as the delegation tokens already do.
+    fakepy = tmp_path / "fakepy"
+    fakepy.write_text('#!/usr/bin/env bash\n[ "$1" = -c ] && exit 0\n'
+                      'for a in "$@"; do printf "ARG:%s\\n" "$a"; done > "$FAKE_RECORD"\n',
+                      encoding="utf-8", newline="\n")
+    fakepy.chmod(0o755)
+    r = run(tmp_path, ["--until-done", "t.md", "--no-subagents"], None, None,
+            extra={"QWEN_PYTHON": posix(fakepy), "QWEN_PREFLIGHT": "0", "QWEN_DEPTH": ""})
+    assert r.returncode == 0, r.stdout + r.stderr
+    argv, _ = record(tmp_path)
+    sep = argv.index("--")
+    assert "--no-subagents" in argv[sep + 1:]                # forwarded: every round is pinned
+    assert "--subagents-push" not in argv[sep + 1:]          # the implied push stepped aside
+    assert "--role-variant" in argv[sep + 1:]                # the rest of the decomposition stands
+
+
+@pytest.mark.parametrize("arg", ["--no-web=1", "--no-subagents=1"])
+def test_no_web_and_no_subagents_refuse_values(tmp_path, server, fake, arg):
+    # valueless switches: an '=value' would split into the switch plus an orphan
+    # value that reads like the prompt -- refused where the message names the flag
+    r = run(tmp_path, [arg, "hi"], server, fake)
+    assert r.returncode == 2, r.stdout + r.stderr
+    assert arg.split("=")[0] in r.stderr and "takes no value" in r.stderr
+    assert not (tmp_path / "record.txt").exists()       # nothing ran
+
+
 # ------------------------------------------------------------ --mcp-config / --toolset none
 
 def test_mcp_config_passes_file_and_strict(tmp_path, server, fake):

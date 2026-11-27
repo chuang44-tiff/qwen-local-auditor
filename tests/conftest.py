@@ -69,12 +69,18 @@ def _no_outer_watch_run_for_the_session():
     names = ("QWEN_WATCH_ACTIVITY", "QWEN_WATCH_PARENT",
              "QWEN_WATCH_CHILD", "QWEN_WATCH_CTX_WINDOW", "QWEN_WATCH_ID",
              "QWEN_INBOX", "QWEN_INBOX_DEFER",
+             "QWEN_MSG_DIR", "QWEN_MSG_SELF", "QWEN_MSG_TOOLS", "QWEN_MSG_PHASE",
+             "QWEN_ASKS_DIR", "QWEN_SHARE_MAX",
              "QA_ROLE")   # the ledger's run stamp and the advisor's recorded role:
                          # neither is the suite's -- a run started under an agent with
                          # -r would otherwise stamp its role into every ledger line.
-                         # The two messaging vars go the same way: they name an outer
-                         # run's inbox, and a launcher that found one inherited would
-                         # stream notes into the suite's own runs (spec 4.2/P5).
+                         # The messaging vars go the same way (inbox plus the msg dir
+                         # the launcher and the swarm export around it): they name an
+                         # outer run's inbox and message dirs, and units and supervisor
+                         # rounds inherit the pytest env wholesale (dict(os.environ,
+                         # ...)) -- an inherited name would leak where notes land and
+                         # trip the tests that assert a unit sees NO messaging env
+                         # (spec 4.2/P5).
     saved = {name: os.environ.get(name) for name in names}
     for name in names:
         os.environ.pop(name, None)

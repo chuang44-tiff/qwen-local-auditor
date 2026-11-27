@@ -123,6 +123,47 @@ def test_timeouts_effort_and_seats_follow_the_role(tmp_path, fake):
     assert max(int(n) for role, n in rows if role == "reader") <= 1      # web_seats=1
 
 
+def test_units_are_pinned_no_web_and_no_subagents_unless_they_ask(tmp_path, fake):
+    # every unit's qwen-agent reads its host's config file on its own, so a
+    # QWEN_WEB=1 / QWEN_SUBAGENTS=1 line there used to reach every unit: _argv
+    # pins both off unless the unit asked for that capability on THIS call
+    wf = workflow(tmp_path)
+    wf.fan_out("work", "worker", items(1), prompt, echo_parse)
+    wf.fan_out("read", "reader", items(1), prompt, echo_parse)
+    by = {pathlib.Path(a[a.index("-C") + 1]).name: a for a in calls(fake)}
+    # the plain fence-none worker: both capabilities pinned off
+    assert "--no-web" in by["work-1"] and "--no-subagents" in by["work-1"]
+    assert "--web" not in by["work-1"] and "--subagents-nudge" not in by["work-1"]
+    # the web-fence reader asked for both: web by fence, subagents by depth --
+    # no pin rides along on what the unit asked for
+    assert "--web" in by["read-1"] and "--no-web" not in by["read-1"]
+    assert "--subagents-nudge" in by["read-1"] and "--no-subagents" not in by["read-1"]
+    # a fence-none role whose deep list names "subagents": the pin steps aside for
+    # the nudge, while web -- which deep did not ask for -- stays pinned off
+    wf = workflow(tmp_path, deep=["worker"])
+    wf.fan_out("deep", "worker", items(1), prompt, echo_parse)
+    by = {pathlib.Path(a[a.index("-C") + 1]).name: a for a in calls(fake)}
+    assert "--subagents-nudge" in by["deep-1"] and "--no-subagents" not in by["deep-1"]
+    assert "--no-web" in by["deep-1"]
+
+
+def test_pinned_repair_call_gets_no_subagents_too(tmp_path):
+    # a resumed (repair) call gets none of the subagent switches today -- so the
+    # pin must ride along on it too, and --no-web on every non-web call as well
+    run = tmp_path / "run"
+    run.mkdir(exist_ok=True)
+    s = swarm.Swarm([sys.executable, str(FAKE)], run, seats=2, timeout=60, backoff=0)
+    u = swarm.Unit("a", pathlib.Path("r.md"), "p")
+    u.deep = ("subagents",)
+    first = s._argv(u, "p.md", 60)
+    assert "--subagents-nudge" in first and "--no-subagents" not in first
+    assert "--no-web" in first and "--web" not in first
+    repair = s._argv(u, "p.md", 60, resume="sess-1")
+    assert "--no-subagents" in repair and "--subagents-nudge" not in repair
+    assert "--no-web" in repair
+    assert repair[-3:] == ["--no-subagents", "--resume", "sess-1"]
+
+
 def test_agent_returns_parse_or_none_and_records_the_unit(tmp_path, fake):
     wf = workflow(tmp_path)
     assert wf.agent("one", "worker", "- X:", lambda text: steps.extract_json(text)) == [{"id": "X"}]
