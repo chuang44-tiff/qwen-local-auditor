@@ -19,9 +19,12 @@ This module only parses and validates the text; running anything lives elsewhere
 """
 from __future__ import annotations
 
+import os
 import re
 import shlex
+import shutil
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 
@@ -306,12 +309,30 @@ def _check_overlaps(plan):
                                 % (a, b, a_path, b_path))
 
 
+def _clean_git_env():
+    """os.environ with every GIT_* name gone: an inherited GIT_DIR (or GIT_INDEX_FILE,
+    GIT_OBJECT_DIRECTORY, ...) would point this git at a different repository or index
+    than the one named on its command line -- the query must answer about `repo`."""
+    return {name: value for name, value in os.environ.items()
+            if not name.startswith("GIT_")}
+
+
 def _gitlinks(repo, base):
     """Every gitlink (mode 160000) path in the base tree: a submodule's contents are a
-    repository of their own, so no part of the plan may own anything under one."""
-    p = subprocess.run(["git", "-C", str(repo), "-c", "core.quotePath=false",
-                        "ls-tree", "-r", base],
-                       capture_output=True, encoding="utf-8", errors="replace")
+    repository of their own, so no part of the plan may own anything under one. The
+    query runs with the GIT_* names stripped and core.hooksPath pinned to an empty
+    temp directory -- a read of the user's repo must fire none of its hooks and heed
+    none of its caller's git environment."""
+    nohooks = tempfile.mkdtemp(prefix="qla-team-no-hooks-")
+    try:
+        p = subprocess.run(["git", "-C", str(repo),
+                            "-c", "core.hooksPath=%s" % nohooks,
+                            "-c", "core.quotePath=false",
+                            "ls-tree", "-r", base],
+                           capture_output=True, encoding="utf-8", errors="replace",
+                           stdin=subprocess.DEVNULL, env=_clean_git_env())
+    finally:
+        shutil.rmtree(nohooks, ignore_errors=True)
     if p.returncode != 0:
         raise PlanError("git ls-tree -r %s failed: %s" % (base, (p.stderr or "").strip()))
     links = []

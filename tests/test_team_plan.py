@@ -298,6 +298,36 @@ def test_validate_bad_base_refused(tmp_path):
         plan.validate(p, str(repo), "no-such-rev")
 
 
+@_NEEDS_GIT
+def test_gitlinks_ignores_git_env(tmp_path, monkeypatch):
+    # An inherited GIT_DIR must not steer the gitlink query at another repository:
+    # with one pointing at nothing, validate still finds the gitlink in THIS repo.
+    repo = tmp_path / "repo"
+    repo.mkdir()
+
+    def git(*args):
+        subprocess.run(["git", "-C", str(repo),
+                        "-c", "user.name=t", "-c", "user.email=t@example.com",
+                        "-c", "commit.gpgsign=false", *args],
+                       check=True, capture_output=True)
+
+    git("init", "-q")
+    (repo / "src").mkdir()
+    (repo / "src" / "a.py").write_text("x\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-qm", "init")
+    git("update-index", "--add", "--cacheinfo", "160000,%s,vendor/lib" % ("1" * 40))
+    git("commit", "-qm", "gitlink")
+    monkeypatch.setenv("GIT_DIR", "/nonexistent")
+    bad = plan.parse_plan(_plan_text([_part_block("vend", "vendor/lib/x", checks=_CHK1),
+                                      _part_block("api", "src/a.py", checks=_CHK2)]))
+    with pytest.raises(plan.PlanError, match="gitlink"):
+        plan.validate(bad, str(repo), "HEAD")
+    ok = plan.parse_plan(_plan_text([_part_block("vend", "vendor/other.py", checks=_CHK1),
+                                     _part_block("api", "src/a.py", checks=_CHK2)]))
+    plan.validate(ok, str(repo), "HEAD")
+
+
 @pytest.mark.parametrize("path,tracked,want", [
     ("tests/test_a.py", True, True),
     ("src/a_test.go", True, True),
