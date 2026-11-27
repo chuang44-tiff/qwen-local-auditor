@@ -28,6 +28,16 @@ FAILING2 = "def test_fail_two():\n    assert 'a' == 'b'\n"
 FAILING3 = "def test_fail_three():\n    assert [] == [1]\n"
 PASSING = "def test_pass():\n    return\n"
 
+# The decorator sits on its own line with real newlines (not \n escapes) so this file
+# does not carry a token that reads as an e-mail address to the hygiene scan.
+SKIP_CANDIDATE = """import pytest
+
+
+@pytest.mark.skip(reason="base is green")
+def test_s():
+    pass
+"""
+
 
 def _git(hooks_dir, cwd, *args):
     """One fixture git command: fixed identity, no signing, hooks pinned to an empty
@@ -151,9 +161,7 @@ def test_collection_error_not_admitted(clone, part_dir, cand_dir, reports_dir, b
 
 
 def test_skipped_not_admitted(clone, part_dir, cand_dir, reports_dir):
-    _cand(cand_dir, "tests/judge/api/test_skip.py",
-          "import pytest\n\n\n@pytest.mark.skip(reason='base is green')\n"
-          "def test_s():\n    pass\n")
+    _cand(cand_dir, "tests/judge/api/test_skip.py", SKIP_CANDIDATE)
     store = judge.JudgeStore(str(part_dir), "api")
     res = _admit(store, clone, cand_dir, reports_dir)
     a = res[0]

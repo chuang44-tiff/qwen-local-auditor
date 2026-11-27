@@ -210,6 +210,50 @@ def confine_probe(run_dir):
     return "no bash sandbox on this platform"
 
 
+# --------------------------------------------------------------------------- build team
+# The team's children (lib/team/agents.py) are confined the same way a Bash unit is:
+# typed grants, and a deny block that seals the run folder's coordination files and the
+# user's checkout (spec: team launcher). owned_grants is what a coder may edit -- its
+# part's paths and nothing else; team_deny_settings is the ONE settings block every
+# team child merges in, whatever its grants.
+
+
+def owned_grants(clone: str, owns: tuple) -> str:
+    """The coder's grants: the read trio, then ONE Edit rule per owned path in `owns`
+    order. A file path ("a.py") gets the exact rule `Edit(<rule_path(clone)>/a.py)`; a
+    directory -- one written with a trailing slash, or one that IS a directory on disk
+    in the clone -- gets `<dir>/**`. rule_path resolves the clone's symlinks, so a
+    tmp dir reached through a symlink still spells as its real path (a rule spelled
+    against the symlink path would not match, and grants fail open only where the
+    grammar says so: here the spelling is the realpath, always)."""
+    R = rule_path(clone)
+    entries = ["Read", "Glob", "Grep"]
+    for path in (owns or ()):
+        rel = str(path).replace("\\", "/").rstrip("/")
+        is_dir = str(path).endswith(("/", "\\")) or os.path.isdir(os.path.join(str(clone), *str(path).split("/")))
+        entries.append("Edit(%s/%s/**)" % (R, rel) if is_dir else "Edit(%s/%s)" % (R, rel))
+    return ",".join(entries)
+
+
+def team_deny_settings(root: str, user_repo: str) -> dict:
+    """The settings block EVERY team child merges into its one --settings file: the
+    run folder's agents/, asks/ and parts/ are sealed to Edit and Read (a child forges
+    no notes, asks or part records, and does not even read them), state.json and
+    plan.md are sealed to Edit, and the user's checkout is sealed to Edit -- a team
+    child writes its clone, never the repository it was cloned from. Paths that do not
+    exist yet are listed all the same: rule_path resolves the parent part that does,
+    and a deny rule must not depend on the file having been created by then."""
+    deny = []
+    for name in ("agents", "asks", "parts"):
+        R = rule_path(os.path.join(str(root), name))
+        deny.append("Edit(%s/**)" % R)
+        deny.append("Read(%s/**)" % R)
+    for name in ("state.json", "plan.md"):
+        deny.append("Edit(%s)" % rule_path(os.path.join(str(root), name)))
+    deny.append("Edit(%s/**)" % rule_path(user_repo))
+    return {"permissions": {"deny": deny}}
+
+
 def mcp_config(run):
     """Write <run>/mcp.json for the search MCP server and return its path. Only the
     non-secret backend settings go in; QWEN_SEARCH_KEY reaches the server by environment
