@@ -21,7 +21,7 @@ from lib import asks, msgdir, notes, supervisor, watch
 from lib.team import agents, cli, finish, gitops, loop, plan, relay
 from swarm_fixtures import FAKE
 from team_fixtures import fake_env, tiny_repo
-from test_team_cli import _JUDGE_QUIET, _coder_done_at, plan_text
+from test_team_cli import _HEAD, _JUDGE_QUIET, _coder_done_at, plan_text
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 
@@ -162,6 +162,48 @@ def test_drained_note_reaches_next_prompt(tmp_path, monkeypatch):
     assert len(queued) == 1
     prompt = (root / "parts" / "api" / "turn-2.prompt.md").read_text(encoding="utf-8")
     assert "prefer a deque over a list" in prompt
+    first = (root / "parts" / "api" / "turn-1.prompt.md").read_text(encoding="utf-8")
+    assert "prefer a deque over a list" not in first
+
+
+def test_drained_note_survives_resume_failure(tmp_path, monkeypatch):
+    """The coder behaviour of tests/test_team_loop.py's
+    test_resume_failure_retries_once_fresh on a relay run with a note queued into
+    api's inbox between rounds 1 and 2: the note drains into the round-2 prompt,
+    the resume then fails and a fresh retry follows -- and the retry's prompt, the
+    final turn-2.prompt.md, still carries the note (the inbox is drained once per
+    turn, not once per attempt)."""
+    queued = []
+
+    def events(kind, **fields):
+        # between api's rounds: the note waits in its inbox for the next prompt
+        if (kind == "checks" and fields.get("part") == "api"
+                and fields.get("round") == 1 and not queued):
+            queued.append(notes.queue_note(r.inbox("api-coder"),
+                                           "%s/api-coder" % RUN_ID,
+                                           "prefer a deque over a list"))
+
+    coder = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    call = _calls(d, "coder-calls-" + pid)
+    if pid == "api" and call == 2:
+        return 2, "no such session"                       # the resume dies
+    if pid == "ui" or call >= 3:
+        _done(cwd, pid)
+    return 0, "round " + str(call) + " on " + pid
+'''
+    run, root, repo, fake, r = _make(
+        tmp_path, monkeypatch, with_relay=True, events=events,
+        roles={"team-coder": coder, "team-judge": _JUDGE_QUIET})
+    assert run.build() == "ready"
+    assert len(queued) == 1
+    api_fresh = [f for f in run.fresh_starts if f["part"] == "api"]
+    assert {"part": "api", "role": "coder", "round": 2,
+            "reason": "resume failed"} in api_fresh
+    prompt = (root / "parts" / "api" / "turn-2.prompt.md").read_text(encoding="utf-8")
+    assert "prefer a deque over a list" in prompt          # the note survived the retry
     first = (root / "parts" / "api" / "turn-1.prompt.md").read_text(encoding="utf-8")
     assert "prefer a deque over a list" not in first
 

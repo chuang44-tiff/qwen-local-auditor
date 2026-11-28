@@ -169,12 +169,18 @@ class Run:
         env["QWEN_WATCH_ACTIVITY"] = os.path.join(activity, "%s.jsonl" % name)
         return env
 
+    def _drain_notes(self, name: str) -> str:
+        """The agent's queued notes as prompt text, taken out of its inbox (""
+        without a relay, or when the inbox holds nothing). This is the drain: call
+        it once per turn, since a second call finds the inbox empty."""
+        if self.relay is None:
+            return ""
+        return self.relay.drain(name) or ""
+
     def _with_notes(self, name, text):
         """A prompt with the agent's drained notes appended after the rest of it
         (untouched without a relay, or when its inbox holds nothing)."""
-        if self.relay is None:
-            return text
-        drained = self.relay.drain(name)
+        drained = self._drain_notes(name)
         return text + drained if drained else text
 
     # -------------------------------------------------------------------- stop
@@ -447,7 +453,8 @@ class Run:
     def coder_turn(self, pid: str, merged_stat: str = ""):
         """One coder turn: the prompt (first, fresh with a handoff, or a resumed
         continue), the launch with ownership enforced after it, and the turn's json.
-        A failed resume is retried once as a fresh start."""
+        A failed resume is retried once as a fresh start; the turn's notes are
+        drained once and ride both prompts."""
         st = self.parts[pid]
         part = self._part(pid)
         clone = st.clone
@@ -482,7 +489,10 @@ class Run:
                                             requests=held, merged_stat=merged_stat)
             if st.continue_reason:
                 text = prompts.continue_prompt(st.continue_reason) + "\n" + text
-        text = self._with_notes("%s-coder" % pid, text)
+        # drained once for the turn: a failed resume must not empty the inbox for
+        # the retry, whose prompt therefore carries the same notes
+        notes_text = self._drain_notes("%s-coder" % pid)
+        text = text + notes_text if notes_text else text
         prompt_path = prompts.write_prompt(self._part_dir(pid), n, _safe_prompt(text))
         before, head_before, turn = self._launch_coder(pid, part, clone, prompt_path,
                                                        sid, n)
@@ -491,7 +501,8 @@ class Run:
             if held:
                 # the aborted prompt reached no child: the requests were never carried
                 st.requests = held + st.requests
-            text = self._with_notes("%s-coder" % pid, fresh_text())
+            text = fresh_text()
+            text = text + notes_text if notes_text else text
             prompt_path = prompts.write_prompt(self._part_dir(pid), n,
                                                _safe_prompt(text))
             self._record_fresh(pid, this_round, "resume failed")

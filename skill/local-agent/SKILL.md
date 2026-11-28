@@ -18,6 +18,7 @@ Exit 0 means usable. Anything else: report the message and stop.
 | the job | load |
 |---|---|
 | Make code changes against a spec until checks pass; fix failing tests | `local-coder` |
+| Building a multi-part change with several coders in parallel | `local-coder` (its Team section) |
 | Review code, a diff or a repo; second opinion; explain why code differs from a spec; write a reproduction test | `local-auditor` |
 | The same read-only question over many files or items at once | `local-sweep` |
 | A question answered from the web: research it, deep research it, fact-check it against sources | `local-deep-research` |

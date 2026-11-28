@@ -88,6 +88,22 @@ files and the denied tool calls.
 
 A failing round can ask the main session for help while the loop keeps going: `local-auditor/reference/ask-main.md`.
 
+## Team
+
+A change that splits into parts with separate owned paths and a written interface
+between them can be built by the team instead: one coder per part in its own clone,
+a judge on failure, everything merged into a result branch. Not for a coupled
+change that no file boundary can separate.
+
+```bash
+qwen-agent --team plan.md -C <repo>      # --team must be the first argument
+```
+
+The plan names the goal, the test command and the parts with the paths each owns;
+the recipe is in `local-auditor/reference/team.md`. Commit before running: a dirty
+tree exits 13 and another run's lock 14, as for until-done; exit 15 means the parts
+built but the merge into the result branch stopped.
+
 ## 4. Deviations
 
 The coder records every deliberate departure from the spec as a `## DEVIATION`

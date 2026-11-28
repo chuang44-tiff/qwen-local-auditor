@@ -181,6 +181,32 @@ and [`limits.md`](limits.md#claude-calls).
 
 See [`coding.md`](coding.md) for how these are used.
 
+### Team (`qwen-agent --team`)
+
+Each knob reads as its flag first, then its config variable, then the built-in
+default. Durations take `s`/`m`/`h` suffixes the way `parse_duration` reads them
+(`45m`, `2h`; a bare number is seconds). `0` takes a limit off only for
+`--wall-time` and `--budget-tokens`: `--turn-timeout 0` means the default 1800,
+and a `--judge-timeout 0` reaches the judge child as `--timeout 0`, which it
+refuses -- it kills every judge turn at launch rather than lifting the timeout.
+The wall time is soft: it stops the run only at a round boundary.
+
+| flag | config key | default | meaning |
+|---|---|---|---|
+| `--max-rounds` | `QWEN_TEAM_MAX_ROUNDS` | 8 | coder rounds per part before the part stops (exit 11) |
+| `--repair-cap` | `QWEN_TEAM_REPAIR_CAP` | 3 | repair generations in the merge before integration stops (exit 15) |
+| `--budget-tokens` | `QWEN_TEAM_BUDGET_TOKENS` | 0 (off) | stop when all agent calls together spend this many input + output tokens |
+| `--wall-time` | `QWEN_TEAM_WALL_TIME` | 28800 (8 h) | soft wall clock for the run; 0 turns it off |
+| `--seats` | `QWEN_TEAM_SEATS` | 5 (2..5) | concurrent agents: `seats - 1` coder slots and one reserved judge seat |
+| `--judge-timeout` | `QWEN_TEAM_JUDGE_TIMEOUT` | 1200 | seconds per judge turn; must be positive (0 is refused by the child) |
+| `--judge-candidates` | `QWEN_TEAM_JUDGE_CANDIDATES` | 3 (min 1) | candidate tests admitted per judge turn (the first by file name) |
+| `--turn-timeout` | `QWEN_TEAM_TURN_TIMEOUT` | 0 | seconds per coder turn; 0 uses the launcher default of 1800 |
+| `--reuse` | `QWEN_TEAM_REUSE` | on | `on`: builders resume their session between rounds; `off`: every turn starts fresh (`on`/`off`) |
+| `--context-ceiling` | `QWEN_TEAM_CONTEXT_CEILING` | 128000 | tokens at which a resume becomes a fresh start with a hand-off |
+
+The per-check and per-judge-run timeout is `QWEN_TEST_TIMEOUT` (600), shared with
+the coding loops; there is no team flag for it. See [`team.md`](team.md).
+
 ### Sweeps (`qwen-sweep`)
 
 | variable | default | meaning |
