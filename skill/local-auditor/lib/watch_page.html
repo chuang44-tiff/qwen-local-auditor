@@ -361,8 +361,8 @@ var FAM={
   weaver:{c:"#2BB3A3",roles:["synthesizer"],prop:"merge"},
   plain:{c:"#9A9A9A",roles:[],prop:""}
 };
-var KIND_FAM={swarm:"planner",research:"searcher","until-done":"builder",agent:"checker"};
-var KIND_NAME={swarm:"Swarm",research:"Deep research","until-done":"Coder loop",agent:"Single agent"};
+var KIND_FAM={swarm:"planner",research:"searcher","until-done":"builder",agent:"checker",team:"planner"};
+var KIND_NAME={swarm:"Swarm",research:"Deep research","until-done":"Coder loop",agent:"Single agent",team:"Team"};
 var P={
  clip:'<rect x="62" y="44" width="18" height="24" rx="2" fill="#fff" stroke="#333" stroke-width="2"/><rect x="66" y="41" width="10" height="5" rx="1" fill="#555"/><path d="M65 52h12M65 57h12M65 62h8" stroke="#555" stroke-width="2"/>',
  glass:'<circle cx="70" cy="50" r="9" fill="#dff3ff" stroke="#333" stroke-width="3"/><path d="M76 57l8 9" stroke="#333" stroke-width="4" stroke-linecap="round"/>',
@@ -483,7 +483,7 @@ function loopMood(r){var st=r.step,a=r.activity;
 function agentRows(live){var rows=[];
   live.forEach(function(r){
     var quiet=quietFor(r)>900;
-    if(r.kind==="swarm"||r.kind==="research"){
+    if(r.kind==="swarm"||r.kind==="research"||r.kind==="team"){
       var us=r.units||{},moods=r.moods||{};
       Object.keys(us).forEach(function(n){var u=us[n];if(u.state!=="running")return;
         var e=moods[n]||null;
@@ -603,7 +603,7 @@ function overview(runs){
 /* The hero's "now" line for a run made of phases: which phase is running, where it
    sits among all of them (the outline's placeholders count), and who is busy in it. */
 function nowHtml(r,o){
-  if(o!=="running"||(r.kind!=="swarm"&&r.kind!=="research")||!r.phase)return "";
+  if(o!=="running"||(r.kind!=="swarm"&&r.kind!=="research"&&r.kind!=="team")||!r.phase)return "";
   // the outline's whole shape: started, planned — and the phases the workflow jumped over
   var total=(r.phases||[]).length+(Array.isArray(r.planned)?r.planned.length:0)+(Array.isArray(r.skipped)?r.skipped.length:0);
   var us=r.units||{},run=0,wait=0;

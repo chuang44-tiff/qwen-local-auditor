@@ -16,7 +16,9 @@ atomically, so an outside watcher can read where the team stands.
 
 Paths under the run root: .no-hooks (the git passed in pins its hooksPath there),
 clones/<pid>, parts/<pid> (prompts, turn json, judge dirs and store), tmp (alternate
-indexes and junit reports) and state.json.
+indexes and junit reports), agents/<name> (an agent's inbox and msg dir, when the
+run has a relay), activity/<name>.jsonl (the page's per-agent hook files) and
+state.json.
 """
 from __future__ import annotations
 
@@ -97,7 +99,7 @@ class Run:
     """The team's round loop over one plan: clones, schedules, enforces and stops."""
 
     def __init__(self, plan, root: str, repo: str, knobs: Knobs, launcher, git,
-                 events=None, sessions=None, clock=time.monotonic):
+                 events=None, sessions=None, clock=time.monotonic, relay=None):
         self.plan = plan
         self.root = str(root)
         self.repo = str(repo)
@@ -108,6 +110,7 @@ class Run:
         self.sessions = (sessions if sessions is not None
                          else agents.Sessions(knobs.reuse, knobs.context_ceiling))
         self.clock = clock
+        self.relay = relay
         self.parts = {}
         self.tokens = 0
         self.cache_read = 0
@@ -149,6 +152,30 @@ class Run:
 
     def _event(self, kind, **fields):
         self._events(kind, **fields)
+
+    def _env_for(self, name):
+        """The child env of one turn. With a relay the agent gets its own inbox
+        (deferred, so notes wait between turns for the next prompt's drain), its
+        msg env for the reply/ask_main tools, and its own activity file, which
+        the watch page folds as the agent's row."""
+        if self.relay is None:
+            return self.launcher.child_env(name, self.plan.test_cmd)
+        msg_env = self.relay.add_agent(name)
+        env = self.launcher.child_env(name, self.plan.test_cmd,
+                                      inbox=self.relay.inbox(name), msg_env=msg_env)
+        activity = os.path.join(self.root, "activity")
+        os.makedirs(activity, exist_ok=True)
+        env["QWEN_INBOX_DEFER"] = "1"
+        env["QWEN_WATCH_ACTIVITY"] = os.path.join(activity, "%s.jsonl" % name)
+        return env
+
+    def _with_notes(self, name, text):
+        """A prompt with the agent's drained notes appended after the rest of it
+        (untouched without a relay, or when its inbox holds nothing)."""
+        if self.relay is None:
+            return text
+        drained = self.relay.drain(name)
+        return text + drained if drained else text
 
     # -------------------------------------------------------------------- stop
     def _set_stop(self, reason):
@@ -455,6 +482,7 @@ class Run:
                                             requests=held, merged_stat=merged_stat)
             if st.continue_reason:
                 text = prompts.continue_prompt(st.continue_reason) + "\n" + text
+        text = self._with_notes("%s-coder" % pid, text)
         prompt_path = prompts.write_prompt(self._part_dir(pid), n, _safe_prompt(text))
         before, head_before, turn = self._launch_coder(pid, part, clone, prompt_path,
                                                        sid, n)
@@ -463,7 +491,7 @@ class Run:
             if held:
                 # the aborted prompt reached no child: the requests were never carried
                 st.requests = held + st.requests
-            text = fresh_text()
+            text = self._with_notes("%s-coder" % pid, fresh_text())
             prompt_path = prompts.write_prompt(self._part_dir(pid), n,
                                                _safe_prompt(text))
             self._record_fresh(pid, this_round, "resume failed")
@@ -497,10 +525,12 @@ class Run:
         before = gitops.tree_of(self.git, clone,
                                 os.path.join(self._tmp, "idx-%s-%d-pre" % (pid, n)))
         head_before = self.git.run(clone, "rev-parse", "HEAD")
+        self._event("turn_start", part=pid, role="coder",
+                    round=self.parts[pid].round + 1)
         turn = self.launcher.run(
             "%s-coder" % pid,
             self.launcher.coder_argv(part, clone, prompt_path, sid),
-            self.launcher.child_env("%s-coder" % pid, self.plan.test_cmd))
+            self._env_for("%s-coder" % pid))
         return before, head_before, turn
 
     def _record_fresh(self, pid, rnd, reason):
@@ -573,13 +603,15 @@ class Run:
         sid = self.sessions.resume_id("judge", pid, st.clone)
         os.makedirs(jdir, exist_ok=True)
         prompt_path = os.path.join(jdir, "prompt.md")
+        jtext = self._with_notes("%s-judge" % pid, prompts.judge_prompt(
+            self.plan, part, failing_output, list(st.diagnoses), cand_rel))
         with open(prompt_path, "w", encoding="utf-8") as fh:
-            fh.write(_safe_prompt(prompts.judge_prompt(
-                self.plan, part, failing_output, list(st.diagnoses), cand_rel)))
+            fh.write(_safe_prompt(jtext))
+        self._event("turn_start", part=pid, role="judge", round=st.round)
         turn = self.launcher.run(
             "%s-judge" % pid,
             self.launcher.judge_argv(part, st.clone, cand_dir, prompt_path, sid),
-            self.launcher.child_env("%s-judge" % pid, self.plan.test_cmd))
+            self._env_for("%s-judge" % pid))
         with self._lock:
             self.tokens += turn.tokens_in + turn.tokens_out
             self.cache_read += turn.cache_read
@@ -600,7 +632,7 @@ class Run:
         with self._lock:
             self.judge_runs.append({"part": pid, "n": n, "diagnosis": diagnosis,
                                     "admissions": admissions})
-        self._event("judge", part=pid, n=n,
+        self._event("judge", part=pid, n=n, rc=turn.rc,
                     admitted=sum(1 for a in admissions if a.admitted))
         return diagnosis
 

@@ -120,7 +120,7 @@ DIFF_LINES = 60            # diffstat lines shown before the tail is cut
 ASK_RE = re.compile(r"^(?:[1-9][0-9]*|q[1-9][0-9]*)\.md$")
 RUN_ID_RE = re.compile(r"^[0-9a-f]{12}$")   # the plain watch id -- no /<unit> here
 QUESTION_PREFIX = "q"                       # a question ask is q<seq>.md (11.3)
-ASKS_KINDS = ("until-done", "swarm", "research")   # pointers that hold asks
+ASKS_KINDS = ("until-done", "swarm", "research", "team")   # pointers that hold asks
 REASONS = ("noop", "parse_error", "test_without_cmd", "symlink", "uid",
            "read_error", "too_large")
 

@@ -131,7 +131,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 APP = "qwen-watch"
-KINDS = ("swarm", "research", "until-done", "agent")
+KINDS = ("swarm", "research", "until-done", "agent", "team")
 DEFAULT_HOST = "127.0.0.1"                   # never bind 0.0.0.0 by default
 DEFAULT_PORT = 8790
 EVENTS_FILE = "events.jsonl"
@@ -1793,7 +1793,7 @@ def run_state(pointer, now):
                  for name, unit in units.items()}
     progress, eta = None, None
     kind = st.get("kind")
-    if kind in ("swarm", "research"):
+    if kind in ("swarm", "research", "team"):
         progress, eta = _phase_progress(fold, units)
     elif kind == "agent":
         timeout = st.get("timeout")
@@ -1856,7 +1856,7 @@ def run_detail(run_id, now):
         # cached incremental fold the overview reads, so neither re-reads what the
         # other already folded)
         st["activity"] = _activity_fold_for(run_file, now)
-    elif st.get("kind") in ("swarm", "research") and st.get("run_path"):
+    elif st.get("kind") in ("swarm", "research", "team") and st.get("run_path"):
         # likewise each unit that has a file: live while it runs, its calls once it is done
         for name, unit in st["units"].items():
             path = _unit_activity_file(st["run_path"], name)
@@ -1960,7 +1960,7 @@ def list_runs(now):
         if run_file:
             # one status line and the context meter per agent or coder loop, no call list
             st["activity"] = _small_activity(_activity_fold_for(run_file, now))
-        if st.get("kind") in ("swarm", "research") and st["state"] == "running" \
+        if st.get("kind") in ("swarm", "research", "team") and st["state"] == "running" \
                 and st.get("run_path"):
             # the agent rows' moods: the SAME per-unit activity fold run_detail uses,
             # reduced (see _mood_view) -- one entry per RUNNING unit, in the fold's

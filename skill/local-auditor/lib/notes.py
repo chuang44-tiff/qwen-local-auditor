@@ -793,13 +793,28 @@ def _unit_states(pointer):
             if isinstance(unit, dict)}
 
 
+def _team_agents(run_path):
+    """The team run's agent names -- the ones with an inbox under
+    <run_path>/agents/. An agent between turns stays addressable (a note waits
+    in its inbox for its next prompt), so no folded event state is consulted."""
+    agents_dir = os.path.join(run_path, "agents")
+    try:
+        names = sorted(os.listdir(agents_dir))
+    except OSError:
+        return []
+    return [name for name in names
+            if os.path.isdir(os.path.join(agents_dir, name, "inbox"))]
+
+
 def resolve_address(address, require_running=True):
     """An address to an inbox directory, resolved through the watch registry.
     Returns (inbox, pointer, unit). NotesError 2: malformed grammar, a swarm/research
-    run id without /<unit> (the message lists the running units), a /<unit> on a run
-    with no units. NotesError 3: no such run, run not running, unit not running
-    (queued, finished, cached or skipped), closed inbox, dead pid. --notes passes
-    require_running=False: the pointer existing is enough (the run may have ended)."""
+    run id without /<unit> (the message lists the running units), a team run id
+    without /<agent> (the message lists the agents that have an inbox), a /<unit>
+    on a run with no units. NotesError 3: no such run, run not running, unit not
+    running (queued, finished, cached or skipped), no such agent, closed inbox,
+    dead pid. --notes passes require_running=False: the pointer existing is enough
+    (the run may have ended)."""
     if not valid_address(address):
         raise NotesError("malformed address: %r" % address, EXIT_USAGE)
     run_id, unit = split_address(address)
@@ -837,6 +852,17 @@ def resolve_address(address, require_running=True):
         if not isinstance(run_path, str) or not run_path:
             raise NotesError("run %s has no run folder" % run_id, EXIT_UNAVAILABLE)
         inbox = os.path.join(run_path, "inbox", unit)
+    elif kind == "team":
+        if not isinstance(run_path, str) or not run_path:
+            raise NotesError("run %s has no run folder" % run_id, EXIT_UNAVAILABLE)
+        if not unit:
+            raise NotesError("run %s is a team: address an agent as <id>/<agent> "
+                             "(agents: %s)"
+                             % (run_id, ", ".join(_team_agents(run_path)) or "none"),
+                             EXIT_USAGE)
+        inbox = os.path.join(run_path, "agents", unit, "inbox")
+        if not os.path.isdir(inbox):
+            raise NotesError("no such agent: %s" % address, EXIT_UNAVAILABLE)
     else:
         raise NotesError("unknown run kind %r for %s" % (kind, run_id), EXIT_UNAVAILABLE)
     if require_running:

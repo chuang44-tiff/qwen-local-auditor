@@ -466,11 +466,13 @@ def test_end_to_end_pass(tmp_path, monkeypatch, capsys):
                         "refs/heads/qla-team/%s" % run_id],
                        capture_output=True, encoding="utf-8", errors="replace")
     assert p.returncode == 0, p.stderr
-    # every loop event landed as a JSON line, and the preflight clone (and its .base)
-    # came back out on the way through
+    # every loop event landed in <root>/events.jsonl as a JSON line, swarm-shaped
+    # where the page folds (a turn is a unit that starts and finishes), and the
+    # preflight clone (and its .base) came back out on the way through
     events = [json.loads(x) for x in
               (runs[0] / "events.jsonl").read_text(encoding="utf-8").splitlines()]
-    assert {"clone", "turn", "checks", "ready", "judge"} <= {e["kind"] for e in events}
+    assert {"clone", "unit_start", "unit_done", "checks", "ready"} \
+        <= {e["kind"] for e in events}
     assert not (runs[0] / "preflight").exists()
     assert not (runs[0] / "preflight.base").exists()
     calls = [json.loads(x) for x in (fake / "calls.jsonl").read_text().splitlines()]

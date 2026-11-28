@@ -423,7 +423,16 @@ def _report_lines(run, outcome, ref, errors):
     lines += jlines or ["none"]
     lines.append("")
 
-    lines += ["## Questions to Claude", "", "none", ""]
+    lines += ["## Questions to Claude", ""]
+    qlines = []
+    for q in getattr(getattr(run, "relay", None), "questions", None) or []:
+        verdict = ("admitted" if q.get("admitted")
+                   else "refused: %s" % (q.get("why") or "?"))
+        qlines.append("- %s: %s (%s)"
+                      % (_scrub(str(q.get("asker") or "")),
+                         _scrub(str(q.get("text") or "")), verdict))
+    lines += qlines or ["none"]
+    lines.append("")
 
     lines += ["## Repairs", ""]
     rlines = []

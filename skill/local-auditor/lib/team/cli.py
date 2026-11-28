@@ -24,13 +24,13 @@ import shutil
 import signal
 import subprocess
 import sys
-import threading
 import time
 
 from lib import supervisor, testrun, watch
-from lib.swarm_engine import runlock
+from lib.swarm_engine import events as swarm_events, runlock
 from lib.team import agents, finish, gitops, loop
 from lib.team import plan as plan_rules
+from lib.team import relay as relay_mod
 
 WINDOWS_MSG = "`--team` is not supported on Windows yet"
 USAGE = ("usage: qwen-agent --team PLAN [options] | qwen-agent --team --goal TEXT "
@@ -416,21 +416,35 @@ def _preflight(plan_obj, repo: str, root: str, knobs) -> None:
 
 
 def _event_writer(root: str):
-    """The events callback: one JSON line per loop event in <root>/events.jsonl. The
-    workers post from their threads, so appends are serialized; a log that cannot be
-    written costs nothing -- the run continues."""
-    path = os.path.join(root, "events.jsonl")
-    gate = threading.Lock()
+    """The events callback: the loop's events land in <root>/events.jsonl through
+    the engine's own writer, swarm-shaped so the watch page folds a team run like
+    a swarm one -- a coder or judge turn is a unit that starts and finishes, every
+    other kind rides through with its fields. The engine's writer serializes the
+    appends from the workers' threads; a log that cannot be written costs nothing:
+    the run continues."""
 
-    def emit(kind, **fields):
-        line = json.dumps(dict(fields, kind=kind), default=str)
-        with gate:
-            try:
-                with open(path, "a", encoding="utf-8") as fh:
-                    fh.write(line + "\n")
-            except OSError:
-                pass
-    return emit
+    def emit_event(kind, **fields):
+        try:
+            if kind == "turn_start":
+                swarm_events.emit(root, "unit_start",
+                                  unit="%s-%s" % (fields["part"], fields["role"]),
+                                  role=fields["role"])
+            elif kind == "turn":
+                swarm_events.emit(root, "unit_done",
+                                  unit="%s-%s" % (fields["part"], fields["role"]),
+                                  role=fields["role"], round=fields["round"],
+                                  rc=fields["rc"], ok=fields["rc"] == 0)
+            elif kind == "judge":
+                swarm_events.emit(root, "unit_done",
+                                  unit="%s-judge" % fields["part"], role="judge",
+                                  n=fields["n"], rc=fields["rc"],
+                                  admitted=fields["admitted"],
+                                  ok=fields["rc"] == 0)
+            else:
+                swarm_events.emit(root, kind, **fields)
+        except OSError:
+            pass
+    return emit_event
 
 
 def _install_stop_handlers(run, saved: dict) -> None:
@@ -476,6 +490,7 @@ def _run_team(args, knobs) -> int:
     root = None
     held = False
     watch_id = None
+    qrelay = None
     saved: dict = {}
     code: "int | None" = None
     try:
@@ -486,9 +501,19 @@ def _run_team(args, knobs) -> int:
         _preflight(plan_obj, repo, root, knobs)
         title = (plan_obj.goal or "").split("\n")[0].strip()
         try:
+            # before any child is launched: they inherit the watch names it stamps
             watch_id = watch.register("team", title, run_path=root, pid=os.getpid())
-        except (ValueError, OSError):     # the kind arrives in later work; a watch
-            watch_id = None               # that cannot be reached costs nothing
+        except OSError:                   # a watch that cannot be reached costs
+            watch_id = None               # nothing: the run goes on without the page
+        if watch_id:
+            # the same bare `watch: <url>` the until-done loop prints; its own
+            # guard, because a junk port makes url() raise once the pointer is
+            # written -- the run is on the page all the same
+            try:
+                print("watch: %s" % watch.url(watch_id), file=sys.stderr)
+            except Exception:
+                watch._warn("the page link failed; the run is registered, id %s"
+                            % watch_id)
         manifest = finish.Manifest(root)
         for part in plan_obj.parts:
             manifest.add(os.path.join(root, "clones", part.id), "clone")
@@ -499,11 +524,22 @@ def _run_team(args, knobs) -> int:
         launcher = agents.Launcher(_agent_cmd(), root, repo,
                                    knobs.turn_timeout or _TURN_DEFAULT,
                                    knobs.judge_timeout)
+        qrelay = relay_mod.TeamRelay(root, watch_id or os.path.basename(root))
         run = loop.Run(plan_obj, root, repo, knobs, launcher, git,
-                       events=_event_writer(root))
+                       events=_event_writer(root), relay=qrelay)
         _install_stop_handlers(run, saved)
         try:
+            qrelay.start()
+            swarm_events.emit_phase_start(
+                root, "build", len(plan_obj.parts), knobs.seats,
+                ["%s-%s" % (p.id, role) for p in plan_obj.parts
+                 for role in ("coder", "judge")])
             result = run.build()
+            if result == "ready":
+                # finish merges only a ready build; a stopped one just commits its
+                # parts and writes the report, so no merge phase ever begins
+                swarm_events.emit_phase_start(root, "merge", len(plan_obj.parts),
+                                              1, [])
             outcome, ref, report = finish.finish(run, result, manifest)
         except Exception as exc:
             # An agent job or a step of build/finish that raised: the run reports it
@@ -528,6 +564,8 @@ def _run_team(args, knobs) -> int:
         return 8
     finally:
         _restore_stop_handlers(saved)
+        if qrelay is not None:
+            qrelay.stop()
         if held:
             runlock.release(root)
         shutil.rmtree(lock, ignore_errors=True)
