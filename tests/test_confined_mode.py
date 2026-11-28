@@ -618,3 +618,67 @@ def test_qwen_test_pin_worktrees_beat_config(tmp_path):
     assert p.returncode != 0, p.stdout + p.stderr
     assert not (tmp_path / "from-config").exists()          # the config's root lost
     assert blocked.read_text(encoding="utf-8") == "x\n"     # the pinned one was used
+
+
+# --------------------------------------------------------------- --team routing
+
+# A stub python for resolve_py: it answers the version probe quietly (the probe is
+# the only call that starts with -c) and records the dispatched argv plus the few
+# environment names the team launcher must export. A config-named QWEN_TEAM_* value
+# can only reach the child through the launcher's export (the module docstring's
+# rule: what the config knows, only the launcher can put in the environment).
+FAKE_TEAM_PY = ('#!/usr/bin/env bash\n'
+                '[ "${1:-}" = -c ] && exit 0\n'
+                '{\n'
+                '  for a in "$@"; do printf "ARG:%s\\n" "$a"; done\n'
+                '  printf "QWEN_TEAM_MAX_ROUNDS=%s\\n" "${QWEN_TEAM_MAX_ROUNDS-<unset>}"\n'
+                '  printf "QWEN_TEST_TIMEOUT=%s\\n" "${QWEN_TEST_TIMEOUT-<unset>}"\n'
+                '  printf "QA_TEAM_AGENT=%s\\n" "${QA_TEAM_AGENT-<unset>}"\n'
+                '  printf "QA_CONFIG=%s\\n" "${QA_CONFIG-<unset>}"\n'
+                '} > "$FAKE_RECORD"\n')
+
+
+def _fake_team_py(tmp_path):
+    p = tmp_path / "fakepy"
+    p.write_text(FAKE_TEAM_PY, encoding="utf-8", newline="\n")
+    p.chmod(0o755)
+    return p
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX launcher routing")
+def test_launcher_routes_team(tmp_path):
+    fakepy = _fake_team_py(tmp_path)
+    cfg = tmp_path / "config"
+    cfg.write_text("QWEN_TEAM_MAX_ROUNDS=4\nQWEN_TEST_TIMEOUT=120\n",
+                   encoding="utf-8", newline="\n")
+    (tmp_path / "plan.md").write_text("# Goal\nx\n", encoding="utf-8")
+    r = run(tmp_path, ["--team", "plan.md", "--seats", "3"],
+            extra={"QWEN_PYTHON": posix(fakepy), "QWEN_CONFIG": posix(cfg),
+                   "QA_TEAM_AGENT_CMD": ""})
+    assert r.returncode == 0, r.stdout + r.stderr
+    argv, env = record(tmp_path)
+    assert same_path(argv[0]) == same_path(ROOT / "skill" / "local-auditor" /
+                                           "lib" / "team_main.py")
+    assert argv[1:] == ["--team", "plan.md", "--seats", "3"]
+    # the config's knobs reached the dispatched python's environment through the
+    # launcher's export, as did the two names the launcher itself sets
+    assert env["QWEN_TEAM_MAX_ROUNDS"] == "4"
+    assert env["QWEN_TEST_TIMEOUT"] == "120"
+    assert same_path(env["QA_TEAM_AGENT"]).endswith("qwen-agent.sh")
+    assert env["QA_CONFIG"] != "<unset>"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX launcher routing")
+def test_team_must_come_first(tmp_path):
+    fakepy = _fake_team_py(tmp_path)
+    (tmp_path / "plan.md").write_text("# Goal\nx\n", encoding="utf-8")
+    r = run(tmp_path, ["-C", ".", "--team", "plan.md"],
+            extra={"QWEN_PYTHON": posix(fakepy)})
+    assert r.returncode == 2, r.stdout + r.stderr
+    assert "--team must come first: qwen-agent --team PLAN [options]" in r.stderr
+    assert not (tmp_path / "record.txt").exists()    # no python was dispatched
+    r2 = run(tmp_path, ["-C", ".", "--team-clean", "RUN"],
+             extra={"QWEN_PYTHON": posix(fakepy)})
+    assert r2.returncode == 2, r2.stdout + r2.stderr
+    # the spec's same text, --team-clean included
+    assert "--team must come first: qwen-agent --team PLAN [options]" in r2.stderr

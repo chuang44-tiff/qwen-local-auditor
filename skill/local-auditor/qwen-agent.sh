@@ -493,6 +493,11 @@ UNTIL DONE  (a coding task with a checklist, checked by the harness)
       --budget-tokens N / --budget-seconds N   Stop early when spent.
       --allow-dirty    Start even with uncommitted changes.
       --no-deviation-audit  Skip the read-only spec-vs-diff audit after checks pass.
+      --team PLAN      Build PLAN with the build team (parts run coders and a judge);
+                       --team --goal TEXT has a planner draft a plan instead. Must be
+                       the first argument; the team sets its own tool policy.
+      --team-clean RUN Remove a stopped team run's directory (RUN is its id under
+                       <cache>/qwen-agent/team, or a path there); a live run is refused.
 
 STEERING  (send a note to a RUNNING local agent; it arrives as a plain user
       message, seen at the agent's next model call, while it keeps its context.
@@ -851,6 +856,7 @@ EXIT CODES
   12  --until-done made no progress (same checks failed two rounds in a row)
   13  --until-done: working tree dirty at start (use --allow-dirty)
   14  --until-done: another run holds this repo's lock
+  15  --team: integration stopped
 
 EXAMPLES
   $QA_SELF "which files in this dir are shell scripts?"
@@ -1179,6 +1185,56 @@ SUP_ARGS=()
 # sub-command -- not even -f, which means --prompt-file everywhere ELSE.
 MSG_MODE=""
 MSG_ARGS=()
+
+# ------------------------------------------------------------------ build team
+# --team/--team-clean must be the FIRST argument: the whole command line belongs to
+# lib/team/cli.py from there on, so the launcher parses nothing after it -- it only
+# exports what the config file knows (every QWEN_TEAM_* knob, QWEN_TEST_TIMEOUT, the
+# path of this script, the config file) and execs the shim. No Python found is the
+# messaging dispatch's own refusal, at its exit code.
+case "${1:-}" in
+  --team|--team-clean)
+    # The launcher's platform test (cygpath exists only under Git Bash/MSYS), on
+    # --team only: the build itself is POSIX, while --team-clean just removes a
+    # directory and is the cli's own to answer anywhere.
+    if [ "$1" = --team ] && command -v cygpath >/dev/null 2>&1; then
+      die "\`--team\` is not supported on Windows yet"
+      exit $QA_USAGE
+    fi
+    if ! resolve_py; then
+      die "no working Python 3.8+ found (tried \$QWEN_PYTHON, python3, python): $QA_SELF $1"
+      die "talks to lib/team_main.py. Set QWEN_PYTHON, or put one in $QA_CONFIG."
+      exit $QA_HARNESS
+    fi
+    # The config eval set these as shell variables; the team cli reads its knobs from
+    # the environment. ${!PREFIX@} is the same deliberate word list the QA_META scrub
+    # at the top of this script uses, and $_qa_v holds the NAME, not an assignment.
+    # shellcheck disable=SC2068,SC2086,SC2163  # deliberate word list: one name per word
+    for _qa_v in ${!QWEN_TEAM_@}; do export "$_qa_v"; done
+    unset _qa_v
+    [ -n "${QWEN_TEST_TIMEOUT:-}" ] && export QWEN_TEST_TIMEOUT
+    QA_TEAM_AGENT="$(native_path "$SKILL_DIR/qwen-agent.sh")"
+    export QA_TEAM_AGENT
+    QA_CONFIG="$(native_path "$QA_CONFIG")"
+    export QA_CONFIG
+    # The messaging dispatch's pattern: MSYS conversion off, the skill dir on
+    # PYTHONPATH (as the supervisor exec does), the whole argv verbatim.
+    MSYS2_ARG_CONV_EXCL='*' PYTHONPATH="$(native_path "$SKILL_DIR")" \
+      exec "$QA_PY" "$(native_path "$SKILL_DIR/lib/team_main.py")" "$@"
+    # exec only returns when the file could not be run at all.
+    die "cannot run $QA_PY on lib/team_main.py"
+    exit $QA_HARNESS
+    ;;
+esac
+# --team/--team-clean typed anywhere but first would read as an unknown option
+# (or the prompt): refuse it here, where the message can name the position. Both
+# tokens get the same text.
+for _qa_a in "$@"; do
+  case "$_qa_a" in
+    --team|--team-clean) die "--team must come first: qwen-agent --team PLAN [options]"; exit $QA_USAGE ;;
+  esac
+done
+unset _qa_a
 
 while [ $# -gt 0 ]; do
   arg="$1"

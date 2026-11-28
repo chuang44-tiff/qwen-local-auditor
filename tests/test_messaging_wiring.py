@@ -600,8 +600,14 @@ while os.path.exists(os.path.join(d, "calls", "started.%d.json" % n)):
 rec = {"n": n, "role": opt("-r"), "resume": opt("--resume"),
        "inbox": os.environ.get("QWEN_INBOX"),
        "defer": os.environ.get("QWEN_INBOX_DEFER")}
-with open(os.path.join(d, "calls", "started.%d.json" % n), "w") as fh:
+# Atomic handoff: the test-side watchdog does exists() and then json.loads, so a
+# file created by open("w") could be parsed in the window before its bytes land
+# (empty file -> JSONDecodeError). Write beside it and move the completed file in.
+_started = os.path.join(d, "calls", "started.%d.json" % n)
+_tmp = _started + ".tmp.%d" % os.getpid()
+with open(_tmp, "w") as fh:
     json.dump(rec, fh)
+os.replace(_tmp, _started)
 gate = os.path.join(d, "gate.%d" % n)
 t0 = time.time()
 while not os.path.exists(gate) and time.time() - t0 < 90:
