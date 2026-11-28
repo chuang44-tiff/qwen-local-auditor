@@ -55,6 +55,16 @@ def tiny_repo(path) -> pathlib.Path:
                            ".gitignore": "__pycache__/\n"})
 
 
+def tiny_repo_with(path, extra=None) -> pathlib.Path:
+    """tiny_repo plus any extra {relpath: text} files, all committed together."""
+    files = {"src/api/a.py": "ALPHA = 1\n",
+             "src/ui/b.py": "X = 1\n",
+             "tests/test_a.py": "def test_a():\n    assert True\n",
+             ".gitignore": "__pycache__/\n"}
+    files.update(extra or {})
+    return git_repo(path, files)
+
+
 def two_part_plan_text() -> str:
     return PLAN_TEXT
 

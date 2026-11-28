@@ -161,6 +161,25 @@ def _coder_write_at(api_n=1, ui_n=1):
             .replace("{{UI_N}}", str(ui_n)))
 
 
+_CODER_CHANGES_DONE = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    call = _calls(d, "coder-calls-" + pid)
+    with open(os.path.join(cwd, "src", pid, "log.txt"), "a") as fh:
+        fh.write("attempt " + str(call) + "\\n")
+    need = {"api": {{API_N}}, "ui": {{UI_N}}}.get(pid, 1)
+    if call >= need:
+        _done(cwd, pid)
+    return 0, "changed and wrote " + pid + " round " + str(call)
+'''
+
+
+def _coder_changes_done(api_n=1, ui_n=1):
+    return (_CODER_CHANGES_DONE.replace("{{API_N}}", str(api_n))
+            .replace("{{UI_N}}", str(ui_n)))
+
+
 # ----------------------------------------------------------------------- harness
 class _Clock:
     """A fake monotonic clock that advances a big step per call: the run reads it
@@ -307,7 +326,8 @@ def test_judge_diagnosis_reaches_next_prompt(tmp_path, monkeypatch):
 def test_admitted_judge_test_binds_next_round(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
-        roles={"team-coder": _coder_write_at(api_n=3, ui_n=1), "team-judge": _JUDGE_CAND})
+        roles={"team-coder": _coder_changes_done(api_n=3, ui_n=1),
+               "team-judge": _JUDGE_CAND})
     assert run.build() == "ready"
     api = run.parts["api"]
     admitted = [a for jr in run.judge_runs if jr["part"] == "api" for a in jr["admissions"]]
@@ -321,7 +341,8 @@ def test_admitted_judge_test_binds_next_round(tmp_path, monkeypatch):
 def test_disputed_test_dropped(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
-        roles={"team-coder": _coder_write_at(api_n=4, ui_n=1), "team-judge": _JUDGE_CAND})
+        roles={"team-coder": _coder_changes_done(api_n=4, ui_n=1),
+               "team-judge": _JUDGE_CAND})
     assert run.build() == "ready"
     api = run.parts["api"]
     assert api.disputed == {"api.j1": 3}                   # two failing rounds post-admission
@@ -549,6 +570,28 @@ def answer_cwd(prompt, resumed, cwd):
     assert len(api2) == 2
     assert api2[0][-2:] == ["--resume", _turn_json(root, "api", 1)["session"]]  # it was a resume
     assert "--resume" not in api2[-1]                       # retried as a fresh start
+
+
+def test_no_progress_ignores_new_judge_ids(tmp_path, monkeypatch):
+    # the coder changes nothing; one failing judge test is admitted after round 1.
+    # Its arrival must not read as progress: the part stops after round 2, not 3.
+    coder = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    call = _calls(d, "coder-calls-" + pid)
+    if pid != "api":
+        # ui keeps moving the tree so only api can be the first no-progress stop
+        with open(os.path.join(cwd, "src", pid, "log.txt"), "a") as fh:
+            fh.write("attempt " + str(call) + "\\n")
+    return 0, "thought about " + pid + " round " + str(call)
+'''
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch, roles={"team-coder": coder, "team-judge": _JUDGE_CAND})
+    assert run.build() == "no progress api"
+    assert run.parts["api"].round == 2                     # stopped at 2, not 3
+    assert run.parts["api"].admitted_round.get("api.j1") == 1
+    assert run.parts["api"].stopped == "no progress api"
 
 
 def test_healthy_rule(tmp_path, monkeypatch):

@@ -1,0 +1,587 @@
+"""After the part loop, offline on the swarm's fake agent: commit, merge in a scratch
+clone, the full check set, one owner per integration failure and its repair, the judge
+tests as their own commit on the published ref, refusing a publish whose checks touch
+the source, keeping everything for a run that did not pass, the manifest's guarded
+cleanup and the report.
+
+Parts are built the way tests/test_team_loop.py builds them (fake agent via
+agents.Launcher, team_fixtures.tiny_repo, cmd checks keyed to a file the coder
+behaviour writes); the plan's checklist is what integrate runs, and the tests drive
+finish.finish(run, result, finish.Manifest(root)) after run.build()."""
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+from lib.team import agents, finish, gitops, judge, loop, plan
+from swarm_fixtures import FAKE
+from team_fixtures import fake_env, tiny_repo_with
+
+pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+
+PY = sys.executable.replace("\\", "/")
+TEST_CMD = "%s -m pytest -q" % PY
+DONE_CHECK = ('- [ ] {pid} done -- check: cmd python3 -c "import pathlib,sys; '
+              'sys.exit(0 if pathlib.Path(\'src/{pid}/done.txt\').exists() else 1)"')
+
+
+def plan_text(parts=("api", "ui"), checklist=None, checks=None, setup=""):
+    lines = ["# Goal", "Make both halves true.", "",
+             "# Test command", TEST_CMD, ""]
+    if setup:
+        lines += ["# Setup", setup, ""]
+    lines += ["# Checklist"]
+    lines += list(checklist or ["- [ ] the suite is green -- check: cmd %s" % TEST_CMD])
+    lines.append("")
+    for pid in parts:
+        lines += ["# Part: %s" % pid, "Owns: src/%s/" % pid, "",
+                  "Make %s true." % pid, "", "## Checks",
+                  (checks or {}).get(pid, DONE_CHECK.format(pid=pid)), ""]
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------- tool sources
+def _traceback(paths):
+    """A tool source that prints a traceback naming exactly these repo paths and fails."""
+    lines = ["import sys", 'sys.stdout.write("Traceback (most recent call last):\\n")']
+    for p in paths:
+        lines.append('sys.stdout.write(\'  File "%s", line 3, in <module>\\n\')' % p)
+        lines.append('sys.stdout.write("    boom()\\n")')
+        lines.append('sys.stdout.write("NameError: name boom is not defined\\n")')
+    lines.append("sys.exit(1)")
+    return "\n".join(lines) + "\n"
+
+
+ALLCHECK_SRC = (
+    "import pathlib, sys\n"
+    'if pathlib.Path("src/api/fixed.txt").exists():\n'
+    "    sys.exit(0)\n"
+) + _traceback(["src/api/a.py"])
+
+BOTH_SRC = _traceback(["src/api/a.py", "src/ui/b.py"])
+
+GEN_SRC = (
+    "import pathlib\n"
+    'p = pathlib.Path("src/api/gen.txt")\n'
+    'p.write_bytes((p.read_bytes() if p.exists() else b"") + b"x")\n'
+)
+
+# ---------------------------------------------------------------------- behaviours
+_HEAD = '''
+import contextlib, os, pathlib, re, time
+
+def _calls(d, name):
+    f = d / name
+    n = int(f.read_text()) if f.exists() else 0
+    f.write_text(str(n + 1))
+    return n + 1
+
+def _jconc(d):
+    others = [p.name for p in d.iterdir() if p.name.startswith("judge-live-")]
+    with open(d / "judge_conc", "a", encoding="utf-8") as fh:
+        fh.write(str(len(others)) + "\\n")
+    me = d / ("judge-live-" + str(os.getpid()))
+    me.write_text("x")
+    return me
+
+def _done(cwd, pid):
+    with open(os.path.join(cwd, "src", pid, "done.txt"), "w") as fh:
+        fh.write("done\\n")
+'''
+
+_CODER_DONE = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    _calls(d, "coder-calls-" + pid)
+    _done(cwd, pid)
+    return 0, "wrote " + pid
+'''
+
+_CODER_DONE_AT = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    call = _calls(d, "coder-calls-" + pid)
+    with open(os.path.join(cwd, "src", pid, "log.txt"), "a") as fh:
+        fh.write("attempt " + str(call) + "\\n")
+    need = {"api": {{API_N}}, "ui": {{UI_N}}}.get(pid, 1)
+    if call >= need:
+        _done(cwd, pid)
+    return 0, "worked on " + pid + " round " + str(call)
+'''
+
+_CODER_REPAIR = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    call = _calls(d, "coder-calls-" + pid)
+    _done(cwd, pid)
+    if pid == "api" and call >= 2:
+        with open(os.path.join(cwd, "src", "api", "fixed.txt"), "w") as fh:
+            fh.write("fixed\\n")
+    return 0, "worked on " + pid + " round " + str(call)
+'''
+
+_CODER_CHANGES = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    call = _calls(d, "coder-calls-" + pid)
+    if pid == "api":
+        with open(os.path.join(cwd, "src", "api", "log.txt"), "a") as fh:
+            fh.write("attempt " + str(call) + "\\n")
+    else:
+        _done(cwd, pid)
+    return 0, "changed " + pid + " round " + str(call)
+'''
+
+_JUDGE_QUIET = _HEAD + '''
+def answer(prompt, resumed):
+    return 0, "DIAGNOSIS: something upstream never landed\\nCANDIDATES: none"
+'''
+
+_JUDGE_CAND = _HEAD + '''
+CANDIDATE = ("import pathlib\\n\\n\\ndef test_j():\\n"
+             "    assert pathlib.Path('src/api/done.txt').exists()\\n")
+
+def answer(prompt, resumed):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    me = _jconc(d)
+    text = "DIAGNOSIS: still broken\\nCANDIDATES: none"
+    m_part = re.search(r"part '(\\w+)'", prompt)
+    m_cand = re.search(r"ONLY under (\\S+) --", prompt)
+    if (m_part and m_part.group(1) == "api" and m_cand
+            and not (d / "judge_written").exists()):
+        (d / "judge_written").write_text("x")
+        p = pathlib.Path(m_cand.group(1)) / "test_never.py"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(CANDIDATE)
+        text = "DIAGNOSIS: done.txt never lands\\nCANDIDATES: test_never.py"
+    with contextlib.suppress(OSError):
+        me.unlink()
+    return 0, text
+'''
+
+_JUDGE_THINK = _HEAD + '''
+def answer(prompt, resumed):
+    return 0, ("DIAGNOSIS: <thinking>secret</thinking> the done file never lands "
+               "<thinking>dangling to the end\\nCANDIDATES: none")
+'''
+
+
+def _coder_done_at(api_n=1, ui_n=1):
+    return (_CODER_DONE_AT.replace("{{API_N}}", str(api_n))
+            .replace("{{UI_N}}", str(ui_n)))
+
+
+# ----------------------------------------------------------------------- harness
+def _make(tmp_path, monkeypatch, *, roles=None, knobs=None, plan_txt=None,
+          tag="run", repo_files=None, clock=None):
+    root = tmp_path / ("team-" + tag)
+    root.mkdir(parents=True, exist_ok=True)
+    (root / ".no-hooks").mkdir(exist_ok=True)
+    monkeypatch.setenv("QWEN_TEST_WORKTREES", str(tmp_path / ("wts-" + tag)))
+    repo = tiny_repo_with(tmp_path / ("repo-" + tag), repo_files)
+    fake = fake_env(tmp_path / tag, roles or {})
+    for name, value in fake.items():
+        monkeypatch.setenv(name, value)
+    p = plan.parse_plan(plan_txt or plan_text())
+    git = gitops.Git(str(root / ".no-hooks"))
+    launcher = agents.Launcher([sys.executable, str(FAKE)], str(root), str(repo), 30, 30)
+    sessions = agents.Sessions(True, 128000, context_of=lambda cwd, sid: None)
+    kwargs = {"clock": clock} if clock is not None else {}
+    run = loop.Run(p, str(root), str(repo), knobs or loop.Knobs(), launcher, git,
+                   sessions=sessions, **kwargs)
+    return run, root, pathlib.Path(repo), pathlib.Path(fake["FAKE_SWARM_DIR"])
+
+
+def _git(cwd, *args):
+    p = subprocess.run(["git", "-C", str(cwd)] + [str(a) for a in args],
+                       capture_output=True, encoding="utf-8", errors="replace")
+    assert p.returncode == 0, "git %s: %s" % (" ".join(str(a) for a in args), p.stderr)
+    return p.stdout.strip()
+
+
+def _build_and_finish(run):
+    result = run.build()
+    manifest = finish.Manifest(str(run.root))
+    outcome, ref, report = finish.finish(run, result, manifest)
+    return result, outcome, ref, pathlib.Path(report)
+
+
+# ------------------------------------------------------------------------- the pass
+def test_pass_publishes_ref_and_cleans(tmp_path, monkeypatch):
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _coder_done_at(api_n=2, ui_n=1), "team-judge": _JUDGE_QUIET})
+    head_before = _git(repo, "rev-parse", "HEAD")
+    status_before = _git(repo, "status", "--porcelain")
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "ready" and outcome == "pass"
+    run_id = os.path.basename(str(root))
+    assert ref == "refs/heads/qla-team/%s" % run_id
+    assert _git(repo, "rev-parse", ref) == run.result_sha
+    # the user's repository kept its HEAD, index and working tree
+    assert _git(repo, "rev-parse", "HEAD") == head_before
+    assert _git(repo, "status", "--porcelain") == status_before
+    assert _git(repo, "diff", "--cached", "--name-only") == ""
+    # the run's working layout is gone, the report and the parts' records stay
+    assert not (root / "clones").exists()
+    assert not (root / "scratch").exists()
+    assert not (root / "tmp").exists()
+    assert not (root / "scratch.base").exists()
+    assert report.exists()
+    assert (root / "state.json").exists()
+    for pid in ("api", "ui"):
+        assert (root / "parts" / pid).is_dir()
+    assert (root / "parts" / "api" / "judge").is_dir()          # the judge turn's dir
+
+
+def test_judge_tests_separate_commit(tmp_path, monkeypatch):
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _coder_done_at(api_n=3, ui_n=1), "team-judge": _JUDGE_CAND})
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "ready" and outcome == "pass" and ref
+    active = judge.JudgeStore(str(root / "parts" / "api"), "api").active()
+    assert any(cid == "api.j1" for cid, _path in active)
+    names = _git(repo, "diff-tree", "-r", "--no-commit-id", "--name-only",
+                 run.result_sha).splitlines()
+    assert names and all(n.startswith("tests/judge/") for n in names)
+    assert _git(repo, "rev-parse", "%s^" % run.result_sha) == run.code_sha
+    assert run.code_sha != run.result_sha
+
+
+# ------------------------------------------------------------------ integrate: repairs
+def test_integration_failure_maps_to_one_owner_and_repairs(tmp_path, monkeypatch):
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_REPAIR, "team-judge": _JUDGE_QUIET},
+        plan_txt=plan_text(checklist=["- [ ] integration -- check: cmd python3 tools/allcheck.py"]),
+        repo_files={"tools/allcheck.py": ALLCHECK_SRC})
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "ready" and outcome == "pass" and ref
+    assert len(run.repairs) == 1
+    rep = run.repairs[0]
+    assert rep["part"] == "api" and rep["failing"] == ["all.1"] and rep["commit"]
+
+
+def test_unmappable_failure_stops(tmp_path, monkeypatch):
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_DONE, "team-judge": _JUDGE_QUIET},
+        plan_txt=plan_text(checklist=["- [ ] integration -- check: cmd python3 tools/both.py"]),
+        repo_files={"tools/both.py": BOTH_SRC})
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "ready"
+    assert outcome.startswith("integration failure maps to several parts")
+    assert "api, ui" in outcome
+    assert ref == ""
+    assert (root / "clones" / "api").is_dir() and (root / "clones" / "ui").is_dir()
+
+
+def test_repair_cap_stop(tmp_path, monkeypatch):
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_DONE, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(repair_cap=1),
+        plan_txt=plan_text(checklist=["- [ ] integration -- check: cmd python3 tools/api_only.py"]),
+        repo_files={"tools/api_only.py": _traceback(["src/api/a.py"])})
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "ready" and outcome == "repair cap" and ref == ""
+    assert len(run.repairs) == 1 and run.repairs[0]["part"] == "api"
+    assert (root / "clones" / "api").is_dir()
+
+
+def test_merge_conflict_stops_loudly(tmp_path, monkeypatch):
+    def raiser(*args, **kwargs):
+        raise gitops.MergeConflict("api: src/x")
+    monkeypatch.setattr(gitops, "merge_generation", raiser)
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_DONE, "team-judge": _JUDGE_QUIET})
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "ready"
+    assert outcome.startswith("merge conflict")
+    assert "api: src/x" in outcome
+    assert ref == ""
+    assert (root / "clones" / "api").is_dir() and (root / "clones" / "ui").is_dir()
+
+
+def test_checks_modifying_source_fail_publish(tmp_path, monkeypatch):
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_DONE, "team-judge": _JUDGE_QUIET},
+        plan_txt=plan_text(checks={"api": "- [ ] gen -- check: cmd python3 tools/gen.py"}),
+        repo_files={"tools/gen.py": GEN_SRC})
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "ready"
+    assert outcome == "checks modified the source"
+    assert ref == ""
+
+
+def test_failed_run_keeps_everything(tmp_path, monkeypatch):
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_CHANGES, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(max_rounds=2))
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "round cap api" and outcome == "round cap api"
+    assert ref == ""
+    assert (root / "clones" / "api").is_dir() and (root / "clones" / "ui").is_dir()
+    assert not (root / "scratch").exists()                     # integrate never ran
+    text = report.read_text(encoding="utf-8")
+    assert str(root / "clones" / "api") in text
+    assert str(root / "clones" / "ui") in text
+
+
+# -------------------------------------------------------------- owner mapping rules
+def test_map_owner_rules():
+    p = plan.parse_plan(plan_text())
+    assert finish.map_owner(p, "api.1", "anything") == {"api"}
+    assert finish.map_owner(p, "ui.j2", "") == {"ui"}
+    assert finish.map_owner(p, "all.1", 'File "src/api/a.py", line 3') == {"api"}
+    scratch = "/tmp/some-run/scratch"
+    out = 'File "%s/src/api/a.py", line 3, in <module>' % scratch
+    assert finish.map_owner(p, "all.1", out, roots=(scratch, scratch)) == {"api"}
+    assert finish.map_owner(p, "all.1", "no paths at all here") == set()
+    assert finish.map_owner(p, "all.1", "/etc/passwd") == set()
+    out = 'File "src/api/a.py", line 1\nFile "src/ui/b.py", line 2'
+    assert finish.map_owner(p, "all.1", out) == {"api", "ui"}
+    assert finish.map_owner(p, "zz.1", "src/api/a.py") == set()
+    assert finish.map_owner(p, "all.x", "src/api/a.py") == set()
+    assert finish.map_owner(p, "weird", "src/api/a.py") == set()
+    # a directory token names its owner too; an absolute directory still maps nobody
+    assert finish.map_owner(p, "all.1", "cannot open directory src/api/") == {"api"}
+    assert finish.map_owner(p, "all.1", "missing /nope/src/api/ dir") == set()
+    # https-like text: the part after the colon is absolute and ignored
+    assert finish.map_owner(p, "all.1", "see https://x.example/src/api/a.py") == set()
+
+
+# ---------------------------------------------------------------------- the manifest
+def test_manifest_refuses_outside_root(tmp_path):
+    root = tmp_path / "team-manifest"
+    root.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    victim = outside / "victim.txt"
+    victim.write_text("keep me\n", encoding="utf-8")
+    via_dotdot = tmp_path / "outside2"
+    via_dotdot.mkdir()
+    dot_file = via_dotdot / "x.txt"
+    dot_file.write_text("keep me too\n", encoding="utf-8")
+    link = root / "link"
+    os.symlink(str(victim), str(link))
+
+    manifest = finish.Manifest(str(root))
+    manifest.add(str(victim), "file")
+    manifest.add(str(root / ".." / "outside2" / "x.txt"), "file")
+    manifest.add(str(link), "symlink")
+    assert manifest.entries() == [(str(victim), "file"),
+                                  (str(root / ".." / "outside2" / "x.txt"), "file"),
+                                  (str(link), "symlink")]
+    lines = (root / "manifest.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 3
+    assert json.loads(lines[0]) == {"path": str(victim), "kind": "file"}
+
+    kept = root / "kept.txt"
+    kept.write_text("stay\n", encoding="utf-8")
+    manifest.add(str(kept), "file")
+    assert manifest.entries()[-1] == (str(kept), "file")
+    reloaded = finish.Manifest(str(root))                        # a resumed run reads back
+    assert reloaded.entries() == manifest.entries()
+
+    errors = manifest.cleanup(keep=(str(kept),))
+    assert kept.exists() and kept.read_text(encoding="utf-8") == "stay\n"
+    assert any(str(victim) in e for e in errors)
+    assert any("outside2" in e for e in errors)
+    assert victim.exists() and dot_file.exists()               # refused, left in place
+    assert not link.exists()                                   # the link itself is gone
+    assert victim.read_text(encoding="utf-8") == "keep me\n"   # its target survived
+    again = manifest.cleanup()                                 # idempotent, no raise
+    assert len(again) == len(errors)
+
+
+# ------------------------------------------------------------------------ the report
+def test_report_has_stop_line_and_no_thinking(tmp_path, monkeypatch):
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _coder_done_at(api_n=2, ui_n=1), "team-judge": _JUDGE_THINK})
+    result = run.build()
+    assert result == "ready"
+    # every model-written text that enters the report is scrubbed: dropped outputs,
+    # escalation diagnoses and request fields carry planted spans
+    run.dropped.append({"part": "api", "check_id": "api.j9", "round": 9,
+                        "output": "EVIDENCE <thinking>buried</thinking> tail"})
+    run.escalations.append({"part": "ui", "check_id": "ui.1",
+                            "diagnoses": ["<thinking>hidden</thinking> stalled"]})
+    run.requests_log.append({"from_part": "api", "to_part": "ui",
+                             "path": "src/ui/b.py", "change": "<thinking>asked</thinking>",
+                             "why": "w", "disposition": "delivered to an open owner"})
+    manifest = finish.Manifest(str(run.root))
+    outcome, ref, report_path = finish.finish(run, result, manifest)
+    assert outcome == "pass" and ref
+    text = pathlib.Path(report_path).read_text(encoding="utf-8")
+    head = text.splitlines()[:20]
+    assert any(line.startswith("stop:") for line in head)
+    assert any("stop: pass" in line for line in head)
+    assert run.judge_runs and "<thinking>" in run.judge_runs[0]["diagnosis"]
+    for word in ("secret", "dangling", "buried", "hidden", "asked"):
+        assert word not in text
+    assert "<thinking>" not in text
+    assert "buried" in run.dropped[0]["output"]                 # the record itself is not rewritten
+
+
+def test_cleanup_error_after_publish_keeps_pass(tmp_path, monkeypatch):
+    real_rmtree = shutil.rmtree
+
+    def fake_rmtree(path, *args, **kwargs):
+        if str(path).rstrip("/").endswith("scratch"):
+            raise OSError("no")
+        return real_rmtree(path, *args, **kwargs)
+
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _coder_done_at(api_n=2, ui_n=1), "team-judge": _JUDGE_QUIET})
+    result = run.build()
+    monkeypatch.setattr(shutil, "rmtree", fake_rmtree)         # only for the cleanup
+    manifest = finish.Manifest(str(run.root))
+    outcome, ref, report_path = finish.finish(run, result, manifest)
+    assert result == "ready" and outcome == "pass" and ref      # the pass stands
+    assert (root / "scratch").exists()                          # the removal did fail
+    text = pathlib.Path(report_path).read_text(encoding="utf-8")
+    section = text.split("## Cleanup errors", 1)[1]
+    assert "scratch" in section and "no" in section
+    assert not (root / "clones").exists()                       # the rest was removed
+
+
+# ------------------------------------------------------------------ edge paths
+ALWAYS_CHECK = '- [ ] always ok -- check: cmd python3 -c "pass"'
+
+
+def test_all_parts_empty_commits_still_passes(tmp_path, monkeypatch):
+    # no coder writes anything: both commits are empty and the merge is the base
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch, roles={},
+        plan_txt=plan_text(checks={"api": ALWAYS_CHECK, "ui": ALWAYS_CHECK}),
+        tag="e")
+    base = _git(repo, "rev-parse", "HEAD")
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "ready" and outcome == "pass" and ref
+    assert run.code_sha == run.result_sha == base
+    assert _git(repo, "rev-parse", ref) == base
+    assert not (root / "clones").exists() and not (root / "scratch").exists()
+    assert not (root / "tmp").exists() and report.exists()
+
+
+def test_interrupted_integration_marks_kept_clones(tmp_path, monkeypatch):
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_DONE, "team-judge": _JUDGE_QUIET},
+        plan_txt=plan_text(checklist=["- [ ] integration -- check: cmd python3 tools/api_only.py"]),
+        repo_files={"tools/api_only.py": _traceback(["src/api/a.py"])})
+    result = run.build()
+    assert result == "ready"
+    run.stop_reason = "interrupted"                              # as by run.interrupt
+    manifest = finish.Manifest(str(run.root))
+    outcome, ref, report_path = finish.finish(run, result, manifest)
+    assert outcome == "interrupted" and ref == ""
+    assert (root / "clones" / "api").is_dir()                    # kept for the human
+    text = pathlib.Path(report_path).read_text(encoding="utf-8")
+    assert "stop: interrupted" in text
+    assert "unverified" in text and str(root / "clones" / "api") in text
+
+
+def test_setup_failed_in_scratch_stops(tmp_path, monkeypatch):
+    # a setup that succeeds in the part clones but fails in the scratch clone:
+    # integrate's own setup step must say so and keep everything
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_DONE, "team-judge": _JUDGE_QUIET},
+        plan_txt=plan_text(setup='python3 -c "import os,sys; '
+                                 "sys.exit(0 if os.path.basename(os.getcwd()) "
+                                 "!= 'scratch' else 3)\""))
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "ready"
+    assert outcome == "setup failed scratch" and ref == ""
+    assert (root / "clones" / "api").is_dir()
+
+
+def test_budget_stop_in_integrate(tmp_path, monkeypatch):
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_DONE, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(budget_tokens=1),
+        plan_txt=plan_text(checklist=["- [ ] integration -- check: cmd python3 tools/api_only.py"]),
+        repo_files={"tools/api_only.py": _traceback(["src/api/a.py"])})
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "ready"                       # the loop never dispatched again
+    assert outcome == "budget" and ref == ""       # integrate stops on the budget
+    assert not getattr(run, "repairs", [])         # before any repair was tried
+
+
+def test_no_owner_failure_stops(tmp_path, monkeypatch):
+    nobody = ('import sys\n'
+              'sys.stdout.write(\'cannot read tools/nobody.py: File "tools/nobody.py"'
+              ', line 1\\n\')\n'
+              'sys.exit(1)\n')
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_DONE, "team-judge": _JUDGE_QUIET},
+        plan_txt=plan_text(checklist=["- [ ] integration -- check: cmd python3 tools/nobody.py"]),
+        repo_files={"tools/nobody.py": nobody})
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "ready"
+    assert outcome == "integration failure maps to no part: all.1"
+    assert ref == ""
+    assert (root / "clones" / "api").is_dir()
+
+
+class _Clock:
+    """Advances a big step per reading: the run is past its wall time on the second
+    generation, where the failing set has not shrunk against the first."""
+
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        value = self.t
+        self.t += 1000.0
+        return value
+
+
+def test_wall_time_stop_after_first_repair(tmp_path, monkeypatch):
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_DONE, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(wall_time=1),
+        plan_txt=plan_text(checklist=["- [ ] integration -- check: cmd python3 tools/api_only.py"]),
+        repo_files={"tools/api_only.py": _traceback(["src/api/a.py"])},
+        clock=_Clock())
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "ready"
+    assert outcome == "wall time" and ref == ""
+    assert len(run.repairs) == 1                   # the first repair ran; the stop is k=2
+
+
+def test_setup_failed_run_keeps_and_reports(tmp_path, monkeypatch):
+    # the root path carries a space: every kept-path (clone, report, manifest)
+    # must survive it -- this outcome publishes nothing, so no ref name is built
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch, roles={},
+        plan_txt=plan_text(setup='python3 -c "import sys; sys.exit(3)"'),
+        tag="a run")
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "setup failed api" and outcome == "setup failed api"
+    assert ref == ""
+    assert (root / "clones" / "api").is_dir()                    # never deleted
+    text = report.read_text(encoding="utf-8")
+    assert "api: not built" not in text                          # api was cloned
+    assert "ui: not built" in text                               # ui never was

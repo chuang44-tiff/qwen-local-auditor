@@ -287,8 +287,13 @@ class Run:
             self._window_pending.discard(pid)
             self._window_ready.add(pid)
             self._event("ready", part=pid, round=rnd)
+        # a judge test admitted after the previous round was not active then: its
+        # arrival is not a change the coder failed to make, so it is left out of the
+        # comparison
+        compared = frozenset(cid for cid in st.failing
+                             if st.admitted_round.get(cid) != rnd - 1)
         if (not st.ready and not st.stopped and rnd >= 2
-                and st.failing == prev and st.last_tree == self._prev_tree.get(pid, "")):
+                and compared == prev and st.last_tree == self._prev_tree.get(pid, "")):
             self._stop_part(pid, "no progress %s" % pid)
         if not st.ready and not st.stopped and rnd >= self.knobs.max_rounds:
             self._stop_part(pid, "round cap %s" % pid)
