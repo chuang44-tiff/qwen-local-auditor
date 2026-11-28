@@ -1,0 +1,614 @@
+"""The build team's per-part round loop and its scheduler.
+
+One shared clone per part (plus the plan's setup run), coder turns in parallel under
+a seat limit with one seat kept free for the judge, and the stops that end a run:
+ready, a round cap, no progress, a token budget, a soft wall time or an interrupt.
+The main thread is the only one that decides; worker threads run one job each and
+post the result to a queue. A coder job is a coder turn followed by the part's
+checks in place; a judge job diagnoses the failing checks and admits the judge's
+failing tests. Ownership is enforced after every coder turn, a failing part gets its
+judge, a judge test that never passes after admission is dropped as disputed, and a
+two-strike on a failing check raises an escalation.
+
+Merging, publishing and the report are not here: every part's commit stays "" until
+the merge step fills it. After every processed result the run writes <root>/state.json
+atomically, so an outside watcher can read where the team stands.
+
+Paths under the run root: .no-hooks (the git passed in pins its hooksPath there),
+clones/<pid>, parts/<pid> (prompts, turn json, judge dirs and store), tmp (alternate
+indexes and junit reports) and state.json.
+"""
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+import queue
+import tempfile
+import threading
+import time
+from collections import deque
+from dataclasses import dataclass, field
+
+from lib import checks, taskfile, testrun
+from lib.team import agents, gitops, judge, plan, prompts
+
+
+@dataclass
+class Knobs:
+    max_rounds: int = 8
+    repair_cap: int = 3
+    budget_tokens: int = 0        # 0 = off; compared with input+output tokens of all calls
+    wall_time: int = 8 * 3600     # seconds; 0 = off
+    seats: int = 5                # 2..5; seats-1 coder slots, 1 judge slot
+    judge_timeout: int = 1200
+    judge_candidates: int = 3
+    turn_timeout: int = 0
+    reuse: bool = True
+    context_ceiling: int = 128000
+    check_timeout: int = 600      # per check and per judge admission run
+
+
+@dataclass
+class PartState:
+    id: str
+    clone: str
+    base: str                     # clone HEAD sha at creation
+    round: int = 0                # coder rounds completed (checked turns)
+    ready: bool = False
+    stopped: str = ""             # "" or the part's stop reason
+    failing: frozenset = frozenset()   # failing check ids after the last round
+    diagnoses: list = field(default_factory=list)   # judge diagnosis texts, oldest first
+    strikes: dict = field(default_factory=dict)     # check id -> diagnoses seen while failing
+    disputed: dict = field(default_factory=dict)    # judge check id -> round it was dropped
+    requests: list = field(default_factory=list)    # held (from_part, path, change, why)
+    commit: str = ""              # filled by the merge step later; always "" here
+    last_tree: str = ""           # after-tree of the last round (post-restore)
+    last_output: str = ""         # failing checks' evidence + detail, for judge and hand-off
+    findings: list = field(default_factory=list)    # ownership findings of the last turn
+    continue_reason: str = ""     # non-empty when the last coder turn was empty or timed out
+    admitted_round: dict = field(default_factory=dict)  # judge check id -> round admitted
+
+
+def _noop_event(kind, **fields):
+    return None
+
+
+def _is_judge_id(pid, cid):
+    """True when cid is the part's judge check id "<pid>.j<n>"."""
+    prefix = "%s.j" % pid
+    return cid.startswith(prefix) and cid[len(prefix):].isdigit()
+
+
+def _safe_prompt(text):
+    """Keep a prompt writable: git reads file names with surrogateescape, so a
+    finding's path can carry lone surrogates, and the prompt files are written as
+    strict UTF-8. Bytes that cannot encode go in as the replacement character;
+    text that encodes is returned untouched. The turn's json keeps the faithful
+    (escaped) name."""
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return text.encode("utf-8", "surrogatepass").decode("utf-8", "replace")
+    return text
+
+
+class Run:
+    """The team's round loop over one plan: clones, schedules, enforces and stops."""
+
+    def __init__(self, plan, root: str, repo: str, knobs: Knobs, launcher, git,
+                 events=None, sessions=None, clock=time.monotonic):
+        self.plan = plan
+        self.root = str(root)
+        self.repo = str(repo)
+        self.knobs = knobs
+        self.launcher = launcher
+        self.git = git
+        self._events = events if events is not None else _noop_event
+        self.sessions = (sessions if sessions is not None
+                         else agents.Sessions(knobs.reuse, knobs.context_ceiling))
+        self.clock = clock
+        self.parts = {}
+        self.tokens = 0
+        self.cache_read = 0
+        self.stop_reason = ""
+        self.escalations = []
+        self.dropped = []
+        self.requests_log = []
+        self.fresh_starts = []
+        self.judge_runs = []
+        self._lock = threading.Lock()
+        self._results = queue.Queue()
+        self._live = 0
+        self._coder_live = set()
+        self._judge_busy = False
+        self._judge_pending = deque()
+        self._judge_wait = set()
+        self._coder_n = {}
+        self._judge_n = {}
+        self._prev_failing = {}
+        self._prev_tree = {}
+        self._window_pending = set()
+        self._window_ready = set()
+        self._window_before = {}
+        self._started = 0.0
+
+    # ------------------------------------------------------------------- paths
+    @property
+    def _tmp(self):
+        return os.path.join(self.root, "tmp")
+
+    def _clone_dir(self, pid):
+        return os.path.join(self.root, "clones", pid)
+
+    def _part_dir(self, pid):
+        return os.path.join(self.root, "parts", pid)
+
+    def _part(self, pid):
+        return next(p for p in self.plan.parts if p.id == pid)
+
+    def _event(self, kind, **fields):
+        self._events(kind, **fields)
+
+    # -------------------------------------------------------------------- stop
+    def _set_stop(self, reason):
+        with self._lock:
+            first = not self.stop_reason
+            if first:
+                self.stop_reason = reason
+        if first:
+            self._event("stop", reason=reason)
+
+    def _stop_part(self, pid, reason):
+        st = self.parts[pid]
+        st.stopped = reason
+        self._window_pending.discard(pid)
+        self._set_stop(reason)
+
+    def interrupt(self):
+        """Stop the run: callable from another thread or a signal handler. In-flight
+        jobs still return (launcher.stop_all ends them) and their results are
+        recorded; nothing new starts."""
+        self.stop_reason = "interrupted"
+        self._event("stop", reason="interrupted")
+        self.launcher.stop_all()
+
+    # ------------------------------------------------------------------- build
+    def build(self):
+        """Clone every part, run the setup, then schedule coder and judge jobs until
+        every part is ready or stopped, or a run stop happens. Returns the stop
+        reason, or "ready" when all parts came there."""
+        os.makedirs(os.path.join(self.root, ".no-hooks"), exist_ok=True)
+        os.makedirs(self._tmp, exist_ok=True)
+        for part in self.plan.parts:
+            pid = part.id
+            dest = self._clone_dir(pid)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            base = gitops.make_clone(self.git, self.repo, dest)
+            self.parts[pid] = PartState(pid, dest, base)
+            self._event("clone", part=pid, base=base)
+            if self.plan.setup:
+                rc, _out = testrun._run(testrun.split_command(self.plan.setup), dest,
+                                        self.knobs.check_timeout, "setup")
+                self._event("setup", part=pid, rc=rc)
+                if rc != 0:
+                    return "setup failed %s" % pid
+        self._started = self.clock()
+        self._start_window()
+        while True:
+            self._dispatch()
+            if self._live <= 0:
+                break
+            kind, pid, payload, exc = self._results.get()
+            self._live -= 1
+            if kind == "coder":
+                self._after_coder(pid, payload, exc)
+            else:
+                self._after_judge(pid, payload, exc)
+        if self.parts and all(st.ready for st in self.parts.values()):
+            return "ready"
+        return self.stop_reason
+
+    # -------------------------------------------------------------- scheduling
+    def _may_dispatch(self):
+        if self.stop_reason:
+            return False
+        if self.knobs.budget_tokens and self.tokens >= self.knobs.budget_tokens:
+            self._set_stop("budget")
+            return False
+        return True
+
+    def _dispatch(self):
+        """Fill the reserved judge seat first (FIFO, one job at a time), then coder
+        jobs up to seats-1. A part waiting on its judge gets no coder slot."""
+        while not self.stop_reason and not self._judge_busy and self._judge_pending:
+            pid, out = self._judge_pending[0]
+            if not self._may_dispatch():
+                return
+            self._judge_pending.popleft()
+            self._start_judge(pid, out)
+        coder_slots = self.knobs.seats - 1
+        while not self.stop_reason and len(self._coder_live) < coder_slots:
+            pid = self._next_coder_pid()
+            if pid is None:
+                break
+            if not self._may_dispatch():
+                return
+            self._start_coder(pid)
+
+    def _next_coder_pid(self):
+        for part in self.plan.parts:
+            pid = part.id
+            st = self.parts[pid]
+            if st.ready or st.stopped or pid in self._coder_live or pid in self._judge_wait:
+                continue
+            return pid
+        return None
+
+    def _start_coder(self, pid):
+        def work():
+            turn, exc = None, None
+            try:
+                turn = self.coder_turn(pid)
+                self.check_part(pid)
+            except Exception as caught:      # a failed job is recorded, never fatal
+                exc = caught
+            self._results.put(("coder", pid, turn, exc))
+        self._coder_live.add(pid)
+        self._live += 1
+        threading.Thread(target=work, daemon=True, name="%s-coder" % pid).start()
+
+    def _start_judge(self, pid, failing_output):
+        def work():
+            diagnosis, exc = "", None
+            try:
+                diagnosis = self.run_judge(pid, failing_output)
+            except Exception as caught:
+                exc = caught
+            self._results.put(("judge", pid, diagnosis, exc))
+        self._judge_busy = True
+        self._live += 1
+        threading.Thread(target=work, daemon=True, name="%s-judge" % pid).start()
+
+    # ------------------------------------------------------- result processing
+    def _after_coder(self, pid, turn, exc):
+        self._coder_live.discard(pid)
+        st = self.parts[pid]
+        if exc is not None:
+            self._stop_part(pid, "error %s" % pid)
+            self._write_state()
+            return
+        rnd = st.round
+        prev = self._prev_failing.get(pid, frozenset())
+        self._drop_disputed(pid, st, rnd, prev)
+        self._route_requests(pid, turn)
+        if not st.failing and not st.ready and not st.stopped:
+            st.ready = True
+            self._window_pending.discard(pid)
+            self._window_ready.add(pid)
+            self._event("ready", part=pid, round=rnd)
+        if (not st.ready and not st.stopped and rnd >= 2
+                and st.failing == prev and st.last_tree == self._prev_tree.get(pid, "")):
+            self._stop_part(pid, "no progress %s" % pid)
+        if not st.ready and not st.stopped and rnd >= self.knobs.max_rounds:
+            self._stop_part(pid, "round cap %s" % pid)
+        if not st.ready and not st.stopped and st.failing:
+            self._judge_pending.append((pid, st.last_output))
+            self._judge_wait.add(pid)
+        self._prev_failing[pid] = st.failing
+        self._prev_tree[pid] = st.last_tree
+        self._window_pending.discard(pid)
+        self._end_window_if_done()
+        self._write_state()
+
+    def _drop_disputed(self, pid, st, rnd, prev):
+        """A judge id that failed both this round and the previous one, where both
+        rounds came after its admission round, is dropped as disputed."""
+        if not prev:
+            return
+        store = None
+        for cid in sorted(st.failing):
+            if cid not in prev or not _is_judge_id(pid, cid):
+                continue
+            admitted = st.admitted_round.get(cid)
+            if admitted is None or not (rnd > admitted and rnd - 1 > admitted):
+                continue
+            if store is None:
+                store = judge.JudgeStore(self._part_dir(pid), pid)
+            store.drop(cid, "disputed")
+            st.failing = frozenset(x for x in st.failing if x != cid)
+            st.disputed[cid] = rnd
+            self.dropped.append({"part": pid, "check_id": cid, "round": rnd,
+                                 "output": st.last_output})
+            if cid in self._window_before.get(pid, frozenset()):
+                self._window_before[pid] = frozenset(
+                    x for x in self._window_before[pid] if x != cid)
+
+    def _route_requests(self, pid, turn):
+        """A coder's REQUEST lines go to the owner of the named path; held requests
+        wait there until the owner's next coder prompt carries them."""
+        for path, change, why in prompts.parse_requests(turn.result):
+            owner = plan.owner_of(self.plan, path)
+            if owner is None or owner == pid:
+                disposition, to = "no owner", owner or ""
+            elif self.parts[owner].ready:
+                disposition, to = "owner was ready; Claude must check", owner
+            elif self.parts[owner].stopped:
+                disposition, to = "owner stopped", owner
+            else:
+                self.parts[owner].requests.append((pid, path, change, why))
+                disposition, to = "delivered to an open owner", owner
+            self.requests_log.append({"from_part": pid, "to_part": to, "path": path,
+                                      "change": change, "why": why,
+                                      "disposition": disposition})
+
+    def _after_judge(self, pid, diagnosis, exc):
+        self._judge_busy = False
+        self._judge_wait.discard(pid)
+        st = self.parts[pid]
+        if exc is not None:
+            self._stop_part(pid, "error %s" % pid)
+            self._write_state()
+            return
+        if diagnosis:
+            st.diagnoses.append(diagnosis)
+        for cid in sorted(st.failing):
+            st.strikes[cid] = st.strikes.get(cid, 0) + 1
+            if st.strikes[cid] == 2:
+                self.escalations.append({"part": pid, "check_id": cid,
+                                         "diagnoses": list(st.diagnoses)})
+        # the part is open again for its next coder job
+        self._write_state()
+
+    # ------------------------------------------------------------ round windows
+    def _start_window(self):
+        self._window_pending = {pid for pid, st in self.parts.items()
+                                if not st.ready and not st.stopped}
+        self._window_ready = set()
+        self._window_before = {pid: self.parts[pid].failing
+                               for pid in self._window_pending}
+
+    def _end_window_if_done(self):
+        if self._window_pending:
+            return
+        after = {pid: st.failing for pid, st in self.parts.items()
+                 if not st.ready and not st.stopped}
+        if (self.knobs.wall_time
+                and self.clock() - self._started > self.knobs.wall_time
+                and not self.healthy(self._window_before, after, self._window_ready)):
+            self._set_stop("wall time")
+        self._start_window()
+
+    def healthy(self, before: dict, after: dict, became_ready: set) -> bool:
+        """Did the window make progress: something became ready, or some part's
+        failing set shrank -- discounting judge ids that only appeared during the
+        window (a new judge test is not a regression). Pure."""
+        if became_ready:
+            return True
+        for pid, failing in (after or {}).items():
+            have = set((before or {}).get(pid, ()))
+            kept = set(failing) - {c for c in failing
+                                   if _is_judge_id(pid, c) and c not in have}
+            if kept < have:
+                return True
+        return False
+
+    # -------------------------------------------------------------- state file
+    def _write_state(self):
+        data = {"stop": self.stop_reason, "tokens": self.tokens,
+                "cache_read": self.cache_read,
+                "parts": {pid: {"round": st.round, "ready": st.ready,
+                                "stopped": st.stopped, "failing": sorted(st.failing),
+                                "disputed": dict(st.disputed), "commit": st.commit}
+                          for pid, st in self.parts.items()}}
+        fd, tmp = tempfile.mkstemp(dir=self.root, prefix="state.", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(data, fh)
+            os.replace(tmp, os.path.join(self.root, "state.json"))
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.remove(tmp)
+            raise
+
+    # ------------------------------------------------------------- coder turns
+    def coder_turn(self, pid: str, merged_stat: str = ""):
+        """One coder turn: the prompt (first, fresh with a handoff, or a resumed
+        continue), the launch with ownership enforced after it, and the turn's json.
+        A failed resume is retried once as a fresh start."""
+        st = self.parts[pid]
+        part = self._part(pid)
+        clone = st.clone
+        n = self._coder_n[pid] = self._coder_n.get(pid, 0) + 1
+        this_round = st.round + 1
+        last_diagnosis = st.diagnoses[-1] if st.diagnoses else ""
+
+        def fresh_text():
+            handoff = prompts.handoff_text(self.plan, part, self._diff_stat(st),
+                                           st.last_output, last_diagnosis)
+            return prompts.coder_prompt(self.plan, part, first=True,
+                                        merged_stat=merged_stat, handoff=handoff)
+
+        sid = None
+        if n == 1:
+            held = list(st.requests)
+            st.requests = []
+            text = prompts.coder_prompt(self.plan, part, first=True,
+                                        merged_stat=merged_stat, requests=held)
+        else:
+            sid = self.sessions.resume_id("coder", pid, clone)
+            if sid is None:
+                text = fresh_text()
+                self._record_fresh(pid, this_round,
+                                   self.sessions.fresh_reason("coder", pid))
+            else:
+                held = list(st.requests)
+                st.requests = []
+                text = prompts.coder_prompt(self.plan, part, first=False,
+                                            diagnosis=last_diagnosis,
+                                            findings=list(st.findings),
+                                            requests=held, merged_stat=merged_stat)
+            if st.continue_reason:
+                text = prompts.continue_prompt(st.continue_reason) + "\n" + text
+        prompt_path = prompts.write_prompt(self._part_dir(pid), n, _safe_prompt(text))
+        before, head_before, turn = self._launch_coder(pid, part, clone, prompt_path,
+                                                       sid, n)
+        if sid and turn.rc in (2, 8):
+            self.sessions.mark_failed("coder", pid)
+            if held:
+                # the aborted prompt reached no child: the requests were never carried
+                st.requests = held + st.requests
+            text = fresh_text()
+            prompt_path = prompts.write_prompt(self._part_dir(pid), n,
+                                               _safe_prompt(text))
+            self._record_fresh(pid, this_round, "resume failed")
+            before, head_before, turn = self._launch_coder(pid, part, clone,
+                                                           prompt_path, None, n)
+        with self._lock:
+            self.tokens += turn.tokens_in + turn.tokens_out
+            self.cache_read += turn.cache_read
+        self.sessions.record("coder", pid, turn)
+        if turn.timed_out:
+            st.continue_reason = "timed out"
+        elif not turn.result.strip():
+            st.continue_reason = "empty result"
+        else:
+            st.continue_reason = ""
+        after = gitops.tree_of(self.git, clone,
+                               os.path.join(self._tmp, "idx-%s-%d-post" % (pid, n)))
+        st.findings = gitops.enforce_ownership(self.git, clone, part, self.plan,
+                                               before, after, st.base, head_before)
+        if st.findings:
+            st.last_tree = gitops.tree_of(
+                self.git, clone,
+                os.path.join(self._tmp, "idx-%s-%d-restored" % (pid, n)))
+        else:
+            st.last_tree = after
+        self._write_turn_json(pid, n, this_round, turn)
+        self._event("turn", part=pid, role="coder", round=this_round, rc=turn.rc)
+        return turn
+
+    def _launch_coder(self, pid, part, clone, prompt_path, sid, n):
+        before = gitops.tree_of(self.git, clone,
+                                os.path.join(self._tmp, "idx-%s-%d-pre" % (pid, n)))
+        head_before = self.git.run(clone, "rev-parse", "HEAD")
+        turn = self.launcher.run(
+            "%s-coder" % pid,
+            self.launcher.coder_argv(part, clone, prompt_path, sid),
+            self.launcher.child_env("%s-coder" % pid, self.plan.test_cmd))
+        return before, head_before, turn
+
+    def _record_fresh(self, pid, rnd, reason):
+        with self._lock:
+            self.fresh_starts.append({"part": pid, "role": "coder", "round": rnd,
+                                      "reason": reason})
+
+    def _diff_stat(self, st):
+        return self.git.run(st.clone, "diff", "--stat", st.base)
+
+    def _write_turn_json(self, pid, n, rnd, turn):
+        st = self.parts[pid]
+        data = {"role": "coder", "round": rnd, "rc": turn.rc, "session": turn.session,
+                "tokens_in": turn.tokens_in, "tokens_out": turn.tokens_out,
+                "cache_read": turn.cache_read, "denied": list(turn.denied),
+                "timed_out": bool(turn.timed_out),
+                "findings": [[f.kind, f.path] for f in st.findings]}
+        path = os.path.join(self._part_dir(pid), "turn-%d.json" % n)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(data, fh)
+
+    # ------------------------------------------------------------------ checks
+    def check_part(self, pid: str) -> tuple:
+        """The part's checks run IN PLACE in its clone: its plan checks, then one
+        test item per active judge file. The plan-wide checklist is the merge
+        step's job, never run here."""
+        st = self.parts[pid]
+        part = self._part(pid)
+        store = judge.JudgeStore(self._part_dir(pid), pid)
+        store.restore_into(st.clone)
+        items, ids = [], {}
+        for i, c in enumerate(part.checks):
+            idx = i + 1
+            items.append(taskfile.Item(idx, c.text, c.kind, c.arg))
+            ids[idx] = c.id
+        for cid, stored in store.active():
+            idx = len(items) + 1
+            items.append(taskfile.Item(idx, "judge test %s" % cid, "test",
+                                       "%s/%s/%s" % (judge.JUDGE_ROOT, pid,
+                                                     os.path.basename(stored))))
+            ids[idx] = cid
+        results = checks.run_checks(items, st.clone, test_cmd=self.plan.test_cmd,
+                                    timeout=self.knobs.check_timeout,
+                                    worktree=st.clone)
+        failing = frozenset(ids[r.index] for r in results if r.status != "PASS")
+        chunks = ["%s: %s\n%s" % (ids[r.index], r.evidence, r.detail)
+                  for r in results if r.status != "PASS"]
+        st.round += 1
+        st.failing = failing
+        st.last_output = "\n\n".join(chunks)
+        self._event("checks", part=pid, round=st.round, failing=sorted(failing))
+        return failing, results, st.last_output
+
+    # ------------------------------------------------------------------- judge
+    def run_judge(self, pid: str, failing_output: str) -> str:
+        """One judge turn for the part and the admission gate: the judge writes its
+        failing candidates under the candidate directory it is given, only those
+        that fail first are admitted into the store. A call that times out, errors
+        or admits nothing is not retried. Returns the diagnosis."""
+        st = self.parts[pid]
+        part = self._part(pid)
+        with self._lock:
+            self._judge_n[pid] = self._judge_n.get(pid, 0) + 1
+            n = self._judge_n[pid]
+        jdir = os.path.join(self._part_dir(pid), "judge", str(n))
+        cand_dir = os.path.join(jdir, "cand")
+        cand_rel = os.path.join(cand_dir, "tests", "judge", pid) + os.sep
+        os.makedirs(cand_rel, exist_ok=True)
+        sid = self.sessions.resume_id("judge", pid, st.clone)
+        os.makedirs(jdir, exist_ok=True)
+        prompt_path = os.path.join(jdir, "prompt.md")
+        with open(prompt_path, "w", encoding="utf-8") as fh:
+            fh.write(_safe_prompt(prompts.judge_prompt(
+                self.plan, part, failing_output, list(st.diagnoses), cand_rel)))
+        turn = self.launcher.run(
+            "%s-judge" % pid,
+            self.launcher.judge_argv(part, st.clone, cand_dir, prompt_path, sid),
+            self.launcher.child_env("%s-judge" % pid, self.plan.test_cmd))
+        with self._lock:
+            self.tokens += turn.tokens_in + turn.tokens_out
+            self.cache_read += turn.cache_read
+        self.sessions.record("judge", pid, turn)
+        diagnosis = ""
+        if not turn.timed_out:
+            try:
+                diagnosis = prompts.parse_diagnosis(turn.result)
+            except Exception:
+                diagnosis = ""
+        self._cap_candidates(cand_rel)
+        store = judge.JudgeStore(self._part_dir(pid), pid)
+        admissions = judge.admit(store, st.clone, cand_dir, self.plan.test_cmd,
+                                 self.knobs.check_timeout, self._tmp)
+        for a in admissions:
+            if a.admitted:
+                st.admitted_round[a.check_id] = st.round
+        with self._lock:
+            self.judge_runs.append({"part": pid, "n": n, "diagnosis": diagnosis,
+                                    "admissions": admissions})
+        self._event("judge", part=pid, n=n,
+                    admitted=sum(1 for a in admissions if a.admitted))
+        return diagnosis
+
+    def _cap_candidates(self, cand_rel):
+        """Keep the first N candidate files under the candidate directory (filename
+        order); the extras go before admission ever sees them."""
+        cap = self.knobs.judge_candidates
+        files = []
+        for dirpath, dirnames, names in os.walk(cand_rel):
+            dirnames.sort()
+            for name in names:
+                files.append(os.path.join(dirpath, name))
+        files.sort(key=lambda p: os.path.relpath(p, cand_rel).replace(os.sep, "/"))
+        for path in files[cap:]:
+            with contextlib.suppress(OSError):
+                os.remove(path)
