@@ -468,6 +468,135 @@ def test_name_ending_pytest_without_path_is_exit_code_judged(clone, part_dir, ca
     assert store.active() == []
 
 
+# ------------------------------------------------------------------ meta refusal
+# a candidate that reads sibling test files, the judge dirs or the machine tests the
+# harness, not the part: meta_reason says so before a number or a run is spent.
+# The machine paths in test data are built by concatenation so this file itself
+# never carries one past the hygiene scan's pattern (see test_public_hygiene).
+
+def test_meta_reason_refuses_sibling_test_reference():
+    clone, cand = "/run/clones/api", "/run/judge-cand/api-1"
+    globber = ('import pathlib\n\n\n'
+               'def test_siblings():\n'
+               '    for p in pathlib.Path(__file__).parent.glob("test_j*.py"):\n'
+               '        open(p).read()\n')
+    assert judge.meta_reason(globber.encode("utf-8"), clone, cand)
+    opener = ('def test_sibling():\n'
+              '    open("tests/judge/a/test_j1.py").read()\n')
+    assert judge.meta_reason(opener.encode("utf-8"), clone, cand)
+    cand_ref = ('def test_own():\n'
+                '    open("judge-cand/api-1/test_a.py").read()\n')
+    assert judge.meta_reason(cand_ref.encode("utf-8"), clone, cand)
+
+
+def test_meta_reason_refuses_absolute_paths(clone, cand_dir):
+    src = ('import pathlib\n\n\n'
+           'def test_abs():\n'
+           '    p = %r\n'
+           '    assert pathlib.Path(p).exists()\n' % str(clone))
+    assert judge.meta_reason(src.encode("utf-8"), str(clone), str(cand_dir))
+    home = ('def test_home():\n'
+            '    p = "%s"\n'
+            '    assert p.endswith("y")\n'
+            % ("/home/" + "x/y",))
+    assert judge.meta_reason(home.encode("utf-8"), str(clone), str(cand_dir))
+    # a comment is not a string literal: a file that parses carries no machine path
+    # in its code, and stays admissible on that count
+    comment = ('# the runner lives at %s on the build machine\n'
+               'def test_ok():\n'
+               '    assert 1 == 1\n' % ("/home/" + "x/y",))
+    assert judge.meta_reason(comment.encode("utf-8"), str(clone), str(cand_dir)) == ""
+
+
+def test_meta_reason_accepts_plain_test(clone, cand_dir):
+    src = ('import src.api\n\n\n'
+           'def test_value():\n'
+           '    assert src.api.VALUE == 2\n')
+    assert judge.meta_reason(src.encode("utf-8"), str(clone), str(cand_dir)) == ""
+
+
+def test_meta_reason_edge_cases(clone, cand_dir, part_dir):
+    clone, cand = "/run/clones/api", "/run/judge-cand/api-1"
+    assert judge.meta_reason(b"", clone, cand) == ""           # nothing to read
+    assert judge.meta_reason(b"def test_x():\n    assert 1 == 2\n", "", "") == ""
+    # the bracket and ? spellings of the glob, and a backslash-spelled judge dir
+    assert judge.meta_reason(b'x = "test_j[0]"\n', clone, cand)
+    assert judge.meta_reason(b'x = "test_j?"\n', clone, cand)
+    assert judge.meta_reason(b'x = "tests\\judge\\a.py"\n', clone, cand)
+    # a Windows drive path in a literal (assembled so this file itself names none)
+    bs = "\\"
+    lit = '"' + "C" + ":" + bs * 2 + "Users" + bs * 2 + "bob" + '"'
+    assert judge.meta_reason(("def test_w():\n    p = %s\n    assert p\n"
+                              % lit).encode("utf-8"), clone, cand)
+    # an unparsable file is searched as text: /home/ anywhere, even in a comment
+    assert judge.meta_reason(("def test_broken(:\n    # see %s\n"
+                              % ("/home/" + "x/y",)).encode("utf-8"), clone, cand)
+    # the run root (the parent of the clone's parent) counts as much as the clone
+    assert judge.meta_reason(b'p = "/run/somewhere"\n', clone, cand)
+    # a path given with backslashes still matches, after forward-slash form
+    wclone = "C:" + bs + "run" + bs + "clones" + bs + "api"
+    assert judge.meta_reason(("p = r'%s'\n" % wclone).encode("utf-8"), wclone, cand)
+    # the slash-folded form of a backslash-given clone: the text holds forward
+    # slashes, the parameter backslashes, and no drive pattern may be what fires
+    folded = "run" + bs + "clones" + bs + "api"
+    assert judge.meta_reason(b"p = 'run/clones/api'\n", folded, cand)
+    # an f-string: ast descends into its literal parts, /home/ is still a literal
+    assert judge.meta_reason(b'x = f"/home/{p}"\n', clone, cand)
+    # a NUL byte makes ast refuse the file (ValueError): the text fallback runs
+    assert judge.meta_reason(b'x = "\x00/home/' + b'x"\n', clone, cand)
+    assert judge.meta_reason(b'x = "\x00"\n', clone, cand) == ""
+    # pathological nesting must not raise out of the gate: any answer (refusal or
+    # acceptance) is fine, a crash would stop the whole part instead of one candidate
+    deep = b"x = " + b"(" * 100000 + b"1" + b")" * 100000
+    assert isinstance(judge.meta_reason(deep, clone, cand), str)
+    # and a big ordinary file is still simply accepted (no exception, no refusal)
+    big = ("import src.api\n\n\n" + "# padding line\n" * 50000
+           + 'def test_value():\n    assert src.api.VALUE == 2\n')
+    assert judge.meta_reason(big.encode("utf-8"), clone, cand) == ""
+    # a refused hash is known across a store reload, like a dropped test's
+    store = judge.JudgeStore(str(part_dir), "api")
+    store.refuse("deadbeef")
+    assert judge.JudgeStore(str(part_dir), "api").known("deadbeef")
+
+
+def test_admit_refuses_meta_candidate_without_spending_a_number(
+        clone, part_dir, cand_dir, reports_dir, monkeypatch):
+    _cand(cand_dir, "tests/judge/api/test_a_meta.py",
+          'import pathlib\n\n\n'
+          'def test_siblings():\n'
+          '    for p in pathlib.Path(__file__).parent.glob("test_j*.py"):\n'
+          '        open(p).read()\n')
+    _cand(cand_dir, "tests/judge/api/test_b_plain.py", FAILING)
+    runs = []
+    real_run = testrun._run
+
+    def counting_run(argv, cwd, timeout, label="test"):
+        runs.append(argv)
+        return real_run(argv, cwd, timeout, label)
+
+    monkeypatch.setattr(testrun, "_run", counting_run)
+    store = judge.JudgeStore(str(part_dir), "api")
+    res = _admit(store, clone, cand_dir, reports_dir)
+    by_file = {a.file: a for a in res}
+    meta = by_file["tests/judge/api/test_a_meta.py"]
+    assert not meta.admitted and meta.check_id == ""
+    assert meta.why.startswith(judge.META_REFUSED)
+    plain = by_file["tests/judge/api/test_b_plain.py"]
+    assert plain.admitted and plain.check_id == "api.j1"   # the meta one spent nothing
+    assert (_judge_dir(clone, "api") / "test_j1.py").is_file()
+    assert len(runs) == 1                                  # the meta candidate never ran
+    # the same bytes never come back: refused again by the recorded hash, no run
+    res2 = _admit(store, clone, cand_dir, reports_dir)
+    meta2 = next(a for a in res2 if a.file == "tests/judge/api/test_a_meta.py")
+    assert not meta2.admitted and meta2.check_id == ""
+    assert len(runs) == 1                                  # still only the plain run
+    # and the numbers stay uncontaminated: the next plain test is api.j2
+    _cand(cand_dir, "tests/judge/api/test_c_plain.py", FAILING2)
+    res3 = _admit(store, clone, cand_dir, reports_dir)
+    c = next(a for a in res3 if a.file == "tests/judge/api/test_c_plain.py")
+    assert c.admitted and c.check_id == "api.j2"
+
+
 def test_unbuildable_command_is_an_error_not_a_crash(clone, part_dir, cand_dir,
                                                      reports_dir):
     """An empty command or an unterminated quote cannot be split into an argv: admit

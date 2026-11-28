@@ -74,9 +74,10 @@ A judge turn writes a diagnosis, then candidate tests under the part's reserved
 `tests/judge/<part>/` inside its candidate dir `<run>/judge-cand/<part>-<n>/`
 (`parts/` is sealed to every child, so the candidates live outside it), never
 source. The harness runs each candidate against the code as it stands and admits
-it only if it fails first: a test that passes before the work proves nothing.
-Under pytest the junit report decides (some failing case, no errors, no collection
-errors, not skips alone); without pytest the command must exit 1 exactly. At most
+it only if it fails first: a test that passes before the work proves nothing. A
+candidate that refers to other judge tests, the candidate dir or a machine path is
+refused at admission. Under pytest the junit report decides (some failing case, no
+errors, no collection errors, not skips alone); without pytest the command must exit 1 exactly. At most
 `--judge-candidates` (3) are admitted per turn, first by file name. Admitted tests
 are restored into `tests/judge/<part>/` before every check run and are binding:
 every later round, and the final verification of the merged tree, executes them. An

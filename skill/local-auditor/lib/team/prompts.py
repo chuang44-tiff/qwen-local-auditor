@@ -78,12 +78,16 @@ def coder_prompt(plan, part, *, first: bool, diagnosis: str = "", findings: list
 
 
 def judge_prompt(plan, part, failing_output: str, prior_diagnoses: list,
-                 cand_rel: str) -> str:
+                 cand_rel: str, *, judge_tests: list | None = None) -> str:
     """The judge's turn: the failing checks' output quoted in a fence, the diagnoses
-    that came before it, and the order it must work in -- write the diagnosis FIRST,
-    then failing tests, and only under cand_rel (tests/judge/<part>/ is reserved for
-    it), each file named test_*.py and failing on the code as it stands for exactly
-    the reason it diagnosed."""
+    that came before it, the fate of its earlier tests (judge_tests: dicts with
+    check_id, state "active"/"dropped" and the drop reason why), and the order it
+    must work in -- write the diagnosis FIRST, then failing tests, and only under
+    cand_rel (tests/judge/<part>/ is reserved for it), each file named test_*.py and
+    failing on the code as it stands for exactly the reason it diagnosed. A dropped
+    test was disputed: the prompt says so, and says never to test around the part's
+    interface -- never to read other tests or the harness, never to write an
+    absolute path -- because such a candidate is refused at admission."""
     lines = ["Diagnose why part '%s' fails its harness checks, then pin the cause "
              "with new failing tests." % part.id, "",
              "Failing checks output:", "```", failing_output, "```"]
@@ -92,11 +96,30 @@ def judge_prompt(plan, part, failing_output: str, prior_diagnoses: list,
         for d in prior_diagnoses:
             lines.append("- %s" % " ".join((d or "").split()))
         lines.append("")
+    if judge_tests:
+        lines.append("Your earlier tests:")
+        for t in judge_tests:
+            cid = t.get("check_id", "")
+            if t.get("state") == "dropped":
+                line = "- %s: dropped as disputed" % cid
+                why = " ".join((t.get("why") or "").split())[:200]
+                if why:
+                    line += " -- %s" % why
+            else:
+                line = "- %s: active" % cid
+            lines.append(line)
+        lines.append("")
     lines += ["Write the diagnosis first: what is broken and why, in plain text.",
               "Then write failing tests ONLY under %s -- that directory is reserved "
               "for you." % cand_rel,
               "Name every file test_*.py. Each test must fail on the current code for "
               "the reason you diagnosed; one that passes proves nothing.",
+              "Test the part's code through its interface only. Never read, parse, "
+              "import, glob or inspect other test files (including your earlier "
+              "tests), the harness or anything outside the repository, and never "
+              "write an absolute path. Such a candidate is refused.",
+              "An earlier test of yours that was dropped was disputed: do not write "
+              "it again, and do not write tests about it.",
               "You cannot edit source: the harness runs your candidates and admits "
               "only those that fail first.",
               "End with one line starting 'CANDIDATES:' that lists the test files you "

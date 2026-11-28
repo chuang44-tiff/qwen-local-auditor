@@ -588,6 +588,25 @@ def test_disputed_test_dropped(tmp_path, monkeypatch):
     assert [int(x) for x in (fake / "judge_conc").read_text().split()] == [0, 0, 0]
 
 
+def test_judge_prompt_names_earlier_tests_and_their_fate(tmp_path, monkeypatch):
+    # run_judge fills the prompt's "Your earlier tests:" from the part's JudgeStore:
+    # an admitted test reads active, and once it went as disputed its line carries
+    # no reason (the store keeps the ids, not the why)
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _coder_changes_done(api_n=4, ui_n=1),
+               "team-judge": _JUDGE_CAND})
+    assert run.build() == "ready"
+    assert run.parts["api"].disputed == {"api.j1": 3}
+    texts = [p.read_text(encoding="utf-8")
+             for p in sorted((root / "parts" / "api" / "judge").glob("*/prompt.md"))]
+    assert "Your earlier tests:" in texts[-1]
+    assert any("- api.j1: active" in t for t in texts)
+    assert any("- api.j1: dropped as disputed" in t for t in texts)
+    assert not any("- api.j1: dropped as disputed --" in t for t in texts)
+    assert "Never read, parse, import, glob or inspect other test files" in texts[-1]
+
+
 def test_ownership_finding_reaches_next_prompt(tmp_path, monkeypatch):
     coder = _HEAD + '''
 def answer_cwd(prompt, resumed, cwd):

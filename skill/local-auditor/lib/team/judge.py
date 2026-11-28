@@ -28,14 +28,22 @@ staged ONE at a time at tests/judge/<part_id>/test_j<n>.py in the clone -- with 
 already-active files restored beside them, and nothing else -- run through
 testrun._run with the label "judge", then either recorded in the store and left in
 place, or deleted from the clone again.
+
+Before a number is spent or anything is staged, meta_reason() reads the candidate's
+bytes: a "test" that inspects other judge tests, the candidate dir or a machine path
+tests the harness, not the part, so it is refused at the door -- no number, no
+staging, no run -- and its hash is recorded like a dropped test's, keeping the same
+bytes out of the docket for good.
 """
 from __future__ import annotations
 
+import ast
 import contextlib
 import fnmatch
 import hashlib
 import json
 import os
+import re
 import shutil
 import tempfile
 import xml.etree.ElementTree as ET
@@ -45,6 +53,14 @@ from lib import testrun
 
 JUDGE_ROOT = "tests/judge"
 BAD_NAME = "bad name"
+META_REFUSED = ("refused: a judge test must exercise the part's code, "
+                "not other tests or the harness")
+
+# a judge test file or the glob of them: test_j followed by a digit, *, ? or [
+_META_TEST_RE = re.compile(r"test_j[\d*?\[]")
+# a machine path as it sits inside a string literal (or anywhere, when the file
+# does not parse and ast cannot tell literals from comments)
+_MACHINE_PATH_RE = re.compile(r"/home/|/Users/|[A-Za-z]:\\")
 
 
 @dataclass(frozen=True)
@@ -100,11 +116,13 @@ class JudgeStore:
         active = [e for e in data.get("active", []) if isinstance(e, dict)
                   and e.get("check_id") and e.get("file") and e.get("sha256")]
         dropped = [h for h in data.get("dropped", []) if isinstance(h, str)]
+        disputed = [c for c in data.get("disputed", []) if isinstance(c, str)]
         try:
             nxt = int(data.get("next", 1))
         except (TypeError, ValueError):
             nxt = 1
-        return {"next": max(nxt, 1), "dropped": dropped, "active": active}
+        return {"next": max(nxt, 1), "dropped": dropped, "active": active,
+                "disputed": disputed}
 
     def _save(self):
         """The index, atomically: written to a tmp file in the same directory and
@@ -131,6 +149,20 @@ class JudgeStore:
         if sha256 in self._index["dropped"]:
             return True
         return any(e["sha256"] == sha256 for e in self._index["active"])
+
+    def refuse(self, sha256: str) -> None:
+        """A candidate refused at the door before it was ever run: its hash is
+        recorded the way a dropped test's is, so these bytes never come back to the
+        gate -- and they spent no number and staged nothing on the way out."""
+        if sha256 not in self._index["dropped"]:
+            self._index["dropped"].append(sha256)
+        self._save()
+
+    def disputed(self) -> list:
+        """The check_ids of tests this store admitted and later dropped, in the
+        order they went. The index keeps the ids but not the reasons: a drop's `why`
+        is the caller's log line, not a fact the gate needs (see drop)."""
+        return list(self._index["disputed"])
 
     def take_number(self) -> int:
         """The next number, CONSUMED: whoever stages a candidate at test_j<n>.py
@@ -159,7 +191,8 @@ class JudgeStore:
 
     def drop(self, check_id: str, why: str) -> None:
         """Retire an admission: out of active, its hash recorded so the same bytes are
-        never admitted again for this part, its number spent as surely as if it had
+        never admitted again for this part, its id recorded as disputed (a later
+        judge prompt names what went), its number spent as surely as if it had
         stayed. `why` is the caller's reason, for the caller's log: the index keeps
         only the facts the gate needs (see _load)."""
         for i, entry in enumerate(self._index["active"]):
@@ -168,6 +201,8 @@ class JudgeStore:
             self._index["active"].pop(i)
             if entry["sha256"] not in self._index["dropped"]:
                 self._index["dropped"].append(entry["sha256"])
+            if check_id not in self._index["disputed"]:
+                self._index["disputed"].append(check_id)
             with contextlib.suppress(OSError):
                 os.remove(os.path.join(self.store_dir, entry["file"]))
             self._spend(_number(check_id))
@@ -226,6 +261,54 @@ def _is_candidate(rel: str, part_id: str, pytest_cmd: bool) -> bool:
     return not pytest_cmd or fnmatch.fnmatchcase(name, "test_*.py")
 
 
+def _path_forms(path: str) -> list:
+    """The path and its realpath, each with forward slashes, for text matching (an
+    empty path has no form: realpath of "" would name the process's own cwd)."""
+    forms = []
+    given = str(path)
+    if given:
+        for p in (given, os.path.realpath(given)):
+            p = p.replace("\\", "/")
+            if p and p not in forms:
+                forms.append(p)
+    return forms
+
+
+def meta_reason(data: bytes, clone: str, cand_dir: str) -> str:
+    """Why these candidate bytes test the harness instead of the part -- "" when the
+    candidate is acceptable, else a short reason naming the first thing found. A
+    judge test that reads sibling test_j*.py files, globs tests/judge/, names the
+    candidate dir or hard-codes a checkout or machine path spirals into tests about
+    its own earlier tests; it is refused before it is run. String literals are read
+    with ast when the file parses; a file that does not parse is searched as text
+    (there is no comment in it to spare)."""
+    text = data.decode("utf-8", errors="replace")
+    m = _META_TEST_RE.search(text)
+    if m:
+        return "names a judge test file (%s)" % m.group(0)
+    for needle in ("tests/judge", "tests\\judge", "judge-cand"):
+        if needle in text:
+            return "refers to the judge's own files (%s)" % needle
+    run_root = os.path.dirname(os.path.dirname(str(clone)))
+    for what, path in (("the clone", clone), ("the candidate dir", cand_dir),
+                       ("the run root", run_root)):
+        for form in _path_forms(path):
+            if form in text:
+                return "hard-codes %s's absolute path" % what
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        literals = text
+    else:
+        literals = "\n".join(node.value for node in ast.walk(tree)
+                             if isinstance(node, ast.Constant)
+                             and isinstance(node.value, str))
+    m = _MACHINE_PATH_RE.search(literals)
+    if m:
+        return "hard-codes a machine path (%s)" % m.group(0)
+    return ""
+
+
 def _verdict_pytest(rc, xml_path: str):
     """(admitted, why) for a pytest run: the junit report holds the verdict, not the
     exit code -- qwen-style runners collapse every nonzero rc into one failure."""
@@ -270,8 +353,8 @@ def _verdict_rc(rc):
 
 def _admit_one(store: JudgeStore, clone: str, cand_dir: str, rel: str,
                test_cmd: str, timeout: int, tmp_dir: str, pytest_cmd: bool) -> Admission:
-    """Hash-check, stage alone, run, judge, and either record (leaving the file in
-    place in the clone) or delete it again."""
+    """Hash-check, meta-check, stage alone, run, judge, and either record (leaving
+    the file in place in the clone) or delete it again."""
     full = os.path.join(str(cand_dir), *rel.split("/"))
     try:
         with open(full, "rb") as fh:
@@ -282,6 +365,12 @@ def _admit_one(store: JudgeStore, clone: str, cand_dir: str, rel: str,
     if store.known(sha):
         return Admission("", rel, False, "already admitted or dropped: the same bytes "
                                          "are never judged twice", False)
+    reason = meta_reason(data, clone, cand_dir)
+    if reason:
+        # a test about the harness, not the part: refused at the door, no number
+        # spent, nothing staged, nothing run -- hash recorded like a dropped test's
+        store.refuse(sha)
+        return Admission("", rel, False, META_REFUSED + ": " + reason, False)
     n = store.take_number()
     name = "test_j%d.py" % n
     staged_rel = "%s/%s/%s" % (JUDGE_ROOT, store.part_id, name)

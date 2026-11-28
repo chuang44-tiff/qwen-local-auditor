@@ -624,8 +624,16 @@ class Run:
         sid = self.sessions.resume_id("judge", pid, st.clone)
         os.makedirs(jdir, exist_ok=True)
         prompt_path = os.path.join(jdir, "prompt.md")
+        # the fate of the part's earlier judge tests, from its store: active ones by
+        # id, dropped ones as disputed (the store keeps the ids, not the reasons)
+        prior = judge.JudgeStore(self._part_dir(pid), pid)
+        judge_tests = ([{"check_id": cid, "state": "active", "why": ""}
+                        for cid, _stored in prior.active()]
+                       + [{"check_id": cid, "state": "dropped", "why": ""}
+                          for cid in prior.disputed()])
         jtext = self._with_notes("%s-judge" % pid, prompts.judge_prompt(
-            self.plan, part, failing_output, list(st.diagnoses), cand_rel))
+            self.plan, part, failing_output, list(st.diagnoses), cand_rel,
+            judge_tests=judge_tests))
         with open(prompt_path, "w", encoding="utf-8") as fh:
             fh.write(_safe_prompt(jtext))
         self._event("turn_start", part=pid, role="judge", round=st.round)
