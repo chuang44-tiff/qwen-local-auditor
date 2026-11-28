@@ -103,7 +103,9 @@ if rc == 0 or str(rc) in os.environ.get("FAKE_SWARM_RC_RECORD", "").split(","):
            "session_id": "sess-" + uuid.uuid4().hex[:8],
            "usage": {"input_tokens": 100, "output_tokens": 10}}
     rec.update(streamed)
-    print(json.dumps(rec))
+    # the real qwen-agent --json prints ONE pretty-printed object (indent 2): the
+    # fake prints the same shape, so no test ever reads a shape the agent never writes
+    print(json.dumps(rec, indent=2))
 else:
     sys.stderr.write("fake failure rc=%d\n" % rc)
 sys.exit(rc)

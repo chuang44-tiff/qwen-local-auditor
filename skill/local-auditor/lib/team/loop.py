@@ -15,10 +15,11 @@ the merge step fills it. After every processed result the run writes <root>/stat
 atomically, so an outside watcher can read where the team stands.
 
 Paths under the run root: .no-hooks (the git passed in pins its hooksPath there),
-clones/<pid>, parts/<pid> (prompts, turn json, judge dirs and store), tmp (alternate
-indexes and junit reports), agents/<name> (an agent's inbox and msg dir, when the
-run has a relay), activity/<name>.jsonl (the page's per-agent hook files) and
-state.json.
+clones/<pid>, parts/<pid> (prompts, turn json, the judge's reply and store),
+judge-cand/<pid>-<n> (one judge turn's candidate tests -- OUTSIDE parts/, whose deny
+rules would refuse the judge's every Write), tmp (alternate indexes and junit
+reports), agents/<name> (an agent's inbox and msg dir, when the run has a relay),
+activity/<name>.jsonl (the page's per-agent hook files) and state.json.
 """
 from __future__ import annotations
 
@@ -33,7 +34,7 @@ from collections import deque
 from dataclasses import dataclass, field
 
 from lib import checks, taskfile, testrun
-from lib.team import agents, gitops, judge, plan, prompts
+from lib.team import agents, finish, gitops, judge, plan, prompts
 
 
 @dataclass
@@ -597,18 +598,27 @@ class Run:
         return failing, results, st.last_output
 
     # ------------------------------------------------------------------- judge
+    def _cand_dir(self, pid, n):
+        """One judge turn's candidate directory: <root>/judge-cand/<pid>-<n>/, deliberately
+        OUTSIDE parts/ -- the run's deny block seals parts/** (agents/** and asks/**
+        with it) against every team child, and a deny beats the judge's own grant, so a
+        candidate dir under parts/ could never be written to."""
+        return os.path.join(self.root, "judge-cand", "%s-%s" % (pid, n))
+
     def run_judge(self, pid: str, failing_output: str) -> str:
         """One judge turn for the part and the admission gate: the judge writes its
-        failing candidates under the candidate directory it is given, only those
-        that fail first are admitted into the store. A call that times out, errors
-        or admits nothing is not retried. Returns the diagnosis."""
+        failing candidates under the candidate directory it is given (outside parts/,
+        see _cand_dir), only those that fail first are admitted into the store. The
+        turn's full reply goes to the judge dir as reply.md, scrubbed of any thinking
+        span -- the report's judge line points the reader there. A call that times out,
+        errors or admits nothing is not retried. Returns the diagnosis."""
         st = self.parts[pid]
         part = self._part(pid)
         with self._lock:
             self._judge_n[pid] = self._judge_n.get(pid, 0) + 1
             n = self._judge_n[pid]
         jdir = os.path.join(self._part_dir(pid), "judge", str(n))
-        cand_dir = os.path.join(jdir, "cand")
+        cand_dir = self._cand_dir(pid, n)
         cand_rel = os.path.join(cand_dir, "tests", "judge", pid) + os.sep
         os.makedirs(cand_rel, exist_ok=True)
         sid = self.sessions.resume_id("judge", pid, st.clone)
@@ -627,6 +637,13 @@ class Run:
             self.tokens += turn.tokens_in + turn.tokens_out
             self.cache_read += turn.cache_read
         self.sessions.record("judge", pid, turn)
+        # the whole reply, thinking spans out (the report's own scrub), beside the
+        # prompt it answers: the one-line judge entry in the report points here. The
+        # prompt's own rule keeps it writable -- a --json record can carry an escaped
+        # lone surrogate (\udcff, the bytes git reads with surrogateescape), which the
+        # strict UTF-8 file cannot hold; a reply file must never cost the part its turn.
+        with open(os.path.join(jdir, "reply.md"), "w", encoding="utf-8") as fh:
+            fh.write(_safe_prompt(finish.scrub(turn.result)) + "\n")
         diagnosis = ""
         if not turn.timed_out:
             try:

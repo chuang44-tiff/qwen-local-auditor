@@ -15,9 +15,13 @@ merged code as their own commit, the full set runs one last time, and a tree tha
 under the verifier or a check that failed there refuses the publish outright.
 gitops.publish then writes the single ref back into the user's repository. A Manifest
 tracks what the run created so cleanup can take it away -- on a pass only; any other
-outcome keeps the run directory whole for a human. write_report says what happened in
-<root>/report.md, and model-written text (diagnoses, outputs) enters it scrubbed of any
-thinking span.
+outcome keeps the run directory whole for a human (the judge's candidate dirs under
+<root>/judge-cand go with the clones and the scratch merge). write_report says what
+happened in <root>/report.md: model-written text (diagnoses, outputs) enters it scrubbed
+of any thinking span and collapsed onto ONE line -- heading markers, code fences and
+newlines become single spaces -- so nothing a model wrote can read as the report's own
+section structure. A judge run is one line there, its summary cut short with "..." and
+its whole reply left to the reply.md beside its prompt.
 """
 from __future__ import annotations
 
@@ -32,6 +36,10 @@ from lib.team import plan as _plan_rules
 
 _WORD = re.compile(r"[\w.+\-~/]+")
 _THINK_SPAN = re.compile(r"<thinking>.*?</thinking>", re.S)
+_HEADING_MARK = re.compile(r"^[ \t]*#{1,6}[ \t]*", re.M)
+_FENCE_LINE = re.compile(r"^[ \t]*`{3,}[^\n]*$", re.M)
+_WHITESPACE = re.compile(r"\s+")
+JUDGE_SUMMARY = 300                 # the most characters a judge line's summary holds
 
 
 class FinishError(RuntimeError):
@@ -54,13 +62,49 @@ def _tmp_dir(run):
     return os.path.join(_root(run), "tmp")
 
 
-def _scrub(text):
-    """Model-written text for the report: every complete <thinking>...</thinking> span
-    comes out, and from an unclosed opening tag to the end of the text."""
+def scrub(text):
+    """Model-written text for the report and for the judge's saved reply: every complete
+    <thinking>...</thinking> span comes out, and from an unclosed opening tag to the end
+    of the text."""
     text = _THINK_SPAN.sub("", text or "")
     i = text.find("<thinking>")
     if i != -1:
         text = text[:i]
+    return text
+
+
+def _encodable(text):
+    """Text the report's strict UTF-8 file can hold: what cannot encode comes back with
+    those bytes as the replacement character, the same rule loop._safe_prompt applies to
+    the prompts it writes (a --json record can carry an escaped lone surrogate -- the
+    6 characters ``\\udcff`` decoded, the bytes git reads with surrogateescape -- and a
+    child quoting such a path puts one in a diagnosis). Text that encodes is returned
+    untouched."""
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return text.encode("utf-8", "surrogatepass").decode("utf-8", "replace")
+    return text
+
+
+def one_line(text):
+    """Model-written text as ONE report line: markdown heading markers and code-fence
+    lines come out, then every run of whitespace (newlines included) collapses to a
+    single space, the thinking spans go, and what cannot encode as UTF-8 becomes the
+    replacement character. Nothing that went in on its own line can come out as one --
+    which is what keeps a model's own `##` heading or fence from reading as the
+    report's structure, and keeps one odd byte from costing the run its whole report."""
+    text = _HEADING_MARK.sub(" ", text or "")
+    text = _FENCE_LINE.sub(" ", text)
+    return _WHITESPACE.sub(" ", _encodable(scrub(text))).strip()
+
+
+def judge_summary(diagnosis, cap=JUDGE_SUMMARY):
+    """The diagnosis as a judge line's summary: one_line of it, cut to `cap` characters
+    with a trailing "..." when it is longer."""
+    text = one_line(diagnosis)
+    if len(text) > cap:
+        text = text[:cap - 3] + "..."
     return text
 
 
@@ -297,10 +341,14 @@ class Manifest:
 
     def _extra_targets(self):
         """Beyond the entries: the run's fixed layout, the .flock and .base files
-        siblings made beside it, and any dot-template directory left under the root."""
+        siblings made beside it, and any dot-template directory left under the root.
+        The judge's candidate dirs (judge-cand) are part of the fixed layout: like the
+        clones they are spent work, gone on a pass and kept, like everything else, for
+        any other outcome."""
         out = [os.path.join(self.root, "clones"),
                os.path.join(self.root, "scratch"),
-               os.path.join(self.root, "tmp")]
+               os.path.join(self.root, "tmp"),
+               os.path.join(self.root, "judge-cand")]
         for d in (self.root, os.path.join(self.root, "clones")):
             try:
                 names = sorted(os.listdir(d))
@@ -352,7 +400,9 @@ class Manifest:
 # ------------------------------------------------------------------------- the report
 def _report_lines(run, outcome, ref, errors):
     run_id = os.path.basename(_root(run))
-    lines = ["# Team run %s" % run_id, "", "stop: %s" % outcome, ""]
+    # the outcome and a part's stop text are harness-made, but a git failure carries its
+    # stderr in them: one_line keeps both to the one line the report's shape depends on
+    lines = ["# Team run %s" % run_id, "", "stop: %s" % one_line(outcome), ""]
 
     lines += ["## Result", ""]
     if ref:
@@ -377,7 +427,8 @@ def _report_lines(run, outcome, ref, errors):
             lines.append("- %s: not built" % part.id)
             continue
         line = "- %s: %s, %d rounds, stop: %s" % (
-            part.id, "ready" if st.ready else "open", st.round, st.stopped or "-")
+            part.id, "ready" if st.ready else "open", st.round,
+            one_line(st.stopped) or "-")
         if os.path.isdir(str(st.clone)):
             line += ", clone: %s" % st.clone
             if interrupted:
@@ -394,8 +445,10 @@ def _report_lines(run, outcome, ref, errors):
                         % (part.id, ", ".join(sorted(st.failing))))
     for req in run.requests_log:
         gaps.append("- request from %s for %s (%s): %s"
-                    % (_scrub(req.get("from_part", "")), _scrub(req.get("path", "")),
-                       _scrub(req.get("change", "")), req.get("disposition", "")))
+                    % (one_line(req.get("from_part", "")),
+                       one_line(req.get("path", "")),
+                       one_line(req.get("change", "")),
+                       one_line(req.get("disposition", ""))))
     for part in run.plan.parts:
         store = judge.JudgeStore(_part_dir(run, part.id), part.id)
         if not store.active():
@@ -403,21 +456,27 @@ def _report_lines(run, outcome, ref, errors):
     for d in run.dropped:
         gaps.append("- dropped %s (part %s, round %s) as disputed: %s"
                     % (d.get("check_id", ""), d.get("part", ""), d.get("round", ""),
-                       _scrub(d.get("output", ""))))
+                       one_line(d.get("output", ""))))
     for e in run.escalations:
         gaps.append("- two-strike on %s (part %s): %s"
                     % (e.get("check_id", ""), e.get("part", ""),
-                       " | ".join(_scrub(x) for x in e.get("diagnoses", []))))
+                       " | ".join(one_line(x) for x in e.get("diagnoses", []))))
     lines += gaps or ["none"]
     lines.append("")
 
+    # one line per judge run: the whole reply (many lines, its own headings and fences)
+    # stays out of the report and lands beside the prompt as reply.md, which the line
+    # points at. The admission lines that came from this turn ride under it exactly as
+    # they were -- scrubbed text, not collapsed.
     lines += ["## Judge", ""]
     jlines = []
     for jr in run.judge_runs:
-        jlines.append("- %s judge %s: %s" % (jr.get("part", ""), jr.get("n", ""),
-                                             _scrub(jr.get("diagnosis", ""))))
+        pid, n = jr.get("part", ""), jr.get("n", "")
+        line = "- %s judge %s: %s (reply: parts/%s/judge/%s/reply.md)" % (
+            pid, n, judge_summary(jr.get("diagnosis", "")), pid, n)
+        jlines.append(_WHITESPACE.sub(" ", line))
         for a in jr.get("admissions", []):
-            why = _scrub(a.why)
+            why = scrub(a.why)
             extra = " (exit-code only)" if a.exit_code_only else ""
             jlines.append("  - admission %s: %s%s" % (a.check_id or "-", why, extra))
     lines += jlines or ["none"]
@@ -427,10 +486,10 @@ def _report_lines(run, outcome, ref, errors):
     qlines = []
     for q in getattr(getattr(run, "relay", None), "questions", None) or []:
         verdict = ("admitted" if q.get("admitted")
-                   else "refused: %s" % (q.get("why") or "?"))
+                   else "refused: %s" % (one_line(q.get("why")) or "?"))
         qlines.append("- %s: %s (%s)"
-                      % (_scrub(str(q.get("asker") or "")),
-                         _scrub(str(q.get("text") or "")), verdict))
+                      % (one_line(str(q.get("asker") or "")),
+                         one_line(str(q.get("text") or "")), verdict))
     lines += qlines or ["none"]
     lines.append("")
 
@@ -469,15 +528,18 @@ def _report_lines(run, outcome, ref, errors):
     lines.append("")
 
     lines += ["## Cleanup errors", ""]
-    lines += ["- %s" % e for e in errors] or ["none"]
+    lines += ["- %s" % one_line(e) for e in errors] or ["none"]
     lines.append("")
     return lines
 
 
 def write_report(run, *, outcome: str, ref: str, errors: list) -> str:
-    """<root>/report.md: the outcome, the result, every part, what was left open, the
-    judge's words, the repairs, the tokens, the fresh sessions and the cleanup errors.
-    Model-written text enters scrubbed; the report never holds a thinking tag."""
+    """<root>/report.md: the outcome, the result, every part, what was left open, one
+    line per judge turn (its whole reply left to reply.md beside its prompt), the
+    repairs, the tokens, the fresh sessions and the cleanup errors. Free text enters
+    scrubbed of any thinking span and collapsed onto one line, so the report's own
+    headings are the only lines that start with `#`; a plain outcome keeps the exact
+    shape (`stop: pass`) that cli._report_says_pass reads back."""
     path = os.path.join(_root(run), "report.md")
     text = "\n".join(_report_lines(run, outcome, ref, errors or []))
     with open(path, "w", encoding="utf-8") as fh:

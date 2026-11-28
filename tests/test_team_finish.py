@@ -13,13 +13,15 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
-from lib.team import agents, finish, gitops, judge, loop, plan
+from lib.team import agents, cli, finish, gitops, judge, loop, plan
 from swarm_fixtures import FAKE
 from team_fixtures import fake_env, tiny_repo_with
 
@@ -173,6 +175,38 @@ _JUDGE_THINK = _HEAD + '''
 def answer(prompt, resumed):
     return 0, ("DIAGNOSIS: <thinking>secret</thinking> the done file never lands "
                "<thinking>dangling to the end\\nCANDIDATES: none")
+'''
+
+# a judge answer in the shape a real one comes back in: ## headings, a fenced block,
+# and far more than one line and 2000 characters of diagnosis
+_JUDGE_LONG = _HEAD + '''
+CANDIDATE = ("import pathlib\\n\\n\\ndef test_j():\\n"
+             "    assert pathlib.Path('src/api/done.txt').exists()\\n")
+
+def _body():
+    lines = ["## Diagnosis", ""]
+    n = 0
+    while len("\\n".join(lines)) < 2200:
+        n += 1
+        lines.append("### cause %d: done.txt never lands, the write is skipped" % n)
+        lines.append("```")
+        lines.append("assert pathlib.Path('src/api/done.txt').exists()  # line %d" % n)
+        lines.append("```")
+    lines.append("## End of the diagnosis")
+    return "\\n".join(lines)
+
+def answer(prompt, resumed):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    m_part = re.search(r"part '(\\w+)'", prompt)
+    m_cand = re.search(r"ONLY under (\\S+) --", prompt)
+    if (m_part and m_part.group(1) == "api" and m_cand
+            and not (d / "judge_written").exists()):
+        (d / "judge_written").write_text("x")
+        p = pathlib.Path(m_cand.group(1)) / "test_never.py"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(CANDIDATE)
+        return 0, _body() + "\\nCANDIDATES: test_never.py"
+    return 0, _body() + "\\nCANDIDATES: none"
 '''
 
 
@@ -336,6 +370,7 @@ def test_failed_run_keeps_everything(tmp_path, monkeypatch):
     assert result == "round cap api" and outcome == "round cap api"
     assert ref == ""
     assert (root / "clones" / "api").is_dir() and (root / "clones" / "ui").is_dir()
+    assert (root / "judge-cand" / "api-1").is_dir()            # the candidates stay too
     assert not (root / "scratch").exists()                     # integrate never ran
     text = report.read_text(encoding="utf-8")
     assert str(root / "clones" / "api") in text
@@ -437,6 +472,158 @@ def test_report_has_stop_line_and_no_thinking(tmp_path, monkeypatch):
         assert word not in text
     assert "<thinking>" not in text
     assert "buried" in run.dropped[0]["output"]                 # the record itself is not rewritten
+
+
+# the headings the report itself writes; nothing else in it may start with `#`
+_REPORT_HEADINGS = ("# Team run", "## Result", "## Parts", "## Gap list", "## Judge",
+                    "## Questions to Claude", "## Repairs", "## Tokens",
+                    "## Fresh sessions", "## Cleanup errors")
+
+_JUDGE_LINE = re.compile(r"^- api judge (\d+): ?(.*?) \(reply: parts/api/judge/"
+                         r"(\d+)/reply\.md\)$")
+
+
+def test_report_judge_line_is_one_line(tmp_path, monkeypatch):
+    # defect 2: the judge's whole reply (its own ## headings, its fenced blocks) must
+    # never be pasted into the report -- one line per judge run, and its admission
+    # lines below it
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _coder_done_at(api_n=3, ui_n=1), "team-judge": _JUDGE_LONG})
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "ready" and outcome == "pass" and ref
+    # the fixture is the hard case it means to be: over 2000 characters, ## headings,
+    # a fenced code block
+    diagnoses = [jr["diagnosis"] for jr in run.judge_runs if jr["part"] == "api"]
+    assert diagnoses and all(len(d) > 2000 for d in diagnoses)
+    assert "## Diagnosis" in diagnoses[0] and "```" in diagnoses[0]
+    lines = report.read_text(encoding="utf-8").splitlines()
+    judge_lines = [line for line in lines if line.startswith("- api judge ")]
+    assert len(judge_lines) == len(diagnoses)            # ONE line per judge run
+    for line in judge_lines:
+        m = _JUDGE_LINE.match(line)
+        assert m, line
+        assert m.group(1) == m.group(3)                  # the pointer names this turn
+        summary = m.group(2)
+        assert len(summary) <= 300 and summary.endswith("...")
+        # the heading markers and the fences are gone; the words they carried are not
+        assert not summary.startswith("#")
+        assert "##" not in summary and "```" not in summary
+        assert "Diagnosis" in summary and "done.txt never lands" in summary
+        pointed = root / "parts" / "api" / "judge" / m.group(1) / "reply.md"
+        assert pointed.is_file() and "CANDIDATES:" in pointed.read_text(encoding="utf-8")
+    # the admission lines of the turn that admitted one stay as they were
+    assert any(line.startswith("  - admission api.j1:") for line in lines)
+    # no line of the report but its own section headings starts with `#`
+    for line in lines:
+        if line.startswith("#"):
+            assert any(line == h or line.startswith(h + " ") for h in _REPORT_HEADINGS),\
+                line
+
+
+def test_edge_judge_summary_and_one_line():
+    # the shapes the one-line rule has to hold for, without a run in front of them
+    assert finish.one_line("") == "" and finish.judge_summary("") == ""
+    assert finish.one_line(None) == "" and finish.judge_summary(None) == ""
+    assert finish.one_line("a\r\nb\tc   d") == "a b c d"
+    assert finish.one_line("#Title\n    ## Sub head\n\ntext") == "Title Sub head text"
+    assert finish.one_line("```python\ncode\n```") == "code"        # fence lines go
+    # CRLF input: the fence lines go with their \r, and the code between them stays
+    assert finish.one_line("```py\r\ncode here\r\n```\r\n") == "code here"
+    # one unbroken 100 KB token: collapsed, then cut, with no backtracking to mind
+    assert finish.judge_summary("#" + "u" * 100000) == "u" * 297 + "..."
+    assert finish.one_line("keep <thinking>secret</thinking> text") == "keep text"
+    assert finish.one_line("<thinking>all of it\nto the end") == ""  # a dangling span
+    assert finish.judge_summary("x" * 300) == "x" * 300     # exactly the cap: not cut
+    assert finish.judge_summary("y" * 301) == "y" * 297 + "..."    # cut, 300 in all
+    long_headed = "## Diagnosis\n```py\n" + "z" * 500 + "\n```\n<thinking>secret</thinking>"
+    summary = finish.judge_summary(long_headed)
+    assert len(summary) == 300 and summary.endswith("...")
+    assert not summary.startswith("#")
+    assert "secret" not in summary and "```" not in summary
+
+
+def _fake_run(root, judge_runs):
+    """A run stand-in carrying exactly what _report_lines reads."""
+    return SimpleNamespace(
+        root=str(root),
+        plan=SimpleNamespace(parts=[SimpleNamespace(id="api")], checklist=[]),
+        parts={"api": SimpleNamespace(round=1, ready=True, stopped="",
+                                      failing=frozenset(),
+                                      clone=str(root / "clones" / "api"), commit="")},
+        requests_log=[], dropped=[], escalations=[], judge_runs=judge_runs,
+        relay=None, repairs=[], tokens=0, cache_read=0,
+        knobs=loop.Knobs(), fresh_starts=[], result_sha="", code_sha="")
+
+
+def test_edge_report_judge_section_shape(tmp_path):
+    # the whole ## Judge section rendered without a subprocess in front of it: one line
+    # per judge turn, the admission line VERBATIM as the gate wrote it (scrubbed, never
+    # collapsed), and a plain pointer for a turn whose diagnosis was only markdown
+    root = tmp_path / "team-edge"
+    (root / "parts" / "api").mkdir(parents=True)
+    why = "1 failing testcase(s): it fails before the work"
+    runs = [{"part": "api", "n": 1,
+             "diagnosis": "## Diagnosis\n```\nassert done.txt\n```\n",
+             "admissions": [judge.Admission("api.j1", "tests/judge/api/test_a.py",
+                                            True, why, False)]},
+            {"part": "api", "n": 2, "diagnosis": "", "admissions": []}]
+    lines = finish._report_lines(_fake_run(root, runs), "pass",
+                                 "refs/heads/qla-team/team-edge", [])
+    at = lines.index("## Judge")
+    assert lines[at + 1] == ""                            # a blank after each heading
+    assert lines[at + 2] == ("- api judge 1: Diagnosis assert done.txt "
+                             "(reply: parts/api/judge/1/reply.md)")
+    assert lines[at + 3] == "  - admission api.j1: " + why     # as it was, word for word
+    assert lines[at + 4] == "- api judge 2: (reply: parts/api/judge/2/reply.md)"
+    assert lines[at + 5] == ""                            # the next heading follows
+    # a pass stays readable: cli._report_says_pass matches the line exactly
+    assert "stop: pass" in lines
+    assert cli._report_says_pass(str(root)) is False      # nothing written yet
+    path = finish.write_report(_fake_run(root, runs), outcome="pass",
+                               ref="refs/heads/x", errors=[])
+    assert os.path.basename(path) == "report.md"
+    assert cli._report_says_pass(str(root)) is True
+    for line in lines:                                    # the report-wide rule
+        if line.startswith("#"):
+            assert any(line == h or line.startswith(h + " ")
+                       for h in _REPORT_HEADINGS), line
+
+
+def test_edge_report_survives_an_unencodable_diagnosis(tmp_path):
+    # the same bytes that make git name a file oddly reach the report through a judge's
+    # --json record: report.md is written as strict UTF-8, and it is the run's only
+    # account of itself -- an unencodable character must cost a replacement glyph, not
+    # the whole report (a raise here loses the file and exits 8)
+    root = tmp_path / "team-sur"
+    (root / "parts" / "api").mkdir(parents=True)
+    runs = [{"part": "api", "n": 1,
+             "diagnosis": "## cause: a bad name \udcff here\n" + "d" * 400,
+             "admissions": []}]
+    path = finish.write_report(_fake_run(root, runs), outcome="pass",
+                               ref="refs/heads/x", errors=[])
+    text = pathlib.Path(path).read_text(encoding="utf-8")
+    text.encode("utf-8")                                 # nothing unencodable left
+    assert "\udcff" not in text
+    assert "a bad name" in text and "stop: pass" in text
+    assert cli._report_says_pass(str(root)) is True
+
+
+def test_pass_removes_judge_cand(tmp_path, monkeypatch):
+    # the candidate dir is spent work: the pass takes it away with the clones
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _coder_done_at(api_n=2, ui_n=1), "team-judge": _JUDGE_QUIET})
+    result = run.build()
+    assert result == "ready"
+    cand = root / "judge-cand"
+    assert (cand / "api-1").is_dir()                     # written outside parts/
+    assert not (root / "parts" / "api" / "judge" / "1" / "cand").exists()
+    manifest = finish.Manifest(str(run.root))
+    outcome, ref, report = finish.finish(run, result, manifest)
+    assert outcome == "pass" and ref
+    assert not cand.exists()
+    assert (root / "parts" / "api").is_dir()             # the records stay, as before
 
 
 def test_cleanup_error_after_publish_keeps_pass(tmp_path, monkeypatch):

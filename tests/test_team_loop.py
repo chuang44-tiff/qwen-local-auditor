@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import re
 import shutil
 import sys
 import threading
@@ -132,6 +133,14 @@ def answer(prompt, resumed):
     return 0, "DIAGNOSIS: the done file never lands\\nCANDIDATES: none"
 '''
 
+_JUDGE_DIAG_THINK = _HEAD + '''
+def answer(prompt, resumed):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    (d / "judge_started").write_text("x")
+    return 0, ("DIAGNOSIS: <thinking>a thought no report may carry</thinking> the done "
+               "file never lands\\nsecond line of the reply\\nCANDIDATES: none")
+'''
+
 _JUDGE_CAND = _HEAD + '''
 CANDIDATE = ("import pathlib\\n\\n\\ndef test_j():\\n"
              "    assert pathlib.Path('src/api/done.txt').exists()\\n")
@@ -238,6 +247,34 @@ def _clone(root, pid):
     return root / "clones" / pid
 
 
+_RULE = re.compile(r"^(Edit|Read)\((.+)\)$")
+
+
+def _deny_rules(root):
+    """Every deny rule the launcher wrote at <root>/agents/team.settings.json, as
+    (tool, path, is_dir): `Edit(//a/b/**)` -> ("Edit", "/a/b", True) and `Read(//a/b)`
+    -> ("Read", "/a/b", False). The trailing /** is the rule grammar's "this directory
+    and below"; the // is its spelling of an absolute path."""
+    path = pathlib.Path(str(root)) / "agents" / "team.settings.json"
+    deny = json.loads(path.read_text(encoding="utf-8"))["permissions"]["deny"]
+    out = []
+    for rule in deny:
+        m = _RULE.match(rule)
+        assert m, "not an Edit/Read path rule: %r" % rule
+        text, is_dir = m.group(2), m.group(2).endswith("/**")
+        if is_dir:
+            text = text[:-3]
+        out.append((m.group(1), os.path.realpath("/" + text.lstrip("/")), is_dir))
+    return out
+
+
+def _covers(rule_path, is_dir, cand):
+    """Does one deny rule cover `cand` -- the directory itself, or, for a /** rule,
+    anything below it?"""
+    cand = os.path.realpath(str(cand))
+    return cand == rule_path or (is_dir and cand.startswith(rule_path + os.sep))
+
+
 # ------------------------------------------------------------------- scheduling
 def test_two_parts_ready_in_parallel(tmp_path, monkeypatch):
     events = []
@@ -312,6 +349,17 @@ def test_coder_session_resumed_judge_session_separate(tmp_path, monkeypatch):
             assert not coder_sids & set(a)                 # no judge resumed a coder
 
 
+def test_turn_json_has_session_and_tokens_from_pretty_fake(tmp_path, monkeypatch):
+    # the fake now prints the record the real agent prints -- one pretty-printed
+    # object (indent 2) -- so the turn record must still carry its session and usage
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch, roles={"team-coder": _coder_write_at()})
+    assert run.build() == "ready"
+    data = _turn_json(root, "api", 1)
+    assert data["session"] != "" and data["session"].startswith("sess-")
+    assert data["tokens_in"] > 0 and data["tokens_out"] > 0
+
+
 # ---------------------------------------------------------------- judge and checks
 def test_judge_diagnosis_reaches_next_prompt(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
@@ -321,6 +369,190 @@ def test_judge_diagnosis_reaches_next_prompt(tmp_path, monkeypatch):
     assert "DIAGNOSIS: the done file never lands" in run.parts["api"].diagnoses[0]
     text = (root / "parts" / "api" / "turn-2.prompt.md").read_text(encoding="utf-8")
     assert "DIAGNOSIS: the done file never lands" in text
+
+
+def test_judge_cand_dir_not_denied(tmp_path, monkeypatch):
+    # a deny rule beats a grant, so a candidate dir under parts/** could never be
+    # written: the judge's candidates must sit outside EVERY rule of the deny block
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _coder_write_at(api_n=2, ui_n=1), "team-judge": _JUDGE_DIAG})
+    assert run.build() == "ready"
+    judge_calls = [a for a in _call_lines(fake) if _role_of(a) == "team-judge"]
+    assert judge_calls
+    rules = _deny_rules(root)
+    assert rules                                       # a block to read, not none
+    for argv in judge_calls:
+        cand = argv[argv.index("-D") + 1]              # the dir the judge was given
+        for tool, path, is_dir in rules:
+            assert not _covers(path, is_dir, cand), "%s(%s) denies %s" % (
+                tool, path, cand)
+        # the candidate tests still land under tests/judge/<pid>/ inside it
+        assert os.path.isdir(os.path.join(cand, "tests", "judge", "api"))
+    # nothing was fixed by loosening the block: parts/, agents/ and asks/ stay sealed
+    # to both tools, and the judge's own files (prompt, reply, store) live under parts/
+    sealed = {path for _tool, path, _is_dir in rules}
+    for name in ("parts", "agents", "asks"):
+        sealed_here = os.path.realpath(os.path.join(str(root), name))
+        assert sealed_here in sealed
+        assert [(t, d) for t, p, d in rules if p == sealed_here] == [("Edit", True),
+                                                                     ("Read", True)]
+    assert (root / "parts" / "api" / "judge" / "1" / "prompt.md").is_file()
+    assert not (root / "parts" / "api" / "judge" / "1" / "cand").exists()
+
+
+def test_judge_reply_saved(tmp_path, monkeypatch):
+    # the judge's whole reply goes to parts/<pid>/judge/<n>/reply.md, thinking scrubbed
+    # out -- the report keeps only a pointer to it (see test_team_finish)
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _coder_write_at(api_n=2, ui_n=1),
+               "team-judge": _JUDGE_DIAG_THINK})
+    assert run.build() == "ready"
+    assert [jr["n"] for jr in run.judge_runs if jr["part"] == "api"] == [1]
+    reply = root / "parts" / "api" / "judge" / "1" / "reply.md"
+    assert reply.is_file()
+    text = reply.read_text(encoding="utf-8")
+    # the FULL reply: the CANDIDATES line parse_diagnosis cuts, and every line of it
+    assert "the done file never lands" in text
+    assert "second line of the reply" in text and "CANDIDATES: none" in text
+    # no thinking span survives the write
+    assert "<thinking>" not in text and "a thought no report" not in text
+
+
+def test_judge_reply_with_a_lone_surrogate(tmp_path, monkeypatch):
+    # a reply that cannot encode as UTF-8: --json escapes a lone surrogate in the
+    # record, so the result text can carry \udcff (the same bytes that make git name a
+    # file oddly). Writing reply.md must not raise -- losing the part to a reply file
+    # would be the worse outcome -- so those bytes go in as the replacement character.
+    judge_src = _HEAD + '''
+def answer(prompt, resumed):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    (d / "judge_started").write_text("x")
+    return 0, "DIAGNOSIS: bad \\udcff name\\nCANDIDATES: none"
+'''
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _coder_write_at(api_n=2, ui_n=1), "team-judge": judge_src})
+    assert run.build() == "ready"                        # no "error api" stop
+    assert run.parts["api"].stopped == ""
+    assert run.parts["api"].ready
+    reply = root / "parts" / "api" / "judge" / "1" / "reply.md"
+    assert reply.is_file()
+    text = reply.read_text(encoding="utf-8")             # reads back as strict UTF-8
+    text.encode("utf-8")                                 # nothing unencodable survives
+    assert "DIAGNOSIS: bad" in text and "CANDIDATES: none" in text
+    assert "name" in text and "�" in text           # the bytes it could not be
+
+
+def test_judge_interrupted_mid_call_still_saves_its_reply(tmp_path, monkeypatch):
+    # Ctrl-C while the judge is mid-call: the child is ended by the stop, its record
+    # never comes, and the turn still leaves a reply file -- the report's pointer must
+    # never name a path that is not there
+    judge_src = _HEAD + '''
+def answer(prompt, resumed):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    (d / "judge_started").write_text("x")
+    time.sleep(30.0)                                       # ended only by the stop
+    return 0, "never reached"
+'''
+    coder = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    _calls(d, "coder-calls-" + pid)
+    if pid == "ui":
+        _done(cwd, pid)
+    return 0, "thinking about " + pid
+'''
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch, roles={"team-coder": coder, "team-judge": judge_src})
+    seen = {}
+    th = threading.Thread(target=lambda: seen.setdefault("r", run.build()))
+    th.start()
+    deadline = time.time() + 20
+    while time.time() < deadline and not (fake / "judge_started").exists():
+        time.sleep(0.05)
+    assert (fake / "judge_started").exists(), "the judge never started"
+    run.interrupt()                                        # from another thread
+    th.join(timeout=60)
+    assert not th.is_alive(), "build() hung after the interrupt"
+    assert seen["r"] == "interrupted"
+    reply = root / "parts" / "api" / "judge" / "1" / "reply.md"
+    assert reply.is_file() and reply.read_text(encoding="utf-8") == "\n"
+    assert not [jr for jr in run.judge_runs
+                if jr["part"] == "api" and jr["diagnosis"]]
+
+
+def test_judge_cand_dir_names_cannot_collide(tmp_path, monkeypatch):
+    # <pid>-<n> is ONE path component under judge-cand/, which is safe because the plan's
+    # id grammar keeps every separator and dot out of a part id; and no two turns of any
+    # pair of (id, number) below land in the same directory
+    run, root, repo, fake = _make(tmp_path, monkeypatch)    # pure: never built
+    base = os.path.join(str(root), "judge-cand")
+    assert run._cand_dir("api", 1) == os.path.join(base, "api-1")
+    for bad in ("../escape", "a/b", "/abs", "", ".", "..", "-x", "UPPER",
+                "a" * 25, "a b", "a\tb", "a\nb"):
+        assert not plan.PART_ID.match(bad), bad             # never reaches _cand_dir
+    assert len({run._cand_dir(p, k) for p, k in
+                (("a", 1), ("a-1", 1), ("a", 11), ("a-1", 11), ("a-11", 1),
+                 ("api", 2), ("a-1", 2))}) == 7
+
+
+def test_judge_cand_dir_is_per_turn(tmp_path, monkeypatch):
+    # <pid>-<n>: one candidate dir per judge turn, so the judge of turn 2 never finds
+    # its own last attempt waiting for it (and a stale file is never re-admitted)
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _coder_changes_done(api_n=3, ui_n=1),
+               "team-judge": _JUDGE_CAND})
+    assert run.build() == "ready"
+    ns = sorted(jr["n"] for jr in run.judge_runs if jr["part"] == "api")
+    assert len(ns) >= 2, ns
+    first = root / "judge-cand" / ("api-%d" % ns[0]) / "tests" / "judge" / "api"
+    assert [p.name for p in first.iterdir()] == ["test_never.py"]
+    for n in ns[1:]:
+        later = root / "judge-cand" / ("api-%d" % n) / "tests" / "judge" / "api"
+        assert later.is_dir() and list(later.iterdir()) == []
+
+
+def test_judge_cand_dir_outside_deny_with_a_space(tmp_path, monkeypatch):
+    # the run root names a space: the deny rules, the judge's grant and the -D path all
+    # carry it, and the candidate dir still falls outside every rule
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _coder_write_at(api_n=2, ui_n=1), "team-judge": _JUDGE_DIAG},
+        tag="a run")
+    assert run.build() == "ready"
+    argvs = [a for a in _call_lines(fake) if _role_of(a) == "team-judge"]
+    assert argvs
+    rules = _deny_rules(root)
+    for argv in argvs:
+        cand = argv[argv.index("-D") + 1]
+        assert " " in cand
+        for tool, path, is_dir in rules:
+            assert not _covers(path, is_dir, cand), "%s(%s) denies %s" % (
+                tool, path, cand)
+    assert (root / "parts" / "api" / "judge" / "1" / "reply.md").is_file()
+
+
+def test_judge_timeout_saves_an_empty_reply(tmp_path, monkeypatch):
+    # a judge the child never answered: the reply file is still there (empty), so the
+    # report's pointer never names a missing file, and no diagnosis is invented
+    judge_src = _HEAD + '''
+def answer(prompt, resumed):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    (d / "judge_started").write_text("x")
+    return 5, "ignored"                                # no record: stdout stays empty
+'''
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _coder_write_at(api_n=2, ui_n=1), "team-judge": judge_src})
+    assert run.build() == "ready"
+    reply = root / "parts" / "api" / "judge" / "1" / "reply.md"
+    assert reply.is_file() and reply.read_text(encoding="utf-8").strip() == ""
+    assert not [jr for jr in run.judge_runs
+                if jr["part"] == "api" and jr["diagnosis"]]
 
 
 def test_admitted_judge_test_binds_next_round(tmp_path, monkeypatch):
@@ -407,7 +639,7 @@ def answer(prompt, resumed):
     adm = [a for jr in run.judge_runs if jr["part"] == "api" for a in jr["admissions"]]
     assert sorted(a.check_id for a in adm if a.admitted) == ["api.j1", "api.j2", "api.j3"]
     assert not [a for a in adm if not a.admitted]          # the extras never reached the gate
-    left = sorted(p.name for p in (root / "parts" / "api" / "judge" / "1" / "cand"
+    left = sorted(p.name for p in (root / "judge-cand" / "api-1"
                                    / "tests" / "judge" / "api").iterdir())
     assert left == ["test_a1.py", "test_a2.py", "test_a3.py"]   # first 3 by filename kept
     clone_dir = _clone(root, "api") / "tests" / "judge" / "api"

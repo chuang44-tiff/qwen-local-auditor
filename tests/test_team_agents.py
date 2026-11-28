@@ -166,6 +166,75 @@ def test_parse_turn_tokens_and_cache():
     assert bare.tokens_in == 0 and bare.cache_read == 0 and bare.denied == []
 
 
+_PRETTY_REC = {"type": "result", "result": "done", "session_id": "s1",
+               "usage": {"input_tokens": 7, "cache_creation_input_tokens": 3,
+                         "cache_read_input_tokens": 50, "output_tokens": 5}}
+
+
+def _assert_record_turn(turn):
+    assert (turn.session, turn.result) == ("s1", "done")
+    assert (turn.tokens_in, turn.tokens_out, turn.cache_read) == (10, 5, 50)
+    assert turn.denied == [] and turn.timed_out is False
+
+
+def test_parse_turn_pretty_printed_record():
+    # the shape the real qwen-agent --json prints: one object over many lines
+    # (indent 2), possibly after a `watch: <url>` line
+    stdout = "watch: http://x/#abc\n" + json.dumps(_PRETTY_REC, indent=2) + "\n"
+    _assert_record_turn(agents.parse_turn(0, stdout))
+
+
+def test_parse_turn_whole_text_record():
+    _assert_record_turn(agents.parse_turn(0, json.dumps(_PRETTY_REC, indent=2)))
+
+
+def test_parse_turn_single_line_still_works():
+    stdout = "watch: http://x/#abc\n" + json.dumps(_PRETTY_REC) + "\n"
+    _assert_record_turn(agents.parse_turn(0, stdout))
+
+
+def test_edge_parse_turn_pretty_shapes():
+    # rc 5 with a pretty record is not the timeout shape: the agent printed its
+    # record before its own timeout ended it
+    t5 = agents.parse_turn(5, "watch: http://x/#abc\n" + json.dumps(_PRETTY_REC, indent=2))
+    assert t5.timed_out is False and t5.session == "s1" and t5.tokens_in == 10
+    # rc 5 with pretty GARBAGE (a `{` at column 0 that opens nothing parseable) is
+    # the timeout shape, and so is any rc with nothing to parse at all
+    junk = "watch: http://x\n{\n not json at all\n}\n"
+    t5j = agents.parse_turn(5, junk)
+    assert t5j.timed_out is True and t5j.session == ""
+    assert agents.parse_turn(0, junk).session == ""
+    # a pretty record followed by a line of its own: the tail from the LAST `{`
+    # column-0 line to the end does not parse, and no single line does either --
+    # the empty Turn, never a guess (the per-line scan cannot reassemble it)
+    after = agents.parse_turn(0, json.dumps(_PRETTY_REC, indent=2) + "\ntrailer\n")
+    assert after.session == "" and after.tokens_in == 0
+    # two pretty objects in sequence: the LAST { at column 0 opens the record
+    two = (json.dumps({"session_id": "junk"}, indent=2) + "\n"
+           + json.dumps(_PRETTY_REC, indent=2))
+    _assert_record_turn(agents.parse_turn(0, two))
+    # CRLF lines: the record still opens at column 0 and parses (the \r is JSON
+    # whitespace between tokens)
+    crlf = ("watch: http://x\r\n"
+            + json.dumps(_PRETTY_REC, indent=2).replace("\n", "\r\n") + "\r\n")
+    _assert_record_turn(agents.parse_turn(0, crlf))
+    # a child whose pipes gave nothing at all
+    assert agents.parse_turn(5, None).timed_out is True
+    assert agents.parse_turn(0, None).session == ""
+    # whitespace-only stdout is as empty as empty stdout
+    assert agents.parse_turn(5, "  \n\t").timed_out is True
+    assert agents.parse_turn(0, " \n").session == ""
+    # a child killed mid-print: a truncated pretty record is nothing to parse,
+    # so rc 5 is the timeout shape (no session, Sessions stays unpoisoned)
+    half = 'watch: http://x\n{\n  "session_id": "s1",\n  "resu'
+    t_half = agents.parse_turn(5, half)
+    assert t_half.timed_out is True and t_half.session == ""
+    # a stray `{` line AFTER a single-line record: the tail from the last column-0
+    # `{` to the end is just "{\n" -- unparseable -- and the per-line scan still
+    # finds the record
+    _assert_record_turn(agents.parse_turn(0, json.dumps(_PRETTY_REC) + "\n{\n"))
+
+
 # ---------------------------------------------------------------------- sessions
 def test_sessions_reuse_rules(tmp_path):
     cwd = str(tmp_path / "clone")

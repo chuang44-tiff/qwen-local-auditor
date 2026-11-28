@@ -478,3 +478,64 @@ def test_end_to_end_pass(tmp_path, monkeypatch, capsys):
     calls = [json.loads(x) for x in (fake / "calls.jsonl").read_text().splitlines()]
     roles = [pathlib.Path(a[a.index("--role-file") + 1]).stem for a in calls]
     assert "team-judge" in roles                    # round 1 failed: the judge ran
+
+
+# ------------------------------------------------------------ judge timeout range
+def test_judge_timeout_zero_refused(tmp_path, monkeypatch, capsys):
+    # 0 is not "off" for the judge: it would reach the child as --timeout 0 and
+    # every judge turn would die at launch, so the command refuses it up front.
+    # The tag carries a space: every derived path does too, and the refusal is
+    # pure parsing -- it must make no run dir and take no lock
+    repo, _fake, plan_file, cache = _setup(tmp_path, monkeypatch, tag="judge 0")
+    assert cli.main(_team_argv(repo, plan_file, "--judge-timeout", "0")) == 2
+    assert "--judge-timeout" in capsys.readouterr().err
+    assert cli.main(_team_argv(repo, plan_file, "--judge-timeout", "0s")) == 2
+    assert "--judge-timeout" in capsys.readouterr().err
+    # unit suffixes that multiply out to zero are refused just like the bare 0
+    assert cli.main(_team_argv(repo, plan_file, "--judge-timeout", "0m")) == 2
+    assert "--judge-timeout" in capsys.readouterr().err
+    assert cli.main(_team_argv(repo, plan_file, "--judge-timeout", "0h")) == 2
+    assert "--judge-timeout" in capsys.readouterr().err
+    # past the int conversion limit the digits die as a duration error, not a traceback
+    assert cli.main(_team_argv(repo, plan_file, "--judge-timeout", "9" * 5000)) == 2
+    assert "--judge-timeout" in capsys.readouterr().err
+    assert not _team_dir(cache).exists()             # refused before any run began
+    assert not os.path.exists(_lock_dir(repo))
+    # 1 second is the smallest legal value and reaches the knob untouched
+    parsed = cli.parse_args(_team_argv(repo, plan_file, "--judge-timeout", "1"))
+    assert cli.resolve_knobs(parsed, {}).judge_timeout == 1
+
+
+def test_judge_timeout_zero_config_refused(tmp_path, monkeypatch, capsys):
+    repo, _fake, plan_file, cache = _setup(tmp_path, monkeypatch)
+    monkeypatch.setenv("QWEN_TEAM_JUDGE_TIMEOUT", "0")
+    assert cli.main(_team_argv(repo, plan_file)) == 2
+    assert "QWEN_TEAM_JUDGE_TIMEOUT" in capsys.readouterr().err
+    # an undecodable byte (surrogateescape as argv/env can deliver) names the
+    # variable through the duration grammar's %r, which escapes it safely
+    monkeypatch.setenv("QWEN_TEAM_JUDGE_TIMEOUT", "\udcff")
+    assert cli.main(_team_argv(repo, plan_file)) == 2
+    assert "QWEN_TEAM_JUDGE_TIMEOUT" in capsys.readouterr().err
+    # the refusal is pure knob resolution: no run dir, no lock taken
+    assert not _team_dir(cache).exists()
+    assert not os.path.exists(_lock_dir(repo))
+    # the config range check reads the duration grammar too, and an explicit
+    # flag still outranks a refused config value (flag > config > default)
+    with pytest.raises(cli.CliError) as exc:
+        cli.resolve_knobs(argparse.Namespace(**dict.fromkeys(
+            ("max_rounds", "repair_cap", "budget_tokens", "wall_time", "seats",
+             "judge_timeout", "judge_candidates", "turn_timeout", "reuse",
+             "context_ceiling"))),
+            {"QWEN_TEAM_JUDGE_TIMEOUT": "0s"})
+    assert "QWEN_TEAM_JUDGE_TIMEOUT" in str(exc.value)
+    typed = cli.parse_args(_team_argv(repo, plan_file, "--judge-timeout", "90"))
+    assert cli.resolve_knobs(typed, {"QWEN_TEAM_JUDGE_TIMEOUT": "0"}).judge_timeout == 90
+
+
+def test_zero_still_valid_for_turn_and_wall():
+    # the two other zeros keep their meanings: turn 0 = the launcher default,
+    # wall 0 = off; only the judge timeout is range-checked
+    parsed = cli.parse_args(["--team", "p.md", "--turn-timeout", "0",
+                             "--wall-time", "0"])
+    knobs = cli.resolve_knobs(parsed, {})
+    assert (knobs.turn_timeout, knobs.wall_time) == (0, 0)

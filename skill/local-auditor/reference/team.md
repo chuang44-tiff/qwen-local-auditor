@@ -12,7 +12,8 @@ qwen-agent --team plan.md -C <repo>     # --team must be the first argument
 
 `--team --goal "TEXT"` has a planner draft a plan and print where it kept it. The
 team sets its own policy: `--allow-dirty`, `-t`/`--toolset`, `-w`, `--test` and
-`--until-done` are refused (exit 2); a dirty tree stops the run (exit 13).
+`--until-done` are refused (exit 2); a dirty tree stops the run (exit 13). Linux
+and macOS only: `--team` refuses on Windows (exit 2).
 
 ## The plan file
 
@@ -23,7 +24,11 @@ run in each clone first), `# Test command`, `# Checklist` -- then one
 `## Checks`. Part ids are lowercase letters, digits and dashes (up to 24). Checks
 use the harness grammar -- `- [ ] text -- check: cmd <command>` or
 `-- check: test <selector>`; a line with no check is refused, as are unknown or
-duplicated headings and command lines only a shell could run. The 2-part plan:
+duplicated headings and command lines only a shell could run. Each part's checks
+must pass in that part's clone alone -- a part never sees another part's work
+until the merge -- so test a part against the written interface (a stub, a fake
+or an injected function), and leave end-to-end behaviour to the plan's
+`# Checklist`, which runs on the merged tree. The 2-part plan:
 
 ```
 # Goal
@@ -60,23 +65,24 @@ Rounds run until every part is ready or the run stops. Each round, every unfinis
 part gets one coder turn -- coders run in parallel up to `--seats` (2..5), one seat
 kept free for the judge -- then the part's checks and its admitted judge tests run
 against its clone. A part whose checks pass is ready; a failing one goes to the
-judge before its next turn. The plan-wide checklist is verified once, on the merged
-tree. A part stops on its own at `--max-rounds`, or when two rounds running leave
-the same checks failing and the tree unchanged.
+judge before its next turn. A part stops on its own at `--max-rounds`, or when two
+rounds running leave the same checks failing and the tree unchanged.
 
 ## The judge and the fail-first rule
 
 A judge turn writes a diagnosis, then candidate tests under the part's reserved
-`tests/judge/<part>/` -- never source. The harness runs each candidate against the
-code as it stands and admits it only if it fails first: a test that passes before
-the work proves nothing. Under pytest the junit report decides (some failing case,
-no errors, no collection errors, not skips alone); without pytest the command must
-exit 1 exactly. At most `--judge-candidates` (3) are admitted per turn, first by
-file name. Admitted tests are restored into `tests/judge/<part>/` before every
-check run and are binding: every later round, and the final verification of the
-merged tree, executes them. An admitted test failing two consecutive rounds is
-dropped as disputed; a second diagnosis of the same failing check raises an
-escalation in the report.
+`tests/judge/<part>/` inside its candidate dir `<run>/judge-cand/<part>-<n>/`
+(`parts/` is sealed to every child, so the candidates live outside it), never
+source. The harness runs each candidate against the code as it stands and admits
+it only if it fails first: a test that passes before the work proves nothing.
+Under pytest the junit report decides (some failing case, no errors, no collection
+errors, not skips alone); without pytest the command must exit 1 exactly. At most
+`--judge-candidates` (3) are admitted per turn, first by file name. Admitted tests
+are restored into `tests/judge/<part>/` before every check run and are binding:
+every later round, and the final verification of the merged tree, executes them. An
+admitted test failing two consecutive rounds is dropped as disputed; a second
+diagnosis of the same failing check raises an escalation in the report, where a
+judge turn is one line pointing at its `reply.md` for the whole answer.
 
 ## Ownership and protected files
 
@@ -116,13 +122,10 @@ built-in default -- the table is in [`configuration.md`](configuration.md).
 A pass merges the part commits into one linear history in a scratch clone, runs the
 plan checklist, the part checks and every active judge test over it (repairing one
 owned failure at a time up to `--repair-cap`), and publishes `qla-team/<run id>` --
-a spent run id is never rewritten; the admitted judge tests ride on top as their own
-commit (`team: judge tests`). A pass keeps `report.md`, `plan.md`, `state.json`,
-`logs/` and `parts/` (prompts, turn records, judge stores) and deletes the clones
-and the scratch merge; any other outcome publishes nothing and keeps the whole run
-directory for you to read.
-
-## Removing a run: `--team-clean`
+a spent run id is never rewritten; the admitted judge tests ride on top as a commit
+(`team: judge tests`). A pass keeps `report.md`, `plan.md`, `state.json`, `logs/`
+and `parts/` and deletes the clones, the judge's `judge-cand/` dirs and the scratch
+merge; any other outcome publishes nothing and keeps the whole run directory.
 
 Run directories live under `<cache>/qwen-agent/team`, named by a UTC stamp (the run
 id). `qwen-agent --team-clean <run id>` removes a stopped one (id or path); a run
@@ -143,7 +146,3 @@ question, answered or refused, lands in the report. Answer with
 `qwen-agent --send <run id>/<agent> "the answer"` (agents are `<part>-coder` and
 `<part>-judge`); the note rides into the agent's next prompt. A question that
 cannot be sent comes back to its asker as a notice, and it decides for itself.
-
-## Platform
-
-Linux and macOS only: `--team` refuses on Windows (exit 2).

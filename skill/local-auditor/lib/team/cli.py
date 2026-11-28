@@ -91,7 +91,7 @@ _KNOBS = (("max_rounds", "QWEN_TEAM_MAX_ROUNDS", "int", None, None),
           ("budget_tokens", "QWEN_TEAM_BUDGET_TOKENS", "int", None, None),
           ("wall_time", "QWEN_TEAM_WALL_TIME", "dur", None, None),
           ("seats", "QWEN_TEAM_SEATS", "int", 2, 5),
-          ("judge_timeout", "QWEN_TEAM_JUDGE_TIMEOUT", "dur", None, None),
+          ("judge_timeout", "QWEN_TEAM_JUDGE_TIMEOUT", "dur", 1, None),
           ("judge_candidates", "QWEN_TEAM_JUDGE_CANDIDATES", "int", 1, None),
           ("turn_timeout", "QWEN_TEAM_TURN_TIMEOUT", "dur", None, None),
           ("reuse", "QWEN_TEAM_REUSE", "bool", None, None),
@@ -221,6 +221,10 @@ def parse_args(argv) -> Args:
                 value = parse_duration(raw)
             except ValueError as exc:
                 raise CliError("%s: %s" % (tok, exc)) from None
+            if tok == "--judge-timeout":
+                # 0 is not "off" here: it reaches the judge child as --timeout 0,
+                # which the child refuses, so the run loses every judge turn
+                _range_check(tok, tok[2:], value, 1, None)
             setattr(args, tok[2:].replace("-", "_"), value)
             i += 2
             continue

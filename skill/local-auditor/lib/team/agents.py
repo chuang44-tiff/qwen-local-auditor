@@ -65,22 +65,41 @@ def _usage_int(usage, key):
 
 def parse_turn(rc: int, stdout: str) -> Turn:
     """The record a qwen-agent --json call left on stdout, read for the team. The
-    stdout is one JSON object, possibly after other lines: the LAST line that parses
-    as an object is the record. A cache READ is not new input (it is billed apart,
+    real agent prints ONE pretty-printed JSON object over many lines (indent 2),
+    possibly after other lines such as a `watch: <url>` line. The record is looked
+    for in this order and the first shape that yields a dict wins: `json.loads` on
+    the whole text (what lib/supervisor.py and lib/swarm.py do with the same
+    child's output); the text from the LAST line that starts with `{` at column 0
+    to the end, parsed as one object; the per-line scan (the LAST line that parses
+    as an object). A cache READ is not new input (it is billed apart,
     like the watch's usage line does) while a cache CREATION is: tokens_in counts
     input plus cache creation, cache_read rides its own field. permission_denials,
     when the record carries it, names the tools the child reached for and could not
     use. rc 5 with nothing to parse is the agent's own timeout exit: a timed_out
     Turn with no session, so the caller's Sessions entry is not poisoned by it;
     unparseable output at any other rc is the empty Turn, never a guess."""
+    text = stdout or ""
     rec = None
-    for line in (stdout or "").splitlines():
-        try:
-            cand = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(cand, dict):
-            rec = cand
+    with contextlib.suppress(ValueError):
+        whole = json.loads(text)
+        if isinstance(whole, dict):
+            rec = whole
+    if rec is None:
+        idx = text.rfind("\n{")
+        tail = text[idx + 1:] if idx >= 0 else (text if text.startswith("{") else None)
+        if tail is not None:
+            with contextlib.suppress(ValueError):
+                obj = json.loads(tail)
+                if isinstance(obj, dict):
+                    rec = obj
+    if rec is None:
+        for line in text.splitlines():
+            try:
+                cand = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(cand, dict):
+                rec = cand
     if rec is None:
         if rc == 5:
             return Turn(rc, "", "", 0, 0, 0, [], True)
