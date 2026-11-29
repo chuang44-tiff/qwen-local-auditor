@@ -33,6 +33,28 @@ def test_judge_prompt_lists_earlier_tests():
     assert len(line.split(" -- ", 1)[1]) <= 200
 
 
+def _cp(**kw):
+    plan = two_part_plan()
+    return prompts.coder_prompt(plan, plan.parts[1], **kw)
+
+
+def test_coder_prompt_handed_section():
+    """The hand-over block names the owner, lists at most 30 paths and caps the
+    rest, and tells the coder the files are read-only for it."""
+    paths = ["src/api/f%02d.py" % i for i in range(35)]
+    text = _cp(first=True, handed=[("api", paths)])
+    assert "The harness copied the current files of part 'api' into your clone:" in text
+    body = text[text.index("The harness copied the current files"):].splitlines()
+    assert body[1:31] == ["- " + p for p in paths[:30]]
+    assert body[31] == "- ... and 5 more"
+    assert body[32] == "They belong to part 'api': read and use them, never edit them."
+    # at most 30 paths: no trailer line
+    short = _cp(first=True, handed=[("api", ["src/api/a.py"])])
+    assert "- src/api/a.py" in short and "... and" not in short
+    # nothing handed over: no section at all
+    assert "The harness copied" not in _cp(first=True)
+
+
 def test_judge_prompt_forbids_meta_tests():
     jp = _jp()
     assert "Never read, parse, import, glob or inspect other test files" in jp

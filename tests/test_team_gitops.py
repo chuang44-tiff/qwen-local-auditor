@@ -671,6 +671,313 @@ def test_publish_unknown_sha_refused(tmp_path, git, repo, hooks_dir):
     assert _git(hooks_dir, repo, "for-each-ref", "refs/heads/qla-team") == ""
 
 
+def test_hand_over_copies_only_owner_paths(tmp_path, git, repo, hooks_dir):
+    """hand_over mirrors one owner's paths from its clone into another part's clone:
+    a changed owner file is written, a deleted owner file is removed in the
+    destination, and a changed NON-owner file is never copied (the destination's own
+    edit under that path stays). The return value is exactly the owner paths whose
+    bytes or presence changed."""
+    p = _two_part_plan()                            # api owns src/api/, ui owns src/ui/
+    _commit_file(hooks_dir, repo, "src/api/extra.py", "EXTRA = 1\n")
+    src = str(tmp_path / "src_clone")
+    dst = str(tmp_path / "dst_clone")
+    gitops.make_clone(git, repo, src)
+    gitops.make_clone(git, repo, dst)
+    c_src, c_dst = tmp_path / "src_clone", tmp_path / "dst_clone"
+    (c_src / "src" / "api" / "a.py").write_text("ALPHA = 99\n", encoding="utf-8")
+    os.unlink(c_src / "src" / "api" / "extra.py")                   # owner deletion
+    (c_src / "src" / "ui" / "x.py").write_text("X = 666\n", encoding="utf-8")
+    (c_dst / "src" / "ui" / "x.py").write_text("MINE = 1\n", encoding="utf-8")
+    paths = gitops.hand_over(git, src, dst, p, "api", str(tmp_path / "alt.index"))
+    assert paths == ["src/api/a.py", "src/api/extra.py"]
+    assert (c_dst / "src" / "api" / "a.py").read_text(encoding="utf-8") == "ALPHA = 99\n"
+    assert not (c_dst / "src" / "api" / "extra.py").exists()
+    # the non-owner path is never touched: the dst keeps its own edit, and the
+    # source's ui change is not copied either
+    assert (c_dst / "src" / "ui" / "x.py").read_text(encoding="utf-8") == "MINE = 1\n"
+    # idempotent: a second hand-over with nothing changed returns no paths
+    assert gitops.hand_over(git, src, dst, p, "api", str(tmp_path / "alt.index")) == []
+
+
+@needs_symlink
+def test_hand_over_symlink_and_added_file(tmp_path, git, repo, hooks_dir):
+    """Edge shapes of the copy: an owner path present only in the source appears in
+    the destination, and a mode-120000 entry is recreated as a symlink (its target
+    is a string, the link itself is never followed -- writing through a followed
+    escaping link would be the disaster the whole restore path avoids)."""
+    p = _two_part_plan()
+    link_target = tmp_path / "outside.txt"
+    link_target.write_text("keep\n", encoding="utf-8")
+    src = str(tmp_path / "src_clone")
+    dst = str(tmp_path / "dst_clone")
+    gitops.make_clone(git, repo, src)
+    gitops.make_clone(git, repo, dst)
+    c_src, c_dst = tmp_path / "src_clone", tmp_path / "dst_clone"
+    (c_src / "src" / "api" / "added.py").write_text("NEW = 1\n", encoding="utf-8")
+    os.symlink(str(link_target), str(c_src / "src" / "api" / "alias"))
+    paths = gitops.hand_over(git, src, dst, p, "api", str(tmp_path / "alt.index"))
+    assert paths == ["src/api/added.py", "src/api/alias"]
+    assert (c_dst / "src" / "api" / "added.py").read_text(encoding="utf-8") == "NEW = 1\n"
+    alias = c_dst / "src" / "api" / "alias"
+    assert alias.is_symlink() and os.readlink(alias) == str(link_target)
+    # the destination's copy is a link, not the bytes it points at
+    assert link_target.read_text(encoding="utf-8") == "keep\n"
+    # deleting the source symlink removes it in the destination too
+    os.unlink(c_src / "src" / "api" / "alias")
+    assert gitops.hand_over(git, src, dst, p, "api",
+                            str(tmp_path / "alt.index")) == ["src/api/alias"]
+    assert not alias.is_symlink() and not alias.exists()
+
+
+def test_hand_over_deletes_dst_only_owner_file(tmp_path, git, repo, hooks_dir):
+    """A file the destination holds under the owner's paths (it was not in the base
+    and the owner never had it) is removed: the snapshot is authoritative for what
+    the owner owns, and the requester's own paths are still untouched."""
+    p = _two_part_plan()
+    src = str(tmp_path / "src_clone")
+    dst = str(tmp_path / "dst_clone")
+    gitops.make_clone(git, repo, src)
+    gitops.make_clone(git, repo, dst)
+    stray = tmp_path / "dst_clone" / "src" / "api" / "stray.py"
+    stray.write_text("S = 1\n", encoding="utf-8")           # dst-only owner-path file
+    own = tmp_path / "dst_clone" / "src" / "ui" / "own.py"
+    own.write_text("OWN = 1\n", encoding="utf-8")           # dst's own untracked file
+    paths = gitops.hand_over(git, src, dst, p, "api", str(tmp_path / "alt.index"))
+    assert paths == ["src/api/stray.py"]
+    assert not stray.exists()
+    assert own.read_text(encoding="utf-8") == "OWN = 1\n"
+
+
+def test_hand_over_non_utf8_and_odd_names(tmp_path, git, repo, hooks_dir):
+    """Names are bytes, not text, on both sides of the copy: a non-UTF-8 name (and
+    glob characters a pathspec would eat) under the owner's paths crosses IN, and a
+    non-UTF-8 stray under them is removed -- the surrogate-escaped walk name and the
+    git-decoded tree name are the same string, and every blob read goes by sha, so a
+    name that is not valid UTF-8 changes nothing about the mirror."""
+    p = _two_part_plan()
+    src = str(tmp_path / "src_clone")
+    dst = str(tmp_path / "dst_clone")
+    gitops.make_clone(git, repo, src)
+    gitops.make_clone(git, repo, dst)
+    c_src, c_dst = tmp_path / "src_clone", tmp_path / "dst_clone"
+    name_in = os.fsdecode(b"weird_\xff_and [x].py")
+    (c_src / "src" / "api" / name_in).write_text("W = 1\n", encoding="utf-8")
+    name_stray = os.fsdecode(b"gone_\xfe.py")
+    stray = c_dst / "src" / "api" / name_stray
+    stray.write_text("S = 1\n", encoding="utf-8")
+    paths = gitops.hand_over(git, src, dst, p, "api", str(tmp_path / "alt.index"))
+    assert paths == sorted(["src/api/" + name_in, "src/api/" + name_stray])
+    assert (c_dst / "src" / "api" / name_in).read_text(encoding="utf-8") == "W = 1\n"
+    assert not stray.exists()
+
+
+def test_hand_over_exec_bit_only_change(tmp_path, git, repo, hooks_dir):
+    """Bytes alone are not the entry: a destination file holding the owner's exact
+    bytes but missing the snapshot's exec bit IS a change hand_over must make -- and
+    name in its return, where a git-tree comparison (which normalizes group bits)
+    and the byte-only eye would both call it unchanged."""
+    p = _two_part_plan()
+    _commit_file(hooks_dir, repo, "src/api/run.sh", "#!/bin/sh\necho 1\n")
+    _git(hooks_dir, repo, "update-index", "--chmod=+x", "src/api/run.sh")
+    _git(hooks_dir, repo, "commit", "-q", "-m", "exec bit")
+    src = str(tmp_path / "src_clone")
+    dst = str(tmp_path / "dst_clone")
+    gitops.make_clone(git, repo, src)
+    gitops.make_clone(git, repo, dst)
+    run_sh = tmp_path / "dst_clone" / "src" / "api" / "run.sh"
+    os.chmod(str(run_sh), 0o644)                      # same bytes, lost exec bit
+    paths = gitops.hand_over(git, src, dst, p, "api", str(tmp_path / "alt.index"))
+    assert paths == ["src/api/run.sh"]
+    assert os.stat(str(run_sh)).st_mode & 0o755 == 0o755
+    assert gitops.hand_over(git, src, dst, p, "api",
+                            str(tmp_path / "alt.index")) == []
+
+
+@needs_symlink
+def test_hand_over_replaces_wrong_kind_leaf(tmp_path, git, repo, hooks_dir):
+    """A dst entry of the wrong KIND for the snapshot leaf is never "identical",
+    whatever its content reads as: a regular file holding a symlink's target text
+    becomes the symlink, and a symlink standing on a regular file's path becomes
+    the file. Both count as changes."""
+    p = _two_part_plan()
+    src = str(tmp_path / "src_clone")
+    dst = str(tmp_path / "dst_clone")
+    gitops.make_clone(git, repo, src)
+    gitops.make_clone(git, repo, dst)
+    c_src, c_dst = tmp_path / "src_clone", tmp_path / "dst_clone"
+    os.symlink("elsewhere", str(c_src / "src" / "api" / "link"))
+    (c_src / "src" / "api" / "plain.py").write_text("P = 1\n", encoding="utf-8")
+    (c_dst / "src" / "api" / "link").write_text("elsewhere", encoding="utf-8")
+    os.symlink("nowhere", str(c_dst / "src" / "api" / "plain.py"))
+    paths = gitops.hand_over(git, src, dst, p, "api", str(tmp_path / "alt.index"))
+    assert paths == ["src/api/link", "src/api/plain.py"]
+    link = c_dst / "src" / "api" / "link"
+    assert link.is_symlink() and os.readlink(str(link)) == "elsewhere"
+    plain = c_dst / "src" / "api" / "plain.py"
+    assert not plain.is_symlink()
+    assert plain.read_text(encoding="utf-8") == "P = 1\n"
+
+
+@needs_symlink
+def test_hand_over_replaces_stray_symlink_dir(tmp_path, git, repo, hooks_dir):
+    """A symlink squatting on a directory slot under the owner's paths in the
+    destination: the copy never descends it and never touches what it points at --
+    the link itself is what the snapshot does not have, so it is _clear'ed (its
+    removal counts as a presence change), and the owner's real file lands after."""
+    p = _two_part_plan()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "precious.txt").write_text("keep\n", encoding="utf-8")
+    src = str(tmp_path / "src_clone")
+    dst = str(tmp_path / "dst_clone")
+    gitops.make_clone(git, repo, src)
+    gitops.make_clone(git, repo, dst)
+    c_src, c_dst = tmp_path / "src_clone", tmp_path / "dst_clone"
+    (c_src / "src" / "api" / "deep").mkdir()
+    (c_src / "src" / "api" / "deep" / "f.py").write_text("D = 1\n", encoding="utf-8")
+    os.symlink(str(outside), str(c_dst / "src" / "api" / "deep"))
+    paths = gitops.hand_over(git, src, dst, p, "api", str(tmp_path / "alt.index"))
+    assert paths == ["src/api/deep", "src/api/deep/f.py"]
+    deep = c_dst / "src" / "api" / "deep"
+    assert deep.is_dir() and not deep.is_symlink()
+    assert (deep / "f.py").read_text(encoding="utf-8") == "D = 1\n"
+    # what the stray link pointed at is untouched: the copy never wrote through it
+    assert (outside / "precious.txt").read_text(encoding="utf-8") == "keep\n"
+    assert sorted(os.listdir(outside)) == ["precious.txt"]
+
+
+@needs_symlink
+def test_hand_over_never_acts_through_symlinked_ancestor(tmp_path, git, repo, hooks_dir):
+    """A dst owner leaf whose ancestor directory is a symlink out of the clone: the
+    copy may not read the leaf through the link, nor clear the file it points at --
+    the ancestor itself is taken out first and the leaf is written for real, while
+    what lives beyond the link stays exactly as it was."""
+    p = _plan(("api", "lib/x.py"), ("ui", "src/ui/"))
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "x.py").write_bytes(b"OUTSIDE = 666\n")   # not the owner's bytes
+    _commit_file(hooks_dir, repo, "lib/x.py", "LIB = 1\n")
+    src = str(tmp_path / "src_clone")
+    dst = str(tmp_path / "dst_clone")
+    gitops.make_clone(git, repo, src)
+    gitops.make_clone(git, repo, dst)
+    c_dst = tmp_path / "dst_clone"
+    lib = c_dst / "lib"
+    shutil.rmtree(str(lib))                              # dst's lib dir became a link
+    os.symlink(str(outside), str(lib))
+    paths = gitops.hand_over(git, src, dst, p, "api", str(tmp_path / "alt.index"))
+    assert (outside / "x.py").read_bytes() == b"OUTSIDE = 666\n"   # read/cleared never
+    assert lib.is_dir() and not lib.is_symlink()
+    assert (lib / "x.py").read_bytes() == b"LIB = 1\n"             # the owner's bytes
+    assert paths == ["lib/x.py"]
+
+
+@needs_symlink
+def test_hand_over_stray_under_owned_symlinked_ancestor(tmp_path, git, repo, hooks_dir):
+    """A tracked owner file whose ancestor directory in dst_clone has become a
+    symlink: the leaf git lists from the index lives beyond the link, so the stray
+    pass may not unlink it -- it clears the owner's own symlinked ancestor instead
+    and leaves the leaf alone. What lies outside dst_clone keeps its bytes."""
+    p = _plan(("api", "lib/"), ("ui", "src/ui/"))
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "keep.py").write_bytes(b"OUTSIDE = 1\n")
+    _commit_file(hooks_dir, repo, "lib/keep.py", "KEEP = 1\n")
+    src = str(tmp_path / "src_clone")
+    dst = str(tmp_path / "dst_clone")
+    gitops.make_clone(git, repo, src)
+    gitops.make_clone(git, repo, dst)
+    os.unlink(tmp_path / "src_clone" / "lib" / "keep.py")    # the owner deleted it
+    c_dst = tmp_path / "dst_clone"
+    shutil.rmtree(c_dst / "lib")
+    os.symlink(str(outside), str(c_dst / "lib"))
+    paths = gitops.hand_over(git, src, dst, p, "api", str(tmp_path / "alt.index"))
+    assert paths == ["lib"]                                          # the ancestor went
+    assert not os.path.lexists(c_dst / "lib")                        # as a symlink
+    assert (outside / "keep.py").read_bytes() == b"OUTSIDE = 1\n"    # beyond: intact
+
+
+@needs_symlink
+def test_hand_over_leaves_unowned_symlinked_ancestor_alone(tmp_path, git, repo, hooks_dir):
+    """The same blocked stray under an ancestor the plan does not give the owner:
+    nothing is cleared at all -- neither the file beyond the link nor the link --
+    and the hand-over reports no change."""
+    p = _plan(("api", "lib/keep.py"), ("ui", "src/ui/"))
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "keep.py").write_bytes(b"OUTSIDE = 1\n")
+    _commit_file(hooks_dir, repo, "lib/keep.py", "KEEP = 1\n")
+    src = str(tmp_path / "src_clone")
+    dst = str(tmp_path / "dst_clone")
+    gitops.make_clone(git, repo, src)
+    gitops.make_clone(git, repo, dst)
+    os.unlink(tmp_path / "src_clone" / "lib" / "keep.py")
+    c_dst = tmp_path / "dst_clone"
+    shutil.rmtree(c_dst / "lib")
+    os.symlink(str(outside), str(c_dst / "lib"))
+    paths = gitops.hand_over(git, src, dst, p, "api", str(tmp_path / "alt.index"))
+    assert paths == []
+    assert (c_dst / "lib").is_symlink()
+    assert (outside / "keep.py").read_bytes() == b"OUTSIDE = 1\n"
+
+
+def test_hand_over_keeps_ignored_files(tmp_path, git, repo, hooks_dir):
+    """Ignored files are neither copied nor deleted: the stray set is what git lists
+    in dst_clone as tracked or untracked-but-not-ignored, minus the snapshot -- so a
+    requester's installed dependencies under the owner's paths (web/node_modules,
+    .gitignore'd) survive the hand-over untouched, while a tracked file the owner's
+    snapshot lacks still goes."""
+    p = _plan(("web", "web/"), ("api", "src/api/"))
+    _commit_file(hooks_dir, repo, "web/old.py", "OLD = 1\n")
+    src = str(tmp_path / "src_clone")
+    dst = str(tmp_path / "dst_clone")
+    gitops.make_clone(git, repo, src)
+    gitops.make_clone(git, repo, dst)
+    c_src, c_dst = tmp_path / "src_clone", tmp_path / "dst_clone"
+    for clone in (c_src, c_dst):
+        with open(clone / ".gitignore", "a", encoding="utf-8") as fh:
+            fh.write("node_modules/\n")
+    dep = c_dst / "web" / "node_modules" / "pkg"
+    dep.mkdir(parents=True)
+    (dep / "index.js").write_text("module.exports = 1\n", encoding="utf-8")
+    other = c_src / "web" / "node_modules" / "pkg"       # ignored in the source too
+    other.mkdir(parents=True)
+    (other / "index.js").write_text("module.exports = 2\n", encoding="utf-8")
+    os.unlink(c_src / "web" / "old.py")                   # the owner deleted it
+    paths = gitops.hand_over(git, src, dst, p, "web", str(tmp_path / "alt.index"))
+    assert paths == ["web/old.py"]                       # the ignored file is not named
+    assert (dep / "index.js").read_text(encoding="utf-8") == "module.exports = 1\n"
+    assert not (c_dst / "web" / "old.py").exists()       # the tracked stray went
+
+
+def test_hand_over_binary_spacey_and_prefix_boundary(tmp_path, git, repo, hooks_dir):
+    """Edges of the copy: non-UTF-8 bytes travel untouched, a path with spaces is a
+    single path, and ownership matching stays at '/' boundaries -- a file named
+    like an owned directory but not under it is nobody's and never crosses."""
+    p = _two_part_plan()
+    _commit_file(hooks_dir, repo, "src/api/with space.py", "SP = 1\n")
+    (tmp_path / "repo").joinpath("src", "apifoo.py").write_text("F = 1\n",
+                                                                encoding="utf-8")
+    _git(hooks_dir, repo, "add", "-A")
+    _git(hooks_dir, repo, "commit", "-q", "-m", "boundary files")
+    src = str(tmp_path / "src_clone")
+    dst = str(tmp_path / "dst_clone")
+    gitops.make_clone(git, repo, src)
+    gitops.make_clone(git, repo, dst)
+    c_src, c_dst = tmp_path / "src_clone", tmp_path / "dst_clone"
+    (c_src / "src" / "api" / "blob.bin").write_bytes(b"\xff\xfe\x00bin\x00\n")
+    (c_src / "src" / "api" / "with space.py").write_text("SP = 2\n", encoding="utf-8")
+    (c_src / "src" / "apifoo.py").write_text("NOT MINE\n", encoding="utf-8")
+    (c_dst / "src" / "apifoo.py").write_text("dst's own\n", encoding="utf-8")
+    paths = gitops.hand_over(git, src, dst, p, "api", str(tmp_path / "alt.index"))
+    assert paths == ["src/api/blob.bin", "src/api/with space.py"]
+    assert (c_dst / "src" / "api" / "blob.bin").read_bytes() == b"\xff\xfe\x00bin\x00\n"
+    assert (c_dst / "src" / "api" / "with space.py").read_text(
+        encoding="utf-8") == "SP = 2\n"
+    # the near-miss path is unowned: neither file moved, dst kept its own edit
+    assert (c_dst / "src" / "apifoo.py").read_text(encoding="utf-8") == "dst's own\n"
+
+
 def test_publish_deletes_ref_when_verify_fails(tmp_path, repo, hooks_dir):
     """The re-verify arm: when the ref does not read back at the published sha, the
     ref is deleted again and the publish is refused (a lying runner stands in for

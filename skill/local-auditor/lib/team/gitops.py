@@ -232,6 +232,107 @@ def _restore(git: Git, clone: str, before_entries: dict, path: str) -> None:
     os.chmod(full, 0o755 if mode == "100755" else 0o644)
 
 
+def _identical(full: str, mode: str, data: bytes) -> bool:
+    """True when a working-tree path already holds exactly this entry: a mode-120000
+    leaf compares as a symlink (its target text against the blob bytes), anything
+    else as a plain file -- never a symlink, never through one -- with the same bytes
+    and the same exec bit. A match means the copy has nothing to change there."""
+    if mode == "120000":
+        return os.path.islink(full) and os.fsencode(os.readlink(full)) == data
+    if os.path.islink(full) or not os.path.isfile(full):
+        return False
+    try:
+        with open(full, "rb") as fh:
+            if fh.read() != data:
+                return False
+        return (os.stat(full).st_mode & 0o755) == (0o755 if mode == "100755"
+                                                   else 0o644)
+    except OSError:
+        return False
+
+
+def hand_over(git: Git, src_clone: str, dst_clone: str, plan, owner_id: str,
+              index_path: str) -> list:
+    """Bring one part's owned files from its clone into another part's clone, exactly
+    as the owner's working tree holds them. The source is the owner's ONE snapshot
+    tree (tree_of, through index_path): for every leaf the plan gives to owner_id the
+    blob bytes -- read from the SRC clone, whose object store holds even the owner's
+    uncommitted blobs -- and the ls-tree mode are written into dst_clone by hand, the
+    same byte-and-mode handling _restore uses (the exec bit from the mode, a
+    mode-120000 entry recreated with os.symlink, never followed; a dst entry that
+    already holds exactly those bytes and that mode is left as it is). Then every
+    owner-owned path git lists in dst_clone -- tracked, or untracked and not
+    ignored (ls-files --cached --others --exclude-standard) -- and which the
+    snapshot does not have is _clear'ed. An ignored file (a requester's installed
+    dependencies: node_modules, .venv, *.egg-info) is neither copied nor deleted:
+    the snapshot never holds it, so it is nobody's to speak for. Deletions run
+    before the writes, and NOTHING in dst_clone is ever read, written or deleted
+    THROUGH a symlinked ancestor: an owned stray under one is left alone and the
+    symlinked ancestor itself is cleared when the owner owns it, and every write
+    first clears any symlinked ancestor of the leaf it is about to place. What
+    lies outside dst_clone is never touched. A path owned by anyone else is never
+    touched: what sits in dst_clone under another part's name is that part's own.
+    Returns the sorted list of paths whose bytes or presence in dst_clone changed."""
+    src_clone, dst_clone = str(src_clone), str(dst_clone)
+    src_tree = tree_of(git, src_clone, index_path)
+    src_entries = _tree_entries(git, src_clone, src_tree)
+    changed = set()
+    # deletions first: a stray symlink squatting on a directory slot must be gone
+    # before any write may makedirs through it
+    listed = [x for x in git.run(dst_clone, "ls-files", "-z", "--cached", "--others",
+                                 "--exclude-standard").split("\0") if x]
+    to_clear = set()
+    for rel in listed:
+        if rel in src_entries or _plan_rules.owner_of(plan, rel) != owner_id:
+            continue
+        if not os.path.lexists(os.path.join(dst_clone, *rel.split("/"))):
+            continue                        # listed but gone from disk: nothing to clear
+        parts = rel.split("/")
+        blocked = None
+        for i in range(1, len(parts)):
+            # never unlink THROUGH a symlinked ancestor: the bytes the link leads
+            # to live outside dst_clone and are not this path's to delete
+            if os.path.islink(os.path.join(dst_clone, *parts[:i])):
+                blocked = "/".join(parts[:i])
+                break
+        if blocked is None:
+            to_clear.add(rel)
+        elif _plan_rules.owner_of(plan, blocked) == owner_id:
+            # the symlink itself is what stands in the way: the owner's to clear
+            to_clear.add(blocked)
+    for rel in sorted(to_clear):
+        _clear(os.path.join(dst_clone, *rel.split("/")))
+        changed.add(rel)
+    for path in sorted(src_entries):
+        if _plan_rules.owner_of(plan, path) != owner_id:
+            continue
+        dirs = path.split("/")[:-1]
+        for i in range(1, len(dirs) + 1):
+            # nothing reads, clears or writes THROUGH a symlinked ancestor: the
+            # ancestor inside dst_clone goes FIRST, so _identical and _clear below
+            # see only the clone's own paths (and never reach outside them)
+            ancestor = os.path.join(dst_clone, *dirs[:i])
+            if os.path.islink(ancestor):
+                _clear(ancestor)
+        mode, sha = src_entries[path]
+        data = git.blob(src_clone, sha)
+        full = os.path.join(dst_clone, *path.split("/"))
+        if _identical(full, mode, data):
+            continue
+        _clear(full)
+        parent = os.path.dirname(full)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        if mode == "120000":
+            os.symlink(os.fsdecode(data), full)
+        else:
+            with open(full, "wb") as fh:
+                fh.write(data)
+            os.chmod(full, 0o755 if mode == "100755" else 0o644)
+        changed.add(path)
+    return sorted(changed)
+
+
 def enforce_ownership(git: Git, clone: str, part, plan, before_tree: str,
                       after_tree: str, base: str, head_before: str) -> list:
     """What the part changed between the two trees, judged against the plan:

@@ -71,6 +71,13 @@ class PartState:
     findings: list = field(default_factory=list)    # ownership findings of the last turn
     continue_reason: str = ""     # non-empty when the last coder turn was empty or timed out
     admitted_round: dict = field(default_factory=dict)  # judge check id -> round admitted
+    pending_from: set = field(default_factory=set)  # owners whose files await hand-over
+    waiting_on: set = field(default_factory=set)    # reopened owners: parks this part
+    reopens: int = 0              # times this part's readiness was reopened this run
+    handed: list = field(default_factory=list)      # (owner_id, paths) the prompt must carry
+
+
+REOPEN_CAP = 2      # most times a part's readiness may be reopened by requests
 
 
 def _noop_event(kind, **fields):
@@ -121,7 +128,11 @@ class Run:
         self.requests_log = []
         self.fresh_starts = []
         self.judge_runs = []
+        self.handovers = []
+        self._judge_skipped = set()       # parked parts whose requesting judge round is owed
         self._lock = threading.Lock()
+        self._handover_gate = threading.Lock()   # held while copying: a reopen waits, so
+        #                                         # a hand-over never races its live owner
         self._results = queue.Queue()
         self._live = 0
         self._coder_live = set()
@@ -198,6 +209,37 @@ class Run:
         st.stopped = reason
         self._window_pending.discard(pid)
         self._set_stop(reason)
+        # a stopped owner never becomes ready again: its waiters are unparked and
+        # their owed hand-over abandoned. This stop stops the whole run too, and a
+        # judge can never lead to another coder turn once _dispatch is silent --
+        # so no owed judge is queued here.
+        waiters = []
+        for other in self.parts.values():
+            if other.id == pid:
+                continue
+            was_waiting = pid in other.waiting_on
+            if was_waiting or pid in other.pending_from:
+                other.waiting_on.discard(pid)
+                other.pending_from.discard(pid)
+                # only a part that was parked (not one that merely owed a copy) is
+                # "unparked" here: its wait is what ended
+                if was_waiting and not other.waiting_on:
+                    waiters.append(other.id)
+        if waiters:
+            self._event("handover_abandoned", parts=waiters)
+
+    def _queue_owed_judge(self, pid):
+        """Queue the judge job the part's requesting round skipped, as _after_coder
+        would have queued it: same evidence, same judge wait. Queued, never started
+        from here: _dispatch fills the seat while the run still dispatches -- the
+        only unpark that queues is the build loop's live-run deadlock unpark."""
+        if pid in self._judge_skipped:
+            self._judge_skipped.discard(pid)
+            st = self.parts[pid]
+            if st.ready or st.stopped or pid in self._judge_wait:
+                return
+            self._judge_pending.append((pid, st.last_output))
+            self._judge_wait.add(pid)
 
     def interrupt(self):
         """Stop the run: callable from another thread or a signal handler. In-flight
@@ -232,6 +274,19 @@ class Run:
         while True:
             self._dispatch()
             if self._live <= 0:
+                parked = [q for q, s in self.parts.items() if s.waiting_on]
+                if parked:
+                    # nothing can run and the waiters wait on parts that never come
+                    # back (each other, say): unpark them and let the run decide.
+                    # A live run queues their owed judges; a stopped run starts no
+                    # judge for them -- no coder turn could follow it -- and ends.
+                    for q in parked:
+                        self.parts[q].waiting_on = set()
+                        if not self.stop_reason:
+                            self._queue_owed_judge(q)
+                    self._event("handover_abandoned", parts=parked)
+                    if not self.stop_reason:
+                        continue
                 break
             kind, pid, payload, exc = self._results.get()
             self._live -= 1
@@ -274,7 +329,10 @@ class Run:
         for part in self.plan.parts:
             pid = part.id
             st = self.parts[pid]
-            if st.ready or st.stopped or pid in self._coder_live or pid in self._judge_wait:
+            # a parked requester (waiting_on non-empty) gets no coder job: it waits
+            # for the owner's hand-over, and its judge round is owed, not dropped
+            if (st.ready or st.stopped or st.waiting_on
+                    or pid in self._coder_live or pid in self._judge_wait):
                 continue
             return pid
         return None
@@ -321,19 +379,37 @@ class Run:
             self._window_pending.discard(pid)
             self._window_ready.add(pid)
             self._event("ready", part=pid, round=rnd)
+            # an owner that came back ready releases its parked requesters: their
+            # next coder turn takes the hand-over (round counters unchanged)
+            for other in self.parts.values():
+                other.waiting_on.discard(pid)
         # a judge test admitted after the previous round was not active then: its
         # arrival is not a change the coder failed to make, so it is left out of the
         # comparison
         compared = frozenset(cid for cid in st.failing
                              if st.admitted_round.get(cid) != rnd - 1)
-        if (not st.ready and not st.stopped and rnd >= 2
+        # a requester whose files are owed by an owner that is still open (neither
+        # ready nor stopped) is waiting on that owner's work, not stalling on its
+        # own: the no-progress stop skips it. The round cap does not.
+        awaiting_open_owner = any(not self.parts[o].ready and not self.parts[o].stopped
+                                  for o in st.pending_from)
+        if (not st.ready and not st.stopped and not st.waiting_on
+                and not awaiting_open_owner and rnd >= 2
                 and compared == prev and st.last_tree == self._prev_tree.get(pid, "")):
             self._stop_part(pid, "no progress %s" % pid)
-        if not st.ready and not st.stopped and rnd >= self.knobs.max_rounds:
+        if (not st.ready and not st.stopped and not st.waiting_on
+                and rnd >= self.knobs.max_rounds):
             self._stop_part(pid, "round cap %s" % pid)
         if not st.ready and not st.stopped and st.failing:
-            self._judge_pending.append((pid, st.last_output))
-            self._judge_wait.add(pid)
+            if st.waiting_on:
+                # the round that requested parks its coder: the judge job is owed,
+                # queued when the wait ends -- which is only the build loop's
+                # live-run handover_abandoned unpark; _stop_part queues nothing,
+                # and its stop abandons the owed round with the run
+                self._judge_skipped.add(pid)
+            else:
+                self._judge_pending.append((pid, st.last_output))
+                self._judge_wait.add(pid)
         self._prev_failing[pid] = st.failing
         self._prev_tree[pid] = st.last_tree
         self._window_pending.discard(pid)
@@ -365,17 +441,44 @@ class Run:
 
     def _route_requests(self, pid, turn):
         """A coder's REQUEST lines go to the owner of the named path; held requests
-        wait there until the owner's next coder prompt carries them."""
+        wait there until the owner's next coder prompt carries them. A request whose
+        own round just failed reopens an owner that was already ready (up to
+        REOPEN_CAP times) and parks the requester: its coder turn, once the owner is
+        ready again, takes the owner's files over by hand-over. A request to an open
+        owner only registers the owner in pending_from -- the requester keeps running."""
+        st = self.parts[pid]
         for path, change, why in prompts.parse_requests(turn.result):
             owner = plan.owner_of(self.plan, path)
             if owner is None or owner == pid:
                 disposition, to = "no owner", owner or ""
-            elif self.parts[owner].ready:
-                disposition, to = "owner was ready; Claude must check", owner
             elif self.parts[owner].stopped:
                 disposition, to = "owner stopped", owner
+            elif self.parts[owner].ready:
+                if st.failing and self.parts[owner].reopens < REOPEN_CAP:
+                    ost = self.parts[owner]
+                    # the gate makes the reopen wait for any hand-over that is
+                    # copying this owner right now: that copy sees the owner's
+                    # complete ready state, never a torn working tree
+                    with self._handover_gate:
+                        ost.ready = False
+                    with self._lock:
+                        ost.requests.append((pid, path, change, why))
+                    self._window_ready.discard(owner)
+                    if self._window_pending:
+                        self._window_pending.add(owner)
+                    ost.reopens += 1
+                    st.pending_from.add(owner)
+                    st.waiting_on.add(owner)
+                    disposition, to = "reopened a ready owner", owner
+                    self._event("reopen", part=owner, by=pid)
+                elif st.failing:
+                    disposition, to = "owner was ready; reopen cap reached", owner
+                else:
+                    disposition, to = "owner was ready; requester passed", owner
             else:
-                self.parts[owner].requests.append((pid, path, change, why))
+                with self._lock:
+                    self.parts[owner].requests.append((pid, path, change, why))
+                st.pending_from.add(owner)
                 disposition, to = "delivered to an open owner", owner
             self.requests_log.append({"from_part": pid, "to_part": to, "path": path,
                                       "change": change, "why": why,
@@ -451,6 +554,19 @@ class Run:
             raise
 
     # ------------------------------------------------------------- coder turns
+    def _drain(self, st):
+        """The part's held requests and handed-over entries, taken out atomically
+        under the run lock -- _route_requests (the main thread) appends while this
+        worker reads, so the swap needs the lock and nothing else does: no I/O,
+        no agent call, runs under it. The lists stand empty until the next route
+        (or the put-back of an aborted prompt)."""
+        with self._lock:
+            held = list(st.requests)
+            st.requests = []
+            handed = list(st.handed)
+            st.handed = []
+        return held, handed
+
     def coder_turn(self, pid: str, merged_stat: str = ""):
         """One coder turn: the prompt (first, fresh with a handoff, or a resumed
         continue), the launch with ownership enforced after it, and the turn's json.
@@ -460,21 +576,46 @@ class Run:
         part = self._part(pid)
         clone = st.clone
         n = self._coder_n[pid] = self._coder_n.get(pid, 0) + 1
+        # the hand-over runs at the very start of the turn, before _launch_coder takes
+        # the before tree: the copied files are already in the clone when the turn
+        # starts, so the ownership check never flags them, and a copy that is owed but
+        # whose owner is not ready yet simply stays in pending_from for a later turn.
+        # A ready owner is never live -- and a reopen waits on the gate below, so the
+        # owner's coder cannot start while this copy reads its working tree.
+        with self._handover_gate:
+            for owner in sorted(st.pending_from):
+                ost = self.parts[owner]
+                if not ost.ready:
+                    continue
+                paths = gitops.hand_over(self.git, ost.clone, clone, self.plan, owner,
+                                         os.path.join(self._tmp,
+                                                      "idx-%s-%d-hand-%s" % (pid, n, owner)))
+                st.pending_from.discard(owner)
+                if paths:
+                    st.handed.append((owner, paths))
+                    self._event("handover", part=pid, owner=owner, files=len(paths))
+                    self.handovers.append({"owner": owner, "to": pid,
+                                           "round": ost.round, "paths": paths})
+        self._judge_skipped.discard(pid)
         this_round = st.round + 1
         last_diagnosis = st.diagnoses[-1] if st.diagnoses else ""
 
         def fresh_text():
+            # drains what it carries: held requests and hand-overs ride every fresh
+            # prompt (the hand-off and the retry after a failed resume alike)
+            held, handed = self._drain(st)
             handoff = prompts.handoff_text(self.plan, part, self._diff_stat(st),
                                            st.last_output, last_diagnosis)
             return prompts.coder_prompt(self.plan, part, first=True,
-                                        merged_stat=merged_stat, handoff=handoff)
+                                        merged_stat=merged_stat, handoff=handoff,
+                                        requests=held, handed=handed)
 
         sid = None
         if n == 1:
-            held = list(st.requests)
-            st.requests = []
+            held, handed = self._drain(st)
             text = prompts.coder_prompt(self.plan, part, first=True,
-                                        merged_stat=merged_stat, requests=held)
+                                        merged_stat=merged_stat, requests=held,
+                                        handed=handed)
         else:
             sid = self.sessions.resume_id("coder", pid, clone)
             if sid is None:
@@ -482,12 +623,12 @@ class Run:
                 self._record_fresh(pid, this_round,
                                    self.sessions.fresh_reason("coder", pid))
             else:
-                held = list(st.requests)
-                st.requests = []
+                held, handed = self._drain(st)
                 text = prompts.coder_prompt(self.plan, part, first=False,
                                             diagnosis=last_diagnosis,
                                             findings=list(st.findings),
-                                            requests=held, merged_stat=merged_stat)
+                                            requests=held, merged_stat=merged_stat,
+                                            handed=handed)
             if st.continue_reason:
                 text = prompts.continue_prompt(st.continue_reason) + "\n" + text
         # drained once for the turn: a failed resume must not empty the inbox for
@@ -499,9 +640,14 @@ class Run:
                                                        sid, n)
         if sid and turn.rc in (2, 8):
             self.sessions.mark_failed("coder", pid)
-            if held:
-                # the aborted prompt reached no child: the requests were never carried
-                st.requests = held + st.requests
+            # what the aborted prompt was to carry goes back under the lock: the
+            # requests were never carried (the hand-over text likewise; the copy
+            # itself is never undone)
+            with self._lock:
+                if held:
+                    st.requests = held + st.requests
+                if handed:
+                    st.handed = handed + st.handed
             text = fresh_text()
             text = text + notes_text if notes_text else text
             prompt_path = prompts.write_prompt(self._part_dir(pid), n,

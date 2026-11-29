@@ -2,7 +2,8 @@
 per part, coder turns in parallel under a seat limit with the judge seat reserved,
 judge diagnoses and fail-first admitted tests, ownership restorations reaching the
 next prompt, every stop (no progress, round cap, budget, soft wall time, failed
-setup), disputed tests, held requests and the state file.
+setup), disputed tests, held requests, the ready-owner reopen with its parked
+requester and the file hand-over, and the state file.
 
 The plan's checks are cmd checks that pass when the part's coder writes its
 done.txt, and the judge behaviour writes a failing pytest file into the candidate
@@ -22,7 +23,7 @@ import time
 import pytest
 
 from lib.team import agents, gitops, judge, loop, plan, prompts
-from swarm_fixtures import FAKE
+from swarm_fixtures import FAKE, git_repo
 from team_fixtures import fake_env, tiny_repo
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
@@ -879,3 +880,411 @@ def answer_cwd(prompt, resumed, cwd):
     assert not th.is_alive(), "build() hung after the interrupt"
     assert seen["result"] == "interrupted"
     assert run.stop_reason == "interrupted"
+
+
+# ------------------------------------------------------- reopen, parking, hand-over
+# Two parts over one shared file: a owns src/a.py (base "A = 1"), b owns src/b.py.
+# Each part's cmd check greps a needle out of src/a.py -- b's needle is one only a's
+# coder can write, so b can pass only after a hand-over copies a's file over.
+def _needle_check(pid, needle, path):
+    return ("- [ ] %s sees %s -- check: cmd python3 -c \"import pathlib,sys; "
+            "sys.exit(0 if '%s' in pathlib.Path('%s').read_text() else 1)\""
+            % (pid, needle, needle, path))
+
+
+def _ab_plan_text(a_needle, b_needle, b_path="src/a.py"):
+    return "\n".join([
+        "# Goal", "Hand the constants over.", "",
+        "# Test command", TEST_CMD, "",
+        "# Checklist", "- [ ] the suite is green -- check: cmd %s" % TEST_CMD, "",
+        "# Part: a", "Owns: src/a.py", "", "Keep the a file true.", "",
+        "## Checks", _needle_check("a", a_needle, "src/a.py"), "",
+        "# Part: b", "Owns: src/b.py", "", "Read a's file, write b's.", "",
+        "## Checks", _needle_check("b", b_needle, b_path), "",
+    ])
+
+
+def _make_ab(tmp_path, monkeypatch, *, coder, judge_src=None, knobs=None,
+             events=None, reuse=True, a_needle="A = 1", b_needle="X = 1",
+             b_path="src/a.py", tag="ab"):
+    """The two-part hand-over fixture: same plumbing as _make, on its own repo with
+    src/a.py and src/b.py, one coder slot (seats=2) so turns land one at a time."""
+    root = tmp_path / ("team-" + tag)
+    root.mkdir(parents=True, exist_ok=True)
+    (root / ".no-hooks").mkdir(exist_ok=True)
+    monkeypatch.setenv("QWEN_TEST_WORKTREES", str(tmp_path / ("wts-" + tag)))
+    repo = git_repo(tmp_path / ("repo-" + tag), {
+        "src/a.py": "A = 1\n",
+        "src/b.py": "B = 1\n",
+        "tests/test_a.py": "def test_a():\n    assert True\n",
+        ".gitignore": "__pycache__/\n"})
+    roles = {"team-coder": coder}
+    if judge_src is not None:
+        roles["team-judge"] = judge_src
+    fake = fake_env(tmp_path / tag, roles)
+    for name, value in fake.items():
+        monkeypatch.setenv(name, value)
+    p = plan.parse_plan(_ab_plan_text(a_needle, b_needle, b_path))
+    git = gitops.Git(str(root / ".no-hooks"))
+    launcher = agents.Launcher([sys.executable, str(FAKE)], str(root), str(repo), 30, 30)
+    sessions = agents.Sessions(reuse, 128000, context_of=lambda cwd, sid: None)
+    kwargs = {}
+    if events is not None:
+        kwargs["events"] = events
+    run = loop.Run(p, str(root), str(repo), knobs or loop.Knobs(seats=2), launcher,
+                   git, sessions=sessions, **kwargs)
+    return run, root, pathlib.Path(repo), pathlib.Path(fake["FAKE_SWARM_DIR"])
+
+
+def _judge_args(fake_dir, pid):
+    """The argv of every team-judge call the fake logged against pid's clone."""
+    out = []
+    for argv in _call_lines(fake_dir):
+        if _role_of(argv) != "team-judge" or "-C" not in argv:
+            continue
+        if os.path.basename(argv[argv.index("-C") + 1]) == pid:
+            out.append(argv)
+    return out
+
+
+def test_request_reopens_ready_owner_and_hands_over(tmp_path, monkeypatch):
+    coder = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    call = _calls(d, "coder-calls-" + pid)
+    if pid == "a":
+        if "add X = 1" in prompt:
+            with open(os.path.join(cwd, "src", "a.py"), "a") as fh:
+                fh.write("X = 1\\n")
+    else:
+        with open(os.path.join(cwd, "src", "b.py"), "a") as fh:
+            fh.write("# b round " + str(call) + "\\n")
+        if call == 1:
+            return 0, "built b\\nREQUEST: src/a.py | add X = 1 | b needs it"
+    return 0, "worked on " + pid + " round " + str(call)
+'''
+    events = []
+    run, root, repo, fake = _make_ab(
+        tmp_path, monkeypatch, coder=coder,
+        events=lambda kind, **fields: events.append((kind, fields)))
+    assert run.build() == "ready"
+    # the request reopened the ready owner and parked the requester
+    assert run.requests_log[0]["disposition"] == "reopened a ready owner"
+    assert run.requests_log[0]["from_part"] == "b"
+    assert run.requests_log[0]["to_part"] == "a"
+    assert ("reopen", {"part": "a", "by": "b"}) in events
+    assert run.parts["a"].reopens == 1
+    # a's second turn carried the held request and wrote the change
+    a2 = (root / "parts" / "a" / "turn-2.prompt.md").read_text(encoding="utf-8")
+    assert "add X = 1" in a2 and prompts.QUOTE_HEAD in a2
+    assert "X = 1" in (_clone(root, "a") / "src" / "a.py").read_text(encoding="utf-8")
+    # the hand-over filled b's clone and named itself in b's prompt
+    assert "X = 1" in (_clone(root, "b") / "src" / "a.py").read_text(encoding="utf-8")
+    b2 = (root / "parts" / "b" / "turn-2.prompt.md").read_text(encoding="utf-8")
+    assert "The harness copied the current files of part 'a'" in b2
+    assert "- src/a.py" in b2
+    assert "They belong to part 'a': read and use them, never edit them." in b2
+    assert ("handover", {"part": "b", "owner": "a", "files": 1}) in events
+    assert len(run.handovers) == 1
+    assert run.handovers[0]["owner"] == "a" and run.handovers[0]["to"] == "b"
+    assert run.handovers[0]["paths"] == ["src/a.py"]
+    # b's commit holds only the file b owns -- the handed-over file stays uncommitted
+    part_b = next(q for q in run.plan.parts if q.id == "b")
+    sha = gitops.commit_owned(run.git, str(_clone(root, "b")), part_b, "team: b")
+    assert sha
+    names = run.git.run(str(_clone(root, "b")), "diff-tree", "-r", "--no-commit-id",
+                        "--name-only", sha).split()
+    assert names == ["src/b.py"]
+
+
+def test_parked_requester_gets_no_judge_and_no_progress_stop(tmp_path, monkeypatch):
+    # a writes the needle only on its third turn: b parks (failing, tree unchanged)
+    # across rounds 1 and 2 -- neither the judge seat nor the no-progress guard may
+    # touch it while it waits.
+    coder = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    call = _calls(d, "coder-calls-" + pid)
+    if pid == "a":
+        if call >= 3 and "add X = 1" in prompt:
+            with open(os.path.join(cwd, "src", "a.py"), "a") as fh:
+                fh.write("X = 1\\n")
+    else:
+        if call == 1:
+            with open(os.path.join(cwd, "src", "b.py"), "w") as fh:
+                fh.write("# b round 1\\n")
+        if call <= 2:
+            return 0, "REQUEST: src/a.py | add X = 1 | b needs it"
+    return 0, "worked on " + pid + " round " + str(call)
+'''
+    run, root, repo, fake = _make_ab(
+        tmp_path, monkeypatch, coder=coder, judge_src=_JUDGE_DIAG)
+    assert run.build() == "ready"
+    assert run.parts["b"].round == 3                     # two parked rounds, then pass
+    assert run.parts["b"].stopped == ""                  # never stopped for no progress
+    assert run.parts["a"].reopens == 2
+    assert [a for a in _call_lines(fake) if _role_of(a) == "team-judge"] == []
+
+
+def test_reopen_cap(tmp_path, monkeypatch):
+    # b requests every round and a never writes the needle: two reopens, then the
+    # cap -- the third request only records the cap and lets the requester run on.
+    coder = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    call = _calls(d, "coder-calls-" + pid)
+    if pid == "b":
+        return 0, "REQUEST: src/a.py | add Z = 9 | b needs it"
+    return 0, "worked on " + pid + " round " + str(call)
+'''
+    events = []
+    run, root, repo, fake = _make_ab(
+        tmp_path, monkeypatch, coder=coder, b_needle="Z = 9",
+        events=lambda kind, **fields: events.append((kind, fields)))
+    assert run.build() == "no progress b"
+    assert run.parts["a"].reopens == 2
+    assert [e for e in events if e[0] == "reopen"] == [("reopen", {"part": "a", "by": "b"}),
+                                                        ("reopen", {"part": "a", "by": "b"})]
+    got = [d["disposition"] for d in run.requests_log]
+    assert got == ["reopened a ready owner", "reopened a ready owner",
+                   "owner was ready; reopen cap reached"]
+    assert run.parts["a"].ready is True                  # the owner was never stopped
+
+
+def test_open_owner_request_hands_over_without_parking(tmp_path, monkeypatch):
+    # a is still open when b requests: b keeps running -- judge and all -- and the
+    # hand-over happens at b's next turn once a came ready.
+    coder = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    call = _calls(d, "coder-calls-" + pid)
+    if pid == "a":
+        if call >= 2:
+            with open(os.path.join(cwd, "src", "a.py"), "a") as fh:
+                fh.write("X = 1\\n")
+    else:
+        if call == 1:
+            with open(os.path.join(cwd, "src", "b.py"), "a") as fh:
+                fh.write("# b round 1\\n")
+            return 0, "built b\\nREQUEST: src/a.py | add X = 1 | b needs it"
+    return 0, "worked on " + pid + " round " + str(call)
+'''
+    run, root, repo, fake = _make_ab(
+        tmp_path, monkeypatch, coder=coder, judge_src=_JUDGE_DIAG,
+        a_needle="X = 1", b_needle="X = 1")
+    assert run.build() == "ready"
+    assert len(run.requests_log) == 1
+    assert run.requests_log[0]["disposition"] == "delivered to an open owner"
+    assert run.parts["b"].waiting_on == set()            # never parked
+    assert run.parts["a"].reopens == 0                   # a was open, never reopened
+    # the open round was judged normally
+    assert _judge_args(fake, "b")
+    # b's next turn took the hand-over and saw it in the prompt
+    assert "X = 1" in (_clone(root, "b") / "src" / "a.py").read_text(encoding="utf-8")
+    b2 = (root / "parts" / "b" / "turn-2.prompt.md").read_text(encoding="utf-8")
+    assert "The harness copied the current files of part 'a'" in b2
+    assert "- src/a.py" in b2
+
+
+def test_handover_abandoned_when_owner_stops(tmp_path, monkeypatch):
+    # a is reopened, then its round-2 self breaks its own check: max_rounds stops a
+    # while b waits on it. b must be unparked -- and the run stopped with the owner,
+    # so the judge round b was owed while parked never runs: it could not lead to
+    # another coder turn.
+    coder = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    call = _calls(d, "coder-calls-" + pid)
+    if pid == "a":
+        if call >= 2:
+            with open(os.path.join(cwd, "src", "a.py"), "w") as fh:
+                fh.write("GONE = 1\\n")
+    else:
+        if call == 1:
+            with open(os.path.join(cwd, "src", "b.py"), "a") as fh:
+                fh.write("# b round 1\\n")
+            return 0, "built b\\nREQUEST: src/a.py | add X = 1 | b needs it"
+    return 0, "worked on " + pid + " round " + str(call)
+'''
+    events = []
+    run, root, repo, fake = _make_ab(
+        tmp_path, monkeypatch, coder=coder, judge_src=_JUDGE_DIAG,
+        knobs=loop.Knobs(seats=2, max_rounds=2),
+        events=lambda kind, **fields: events.append((kind, fields)))
+    assert run.build() == "round cap a"
+    assert run.requests_log[0]["disposition"] == "reopened a ready owner"
+    assert run.parts["a"].reopens == 1
+    assert run.parts["b"].waiting_on == set()            # unparked by the owner's stop
+    assert run.parts["b"].pending_from == set()
+    assert ("handover_abandoned", {"parts": ["b"]}) in events
+    # the run stopped with the owner: _dispatch starts nothing more, so the judge
+    # round b was owed while parked is abandoned with the stop -- queued by nobody,
+    # started by nobody
+    assert list(run._judge_pending) == []
+    assert not _judge_args(fake, "b")
+    assert (fake / "coder-calls-b").read_text() == "1"   # b never needed another turn
+
+
+def test_deadlock_unpark_after_stop_runs_no_judge(tmp_path, monkeypatch):
+    # the pair parks on each other and the run stops while they wait: the deadlock
+    # unpark wakes them, writes the event and ends the loop -- a judge queued for a
+    # woken part could never lead to another coder turn, so none is queued or run.
+    coder = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    call = _calls(d, "coder-calls-" + pid)
+    if call == 1:
+        other = "ui" if pid == "api" else "api"
+        return 0, ("REQUEST: src/%s/done.txt | write it | %s needs it"
+                   % (other, pid))
+    _done(cwd, pid)
+    return 0, "built " + pid + " round " + str(call)
+'''
+    events = []
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch, roles={"team-coder": coder, "team-judge": _JUDGE_DIAG},
+        knobs=loop.Knobs(seats=2),
+        events=lambda kind, **fields: events.append((kind, fields)))
+    original = run._route_requests
+    seeded = []
+
+    def route(pid, turn):
+        original(pid, turn)
+        if not seeded:
+            seeded.append(True)
+            for waiting, owner in (("api", "ui"), ("ui", "api")):
+                run.parts[waiting].waiting_on = {owner}
+                run.parts[waiting].pending_from.add(owner)
+            run._set_stop("round cap api")      # the run stops while both wait
+    run._route_requests = route
+    seen = {}
+
+    def go():
+        seen["result"] = run.build()
+
+    th = threading.Thread(target=go)
+    th.start()
+    th.join(timeout=60)
+    assert not th.is_alive(), "build() hung on the parked pair under a stop"
+    assert seen["result"] == "round cap api"
+    assert run.parts["api"].waiting_on == set()     # unparked ...
+    assert run.parts["ui"].waiting_on == set()      # ... both of them
+    abandoned = [f for k, f in events if k == "handover_abandoned"]
+    assert abandoned and set(abandoned[0]["parts"]) == {"api", "ui"}
+    assert list(run._judge_pending) == []           # nothing queued ...
+    assert [a for a in _call_lines(fake) if _role_of(a) == "team-judge"] == []
+
+
+def test_waiting_on_open_owner_is_not_stopped_for_no_progress(tmp_path, monkeypatch):
+    # b requests from the still-open a, then changes nothing for two rounds while a
+    # keeps working (a lands the needle only on its third turn): b waits on a's work,
+    # not its own -- the no-progress stop skips it, and the run comes ready once the
+    # hand-over fills b's clone.
+    coder = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    call = _calls(d, "coder-calls-" + pid)
+    if pid == "a":
+        with open(os.path.join(cwd, "src", "a.py"), "a") as fh:
+            fh.write("# a round " + str(call) + "\\n")
+            if call >= 3:
+                fh.write("X = 1\\n")
+    else:
+        if call == 1:
+            with open(os.path.join(cwd, "src", "b.py"), "w") as fh:
+                fh.write("# b round 1\\n")
+            return 0, "built b\\nREQUEST: src/a.py | add X = 1 | b needs it"
+    return 0, "worked on " + pid + " round " + str(call)
+'''
+    run, root, repo, fake = _make_ab(
+        tmp_path, monkeypatch, coder=coder, judge_src=_JUDGE_DIAG,
+        a_needle="X = 1", b_needle="X = 1")
+    assert run.build() == "ready"
+    assert run.parts["b"].stopped == ""             # never stopped for no progress
+    assert run.parts["b"].round >= 3                # ran on through the waiting rounds
+    assert run.requests_log[0]["disposition"] == "delivered to an open owner"
+    assert "X = 1" in (_clone(root, "b") / "src" / "a.py").read_text(encoding="utf-8")
+
+
+def test_handover_deadlock_unparks(tmp_path, monkeypatch):
+    # two requesters waiting on each other: the loop may not hang. The state is
+    # seeded once after the first routing (each part parks only while the other is
+    # ready, so the pure routing path cannot produce it), as the fixtures allow.
+    coder = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    call = _calls(d, "coder-calls-" + pid)
+    if call == 1:
+        other = "ui" if pid == "api" else "api"
+        return 0, ("REQUEST: src/%s/done.txt | write it | %s needs it"
+                   % (other, pid))
+    _done(cwd, pid)
+    return 0, "built " + pid + " round " + str(call)
+'''
+    events = []
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch, roles={"team-coder": coder, "team-judge": _JUDGE_DIAG},
+        knobs=loop.Knobs(seats=2),
+        events=lambda kind, **fields: events.append((kind, fields)))
+    original = run._route_requests
+    seeded = []
+
+    def route(pid, turn):
+        original(pid, turn)
+        if not seeded:
+            seeded.append(True)
+            for waiting, owner in (("api", "ui"), ("ui", "api")):
+                run.parts[waiting].waiting_on = {owner}
+                run.parts[waiting].pending_from.add(owner)
+    run._route_requests = route
+    seen = {}
+
+    def go():
+        seen["result"] = run.build()
+
+    th = threading.Thread(target=go)
+    th.start()
+    th.join(timeout=60)
+    assert not th.is_alive(), "build() hung on the parked pair"
+    assert seen["result"] == "ready"
+    abandoned = [f for k, f in events if k == "handover_abandoned"]
+    assert abandoned and set(abandoned[0]["parts"]) == {"api", "ui"}
+
+
+def test_reuse_off_owner_sees_request_in_fresh_prompt(tmp_path, monkeypatch):
+    # with session reuse off every turn is a fresh prompt -- the held request must
+    # ride it too, and the hand-off line that proves it was written fresh.
+    coder = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    call = _calls(d, "coder-calls-" + pid)
+    if pid == "a":
+        if "add WROTE = 1" in prompt:
+            with open(os.path.join(cwd, "src", "a.py"), "a") as fh:
+                fh.write("WROTE = 1\\n")
+    else:
+        if call == 1:
+            return 0, "READ: nothing\\nREQUEST: src/a.py | add WROTE = 1 | b needs it"
+    return 0, "worked on " + pid + " round " + str(call)
+'''
+    run, root, repo, fake = _make_ab(
+        tmp_path, monkeypatch, coder=coder, judge_src=_JUDGE_DIAG,
+        a_needle="WROTE = 1", b_needle="A = 1", reuse=False,
+        knobs=loop.Knobs(seats=2, reuse=False))
+    assert run.build() == "ready"
+    a2 = (root / "parts" / "a" / "turn-2.prompt.md").read_text(encoding="utf-8")
+    assert "add WROTE = 1" in a2 and prompts.QUOTE_HEAD in a2
+    assert run.parts["a"].requests == []                 # drained into the prompt
+    a_calls = [c for c in _call_lines(fake)
+               if _role_of(c) == "team-coder"
+               and c[c.index("-f") + 1].endswith(os.path.join("a", "turn-2.prompt.md"))]
+    assert len(a_calls) == 1 and "--resume" not in a_calls[0]

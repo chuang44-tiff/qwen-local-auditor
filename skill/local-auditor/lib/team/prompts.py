@@ -22,13 +22,17 @@ def continue_prompt(reason: str) -> str:
 
 
 def coder_prompt(plan, part, *, first: bool, diagnosis: str = "", findings: list = (),
-                 requests: list = (), merged_stat: str = "", handoff: str = "") -> str:
+                 requests: list = (), merged_stat: str = "", handoff: str = "",
+                 handed: list = ()) -> str:
     """The coder's turn. The first turn of a session is the whole brief: the goal, the
     part's description, what it owns, its Provides/Consumes lines, its checks by id and
     text, the plan checklist, and the REQUEST line it uses to reach a file another
     part owns. Every turn -- first or not -- then appends the sections that have
     something to say: the handoff, the latest diagnosis, the ownership findings the
-    harness restored against, the merged diff stat, and the requests. A request is
+    harness restored against, the merged diff stat, the requests, and the hand-overs
+    (handed: (owner_id, paths) pairs the harness copied INTO this clone -- at most 30
+    paths listed per owner, the rest counted in one "and k more" line, and the text
+    says plainly that the files are to read and use, never edit). A request is
     quoted data, and it is fenced under QUOTE_HEAD so its text never reads as an
     instruction. A turn with nothing new to add is the short continue line."""
     lines = []
@@ -72,6 +76,17 @@ def coder_prompt(plan, part, *, first: bool, diagnosis: str = "", findings: list
             lines += ["```",
                       "From part '%s': change %s | %s | %s" % (from_part, path, change, why),
                       "```"]
+    for owner_id, paths in (handed or ()):
+        paths = list(paths)
+        lines += ["", "The harness copied the current files of part '%s' into your "
+                      "clone:" % owner_id]
+        for path in paths[:30]:
+            lines.append("- %s" % path)
+        rest = len(paths) - 30
+        if rest > 0:
+            lines.append("- ... and %d more" % rest)
+        lines.append("They belong to part '%s': read and use them, never edit them."
+                     % owner_id)
     if not lines:
         return continue_prompt("keep building your part")
     return "\n".join(lines).strip() + "\n"

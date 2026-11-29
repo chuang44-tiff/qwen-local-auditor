@@ -1,8 +1,9 @@
 """What the team does after the part loop: commit, merge, repair, publish, clean, report.
 
-commit_owned lifts every part's work out of its clone; merge_generation assembles the
-commits into one linear history of generations in a scratch clone at <root>/scratch (an
-empty part, whose commit is "", stays out of the merge). full_checks runs the whole
+commit_owned lifts every part's work out of its clone; merge_generation merges the
+commits in plan order into generations in a scratch clone at <root>/scratch, one
+merge --no-ff commit per part (an empty part, whose commit is "", stays out of the
+merge). full_checks runs the whole
 verification set there -- the plan checklist, every part's checks and every part's
 active judge tests -- and when something fails, map_owner asks the output who owns it:
 exactly one owner gets a repair (its clone reset to the merged tree, a judge turn, a
@@ -462,6 +463,17 @@ def _report_lines(run, outcome, ref, errors):
                     % (e.get("check_id", ""), e.get("part", ""),
                        " | ".join(one_line(x) for x in e.get("diagnoses", []))))
     lines += gaps or ["none"]
+    lines.append("")
+
+    # one line per hand-over: the owner's files the harness copied into a requester's
+    # clone (the merge gets them from the owner; the copy only feeds the requester)
+    lines += ["## Hand-overs", ""]
+    hlines = []
+    for h in getattr(run, "handovers", []):
+        hlines.append("- %s -> %s (owner round %d): %d files"
+                      % (one_line(str(h.get("owner", ""))), one_line(str(h.get("to", ""))),
+                         int(h.get("round", 0) or 0), len(h.get("paths") or [])))
+    lines += hlines or ["none"]
     lines.append("")
 
     # one line per judge run: the whole reply (many lines, its own headings and fences)

@@ -475,7 +475,8 @@ def test_report_has_stop_line_and_no_thinking(tmp_path, monkeypatch):
 
 
 # the headings the report itself writes; nothing else in it may start with `#`
-_REPORT_HEADINGS = ("# Team run", "## Result", "## Parts", "## Gap list", "## Judge",
+_REPORT_HEADINGS = ("# Team run", "## Result", "## Parts", "## Gap list",
+                    "## Hand-overs", "## Judge",
                     "## Questions to Claude", "## Repairs", "## Tokens",
                     "## Fresh sessions", "## Cleanup errors")
 
@@ -552,7 +553,7 @@ def _fake_run(root, judge_runs):
                                       failing=frozenset(),
                                       clone=str(root / "clones" / "api"), commit="")},
         requests_log=[], dropped=[], escalations=[], judge_runs=judge_runs,
-        relay=None, repairs=[], tokens=0, cache_read=0,
+        handovers=[], relay=None, repairs=[], tokens=0, cache_read=0,
         knobs=loop.Knobs(), fresh_starts=[], result_sha="", code_sha="")
 
 
@@ -588,6 +589,24 @@ def test_edge_report_judge_section_shape(tmp_path):
         if line.startswith("#"):
             assert any(line == h or line.startswith(h + " ")
                        for h in _REPORT_HEADINGS), line
+
+
+def test_report_handover_section(tmp_path):
+    # one line per hand-over entry under its own heading, right after the gap list;
+    # the section reads `none` when the run never handed a file over
+    root = tmp_path / "team-ho"
+    (root / "parts" / "api").mkdir(parents=True)
+    fr = _fake_run(root, [])
+    fr.handovers = [{"owner": "a", "to": "b", "round": 2, "paths": ["src/a/a.py"]}]
+    lines = finish._report_lines(fr, "pass", "refs/heads/x", [])
+    ho = lines.index("## Hand-overs")
+    assert lines.index("## Gap list") < ho                      # right after the gaps
+    assert ho < lines.index("## Judge")                         # before the judge
+    assert lines[ho + 1] == ""                                  # blank after heading
+    assert lines[ho + 2] == "- a -> b (owner round 2): 1 files"
+    lines = finish._report_lines(_fake_run(root, []), "pass", "refs/heads/x", [])
+    ho = lines.index("## Hand-overs")
+    assert lines[ho + 1] == "" and lines[ho + 2] == "none"
 
 
 def test_edge_report_survives_an_unencodable_diagnosis(tmp_path):
