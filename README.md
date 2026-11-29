@@ -156,6 +156,8 @@ plan's cost. Method and numbers:
 
 Steering a running coder with notes from the main session fixed 12/12 runs that hit a requirement the spec never stated, where rescue fixed 0/12; on public exercises rescue did better (19 of 20 against 18 of 20). Details: [steering benchmark](skill/local-auditor/reference/benchmark.md#steering-a-running-agent-notes-vs-rescue).
 
+The build team (`--team`, experimental) against one coder, on six multi-part tasks with hidden acceptance tests: the team finished in a median 104-110 s, against 222 s for one `--shallow` coder (paired p<0.01), for about 1.7x the tokens. It solved 14-15 of 18, against 17 of 18 for one coder; most of that gap is one ambiguous spec in the kit. Session reuse made no resolved difference. Details: [team benchmark](skill/local-auditor/reference/benchmark.md#the-build-team-vs-one-coder).
+
 ![Rounds to pass and Claude cost per pass for Qwen alone, Haiku 5.5 alone, Qwen + plan and Qwen + plan + advisor](skill/local-auditor/reference/benchmark-boxplot.png)
 
 ## Reference pages
@@ -173,6 +175,7 @@ All under `skill/local-auditor/reference/`; the installed skills read the same f
 | [swarm.md](skill/local-auditor/reference/swarm.md) | `qwen-swarm`: workflows, the manifest, fences, the `wf` API, the debug, ui-test and optimize workflows |
 | [limits.md](skill/local-auditor/reference/limits.md) | the fence at a glance, and what this lane gets wrong, measured |
 | [vllm.md](skill/local-auditor/reference/vllm.md) | serving Qwen on vLLM: the chat-template fix that keeps the prefix cache |
+| [team.md](skill/local-auditor/reference/team.md) | `qwen-agent --team`: the plan file, parts, the judge, ownership, the merge |
 | [benchmark.md](skill/local-auditor/reference/benchmark.md) | full method and numbers |
 
 Each skill's `SKILL.md` is the short version your Claude Code session reads:

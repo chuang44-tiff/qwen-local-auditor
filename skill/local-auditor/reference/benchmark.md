@@ -98,3 +98,50 @@ under `--until-done --max-rounds 2`, plan and advisor off, November 2026.
 
 **Limits:** one run per setup on the 20 exercises, so their differences are not significant;
 the main session's notes were written by Claude.
+
+## The build team vs one coder
+
+Does `qwen-agent --team` beat one `--until-done` coder on a task that splits into parts,
+and does session reuse help? Six small repos, each a build of 2 or 3 parts with a written
+interface between them: a calculator (parser + evaluator), a ledger (storage + service +
+report), a rate limiter and its client, a config tool (loader + validator + migration), a
+search index (tokenizer + index + query), and a wire protocol change that does not split
+well (the control). Each part has one rule that the plan does not state; a check script
+outside the repository enforces it, so a coder learns the rule only from the failing
+output. Every run is scored on **hidden acceptance tests** that no agent sees. Four arms,
+3 reps each, 72 runs (November 2026), one run at a time, the same server and round cap
+(8; per part for the team), every Claude feature off:
+
+| arm | solved | median wall s | median tokens (in + out) |
+|---|---|---|---|
+| one coder, default depth (`--until-done`) | 17/18 | 586 | 158,894 |
+| one coder, `--shallow` | 17/18 | 222 | 75,638 |
+| team, `--reuse off` | 14/18 | 104 | 131,175 |
+| team, `--reuse on` | 15/18 | 110 | 130,508 |
+
+- **Speed:** the team is faster than both single arms. Paired by task and rep (Wilcoxon
+  signed-rank), the median gain over `--shallow` is 123 s with reuse off (p<0.001) and
+  103 s with reuse on (p=0.003); over default depth it is about 480 s (p<0.001). Team
+  children always run shallow, so the `--shallow` arm is the fair comparison.
+- **Tokens:** the team spends about 1.7x the shallow coder's tokens, and about 0.8x
+  the default-depth coder's.
+- **Reuse:** on vs off shows no resolved difference in wall time (p=0.11), tokens or
+  solve rate. The cached share is 73% with reuse on and 69% with it off.
+- **Solve rate:** the team trails by 2 or 3 of 18, which 3 reps cannot resolve. Most
+  of the gap is one kit defect: the ledger spec says a zero change "has no sign", but the
+  hidden test wanted `+0.0%`. 5 runs missed it (4 team, 1 single). With that test set
+  aside, the counts are 18, 17, 17 and 16 of 18.
+- **The one hard failure** (team, reuse on, wire protocol) was a part that needed a
+  constant in a file owned by a part that had already finished. That build could not
+  route the request, and the requester stopped. The shipped team reopens a finished owner
+  when a failing round asks it for a change (at most twice per owner) and then copies the
+  owner's files into the requester's clone. Rerun after that change, the wire protocol
+  task solved 6 of 6 across both team arms, 11/11 hidden tests each. Two of those runs
+  used the new path.
+- **The judge** ran in 33 of the 36 team runs. It made 1 disputed drop. A judge that
+  tests its own earlier tests is refused at admission; in a pilot run without that
+  refusal, one task took 705k tokens, against a median of 128k with it.
+
+When to use the team: the change has parts with separate owned paths and a written
+interface, and wall time matters more than tokens. A change no file boundary can separate
+stays with one coder.
