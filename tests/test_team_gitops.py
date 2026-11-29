@@ -14,6 +14,7 @@ import subprocess
 import pytest
 
 from lib.team import gitops, plan
+from team_fixtures import odd_names_supported
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 needs_symlink = pytest.mark.skipif(os.name == "nt", reason="file symlinks are the point")
@@ -214,10 +215,19 @@ def test_restore_glob_metachar_names(tmp_path, git, repo, hooks_dir):
     like any other: `git ls-tree <tree> -- <path>` and `<tree>:<path>` would read
     `a[1].py` as a character class (no match -- the file would be DELETED as "absent
     from before_tree") and `x*.py` as a star (wrong sibling / cat-file GitError).
-    The dict-from-ls-tree -z lookup is literal, so it hits."""
-    _commit_file(hooks_dir, repo, "src/ui/a[1].py", "ONE = 1\n")
-    _commit_file(hooks_dir, repo, "src/ui/x*.py", "STAR = 1\n")
-    _commit_file(hooks_dir, repo, "src/ui/xy.py", "SIB = 1\n")
+    The dict-from-ls-tree -z lookup is literal, so it hits. Windows refuses some
+    glob characters in a file name outright, so the name list is whatever this
+    filesystem accepts (on Linux all three are)."""
+    glob_names = [("a[1].py", "ONE = 1\n"), ("x*.py", "STAR = 1\n"),
+                  ("xy.py", "SIB = 1\n")]
+    kept = [(name, text) for name, text in glob_names
+            if odd_names_supported(tmp_path, name.encode("utf-8"))]
+    if not kept:
+        pytest.skip("the filesystem refuses every glob-metacharacter name planted "
+                    "here (Windows refuses * and some other glob characters in a "
+                    "file name)")
+    for name, text in kept:
+        _commit_file(hooks_dir, repo, "src/ui/" + name, text)
     p = _two_part_plan()
     api = _part(p, "api")
     dest = str(tmp_path / "clone")
@@ -225,18 +235,16 @@ def test_restore_glob_metachar_names(tmp_path, git, repo, hooks_dir):
     idx = str(tmp_path / "alt.index")
     before_tree = gitops.tree_of(git, dest, idx)
     ui = tmp_path / "clone" / "src" / "ui"
-    (ui / "a[1].py").write_text("TAMPERED\n", encoding="utf-8")
-    (ui / "x*.py").write_text("TAMPERED\n", encoding="utf-8")
-    (ui / "xy.py").write_text("TAMPERED\n", encoding="utf-8")
+    for name, _text in kept:
+        (ui / name).write_text("TAMPERED\n", encoding="utf-8")
     after_tree = gitops.snapshot(git, dest, base, idx)
     findings = gitops.enforce_ownership(git, dest, api, p, before_tree, after_tree,
                                         base, base)
-    assert [f.path for f in findings] == ["src/ui/a[1].py", "src/ui/x*.py",
-                                          "src/ui/xy.py"]
+    assert [f.path for f in findings] == sorted("src/ui/" + name
+                                                for name, _text in kept)
     assert all(f.kind == "out_of_scope" for f in findings)
-    assert (ui / "a[1].py").read_text(encoding="utf-8") == "ONE = 1\n"
-    assert (ui / "x*.py").read_text(encoding="utf-8") == "STAR = 1\n"
-    assert (ui / "xy.py").read_text(encoding="utf-8") == "SIB = 1\n"
+    for name, text in kept:
+        assert (ui / name).read_text(encoding="utf-8") == text
 
 
 def test_head_moved_is_reset(tmp_path, git, repo, hooks_dir):
@@ -368,7 +376,7 @@ def test_merge_generation_dirty_scratch_is_git_error_not_conflict(tmp_path, git,
     overwritten"), there are no unmerged paths and no merge to abort -- that is a
     GitError, not a MergeConflict. A real conflict is the other test."""
     p = _two_part_plan()
-    api, ui = _part(p, "api"), _part(p, "ui")
+    api = _part(p, "api")
     clone = str(tmp_path / "clone")
     gitops.make_clone(git, repo, clone)
     (tmp_path / "clone" / "src" / "api" / "a.py").write_text("ALPHA = 2\n", encoding="utf-8")
@@ -561,16 +569,24 @@ def test_restore_is_byte_exact(tmp_path, git, repo, hooks_dir):
     mode-100755 entry is recreated with its exec bit from the tree, and a path
     whose name holds spaces and undecodable bytes survives the diff-tree/ls-tree/
     cat-file round trip (quotePath off, bytes surrogateescape-decoded and fs-
-    encoded back unchanged)."""
+    encoded back unchanged). APFS refuses names that are not valid UTF-8 (EILSEQ)
+    and Windows refuses tabs and newlines, so the odd names are whatever this
+    filesystem accepts -- the byte-exact part runs everywhere (on Linux: all of
+    it)."""
     binp = pathlib.Path(repo) / "src" / "ui" / "bin.dat"
     binp.write_bytes(b"raw\xff\xfe no newline")
     shp = pathlib.Path(repo) / "src" / "ui" / "run.sh"
     shp.write_bytes(b"#!/bin/sh\necho hi")
     shp.chmod(0o755)
-    weird_rel = "src/ui/we ird—\udcff.py"        # spaces, non-ASCII, an invalid byte
-    (pathlib.Path(repo) / weird_rel).write_bytes(b"weird\xff\x00name")
-    tab_rel = "src/ui/ta\tb\nname.py"             # tab and newline: always C-quoted
-    (pathlib.Path(repo) / tab_rel).write_bytes(b"tabbed name\n")
+    odd_files = [
+        ("src/ui/we ird—\udcff.py", b"weird\xff\x00name"),  # spaces, non-ASCII, an invalid byte
+        ("src/ui/ta\tb\nname.py", b"tabbed name\n"),        # tab and newline: always C-quoted
+    ]
+    kept = [(rel, data) for rel, data in odd_files
+            if odd_names_supported(tmp_path,
+                                   rel.encode("utf-8", "surrogateescape"))]
+    for rel, data in kept:
+        (pathlib.Path(repo) / rel).write_bytes(data)
     _git(hooks_dir, repo, "-c", "core.fileMode=true", "add", "-A")
     _git(hooks_dir, repo, "commit", "-q", "-m", "more ui")
     p = _two_part_plan()
@@ -581,27 +597,22 @@ def test_restore_is_byte_exact(tmp_path, git, repo, hooks_dir):
     before_tree = gitops.tree_of(git, dest, idx)
     cbin = tmp_path / "clone" / "src" / "ui" / "bin.dat"
     csh = tmp_path / "clone" / "src" / "ui" / "run.sh"
-    cweird = pathlib.Path(dest) / weird_rel
-    ctab = pathlib.Path(dest) / tab_rel
     if os.name != "nt":
         assert csh.stat().st_mode & 0o111                               # checkout kept it
     cbin.write_bytes(b"clobbered\xff")
     os.unlink(csh)
-    cweird.write_bytes(b"nope")
-    ctab.write_bytes(b"tampered")
+    for rel, _data in kept:
+        (pathlib.Path(dest) / rel).write_bytes(b"tampered")
     after_tree = gitops.snapshot(git, dest, base, idx)
     findings = gitops.enforce_ownership(git, dest, api, p, before_tree, after_tree,
                                         base, base)
-    assert [(f.path, f.kind) for f in findings] == [
-        ("src/ui/bin.dat", "out_of_scope"),
-        ("src/ui/run.sh", "out_of_scope"),
-        (tab_rel, "out_of_scope"),
-        (weird_rel, "out_of_scope"),
-    ]
+    expected = [("src/ui/bin.dat", "out_of_scope"), ("src/ui/run.sh", "out_of_scope")]
+    expected += [(rel, "out_of_scope") for rel, _data in kept]
+    assert [(f.path, f.kind) for f in findings] == sorted(expected)
     assert cbin.read_bytes() == b"raw\xff\xfe no newline"
     assert csh.read_bytes() == b"#!/bin/sh\necho hi"
-    assert cweird.read_bytes() == b"weird\xff\x00name"
-    assert ctab.read_bytes() == b"tabbed name\n"
+    for rel, data in kept:
+        assert (pathlib.Path(dest) / rel).read_bytes() == data
     if os.name != "nt":                         # the exec bit is a POSIX concept
         assert os.stat(csh).st_mode & 0o111 == 0o111
 
@@ -753,7 +764,13 @@ def test_hand_over_non_utf8_and_odd_names(tmp_path, git, repo, hooks_dir):
     glob characters a pathspec would eat) under the owner's paths crosses IN, and a
     non-UTF-8 stray under them is removed -- the surrogate-escaped walk name and the
     git-decoded tree name are the same string, and every blob read goes by sha, so a
-    name that is not valid UTF-8 changes nothing about the mirror."""
+    name that is not valid UTF-8 changes nothing about the mirror. APFS refuses
+    names that are not valid UTF-8 (EILSEQ) and Windows the undecodable byte
+    outright, so where the probe cannot be planted the test skips."""
+    for raw in (b"weird_\xff_and [x].py", b"gone_\xfe.py"):
+        if not odd_names_supported(tmp_path, raw):
+            pytest.skip("the filesystem refuses the non-UTF-8 name %r (macOS APFS "
+                        "gives EILSEQ; Windows, an illegal-character error)" % raw)
     p = _two_part_plan()
     src = str(tmp_path / "src_clone")
     dst = str(tmp_path / "dst_clone")
@@ -771,6 +788,7 @@ def test_hand_over_non_utf8_and_odd_names(tmp_path, git, repo, hooks_dir):
     assert not stray.exists()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="--team builds on Linux and macOS only")
 def test_hand_over_exec_bit_only_change(tmp_path, git, repo, hooks_dir):
     """Bytes alone are not the entry: a destination file holding the owner's exact
     bytes but missing the snapshot's exec bit IS a change hand_over must make -- and

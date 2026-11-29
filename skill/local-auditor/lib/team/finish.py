@@ -189,7 +189,7 @@ def integrate(run, manifest=None) -> str:
     """Commit every part, merge the commits into generations in a scratch clone and run
     the full check set there, repairing one owner per generation, until it is green
     ("pass", with run.final_sha set) or a stop text says why it is not."""
-    git, root = run.git, _root(run)
+    git = run.git
     scratch = _scratch(run)
     for part in run.plan.parts:
         st = run.parts.get(part.id)

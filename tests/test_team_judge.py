@@ -16,6 +16,7 @@ import pytest
 
 from lib import checks, taskfile, testrun
 from lib.team import judge
+from team_fixtures import odd_names_supported
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 
@@ -329,8 +330,15 @@ def test_odd_candidate_names_round_trip(clone, part_dir, cand_dir, reports_dir):
     reported verbatim as a bad name (no pytest ever sees it), and an undecodable name
     INSIDE it is hashed, staged, run and judged like any other -- pytest collects the
     file and the failing body earns admission (observed: api.j1, file stored intact;
-    the bytes in the name survive the walk, the hash, the staging and the report)."""
+    the bytes in the name survive the walk, the hash, the staging and the report).
+    APFS refuses names that are not valid UTF-8 (EILSEQ) and Windows refuses the
+    surrogate outright, so the test skips where the probe cannot be planted."""
     weird = "test_\udcff.py"                                        # invalid UTF-8 byte in the name
+    stray = "junk_\udcff.dat"
+    for name in (weird, stray):
+        if not odd_names_supported(cand_dir, name.encode("utf-8", "surrogateescape")):
+            pytest.skip("filesystem refuses the non-UTF-8 name %r (APFS gives "
+                        "EILSEQ; Windows, an illegal-character error)" % name)
     (pathlib.Path(str(cand_dir)) / "tests" / "judge" / "api").mkdir(parents=True)
     (pathlib.Path(str(cand_dir)) / "tests" / "judge" / "api" / weird).write_bytes(
         FAILING.encode("utf-8"))

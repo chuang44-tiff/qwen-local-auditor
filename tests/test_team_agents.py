@@ -34,6 +34,7 @@ def _turn(session, rc=0):
 
 
 # ------------------------------------------------------------------------------- argv
+@pytest.mark.skipif(os.name == "nt", reason="--team builds on Linux and macOS only")
 def test_coder_argv_shape(tmp_path):
     L = _launcher(tmp_path)
     part = two_part_plan().parts[0]

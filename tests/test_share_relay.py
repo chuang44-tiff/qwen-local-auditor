@@ -10,6 +10,7 @@ Questions reach asks.admit_question behind a live lease written after
 asks.init_asks_only (the shape tests/test_supervisor_asks.py::live_lease
 stamps). Nothing here waits on wall clock below 10 s.
 """
+import itertools
 import json
 import os
 import time
@@ -49,12 +50,31 @@ def add_unit(run, name):
     return inbox
 
 
+# The relay lists each outbox by NAME (msgdir.list_out: sorted(names)). A real
+# id is <time_ns>-<rand6 hex>; on a coarse clock (Windows) two shares planted
+# in quick succession share the time part and sort by the random suffix, not by
+# planting order. plant_share carries the sequence in the name itself: fixed-
+# width digits, so the picked-up order IS the planted order on every platform
+# (on Linux, where the clock advances, write_out names already did this). The
+# record lands the way msgdir.write_out lands one -- safe_write's unique .tmp
+# name, O_EXCL|O_NOFOLLOW 0600 and os.replace (a .tmp is not note-grammar, so a
+# concurrent poll never sees a half-written file) -- and the same one-line
+# ensure_ascii=False JSON, never a direct open at the final name.
+_PLANT_SEQ = itertools.count(1)
+
+
 def plant_share(run, unit, text, paths=None, pid="p1", extra=None):
     payload = {"phase": pid, "finding": text,
                "paths": [] if paths is None else list(paths)}
     if extra:
         payload.update(extra)
-    return msgdir.write_out(msgdir.unit_msgdir(run, unit), "share", payload)
+    note_id = "%020d-000000" % next(_PLANT_SEQ)
+    path = os.path.join(msgdir.unit_msgdir(run, unit),
+                        msgdir.OUT_DIR, msgdir.NEW, "%s.json" % note_id)
+    body = {**payload, "id": note_id, "t": round(time.time(), 3), "kind": "share"}
+    msgdir.safe_write(path, (json.dumps(body, ensure_ascii=False, default=str)
+                             + "\n").encode("utf-8", "replace"))
+    return note_id
 
 
 def plant_question(run, unit, text="why?", options=("a", "b"), extra=None):

@@ -17,8 +17,8 @@ import time
 
 import pytest
 
-from lib import asks, msgdir, notes, supervisor, watch
-from lib.team import agents, cli, finish, gitops, loop, plan, relay
+from lib import msgdir, notes
+from lib.team import agents, finish, gitops, loop, plan, relay
 from swarm_fixtures import FAKE
 from team_fixtures import fake_env, tiny_repo
 from test_team_cli import _HEAD, _JUDGE_QUIET, _coder_done_at, plan_text

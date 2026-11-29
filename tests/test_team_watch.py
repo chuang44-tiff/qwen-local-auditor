@@ -19,7 +19,7 @@ import time
 import pytest
 
 from lib import asks, notes, watch
-from lib.team import cli, finish, loop, relay
+from lib.team import cli, relay
 from test_team_cli import (_JUDGE_QUIET, _coder_done_at, _setup, _team_argv,
                            _team_dir)
 
@@ -142,6 +142,7 @@ def _events_of(cache):
             (runs[0] / "events.jsonl").read_text(encoding="utf-8").splitlines()]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="--team builds on Linux and macOS only")
 def test_events_judge_rc_and_merge_only_on_ready(tmp_path, monkeypatch):
     # a run that finishes the build: every judge unit_done carries its rc, and
     # the merge phase is announced beside the build one
@@ -170,6 +171,7 @@ def test_events_judge_rc_and_merge_only_on_ready(tmp_path, monkeypatch):
     assert [e["label"] for e in phases2] == ["build"]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="--team builds on Linux and macOS only")
 def test_register_before_spawn(tmp_path, monkeypatch):
     repo, fake, plan_file, cache = _setup(
         tmp_path, monkeypatch,

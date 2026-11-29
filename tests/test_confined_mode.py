@@ -270,6 +270,9 @@ def test_confined_keeps_the_messaging_tool_the_launcher_wires_in(tmp_path, serve
     assert "mcp__qla_msg__reply" in r2.stderr
 
 
+@pytest.mark.skipif(os.name == "nt",
+                    reason="Git Bash splits a 19 KB grant list into single "
+                           "characters (\"grant 'R' is not allowed\")")
 def test_confined_accepts_a_huge_grant_list(tmp_path, server, fake):
     # 3000 entries, and one rule with a 4 KB path: the split loop must terminate, keep
     # the order, and hand claude the string unchanged -- nothing truncates or rewrites.
@@ -281,6 +284,8 @@ def test_confined_accepts_a_huge_grant_list(tmp_path, server, fake):
     assert flag(argv, "--allowed-tools") == grants
 
 
+@pytest.mark.skipif(os.name == "nt",
+                    reason="Windows cannot decode the byte b'\\xff' into argv")
 def test_confined_refuses_a_grant_that_is_not_text(tmp_path, server, fake):
     # Bytes that are not a tool name: refused by the same rule, and the run must die on
     # the grant rather than on an encoding error somewhere downstream.

@@ -27,6 +27,13 @@ from team_fixtures import fake_env, tiny_repo_with
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 
+# --team is refused on Windows unless --goal is given (lib/team/cli.py): every test
+# here that builds a run (run.build, _build_and_finish) spawns agent children over
+# POSIX-shaped clones and cannot pass there. The pure report/summary tests keep
+# running.
+nt_skip = pytest.mark.skipif(os.name == "nt",
+                             reason="--team builds on Linux and macOS only")
+
 PY = sys.executable.replace("\\", "/")
 TEST_CMD = "%s -m pytest -q" % PY
 DONE_CHECK = ('- [ ] {pid} done -- check: cmd python3 -c "import pathlib,sys; '
@@ -251,6 +258,7 @@ def _build_and_finish(run):
 
 
 # ------------------------------------------------------------------------- the pass
+@nt_skip
 def test_pass_publishes_ref_and_cleans(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -278,6 +286,7 @@ def test_pass_publishes_ref_and_cleans(tmp_path, monkeypatch):
     assert (root / "parts" / "api" / "judge").is_dir()          # the judge turn's dir
 
 
+@nt_skip
 def test_judge_tests_separate_commit(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -294,6 +303,7 @@ def test_judge_tests_separate_commit(tmp_path, monkeypatch):
 
 
 # ------------------------------------------------------------------ integrate: repairs
+@nt_skip
 def test_integration_failure_maps_to_one_owner_and_repairs(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -307,6 +317,7 @@ def test_integration_failure_maps_to_one_owner_and_repairs(tmp_path, monkeypatch
     assert rep["part"] == "api" and rep["failing"] == ["all.1"] and rep["commit"]
 
 
+@nt_skip
 def test_unmappable_failure_stops(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -321,6 +332,7 @@ def test_unmappable_failure_stops(tmp_path, monkeypatch):
     assert (root / "clones" / "api").is_dir() and (root / "clones" / "ui").is_dir()
 
 
+@nt_skip
 def test_repair_cap_stop(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -334,6 +346,7 @@ def test_repair_cap_stop(tmp_path, monkeypatch):
     assert (root / "clones" / "api").is_dir()
 
 
+@nt_skip
 def test_merge_conflict_stops_loudly(tmp_path, monkeypatch):
     def raiser(*args, **kwargs):
         raise gitops.MergeConflict("api: src/x")
@@ -349,6 +362,7 @@ def test_merge_conflict_stops_loudly(tmp_path, monkeypatch):
     assert (root / "clones" / "api").is_dir() and (root / "clones" / "ui").is_dir()
 
 
+@nt_skip
 def test_checks_modifying_source_fail_publish(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -361,6 +375,7 @@ def test_checks_modifying_source_fail_publish(tmp_path, monkeypatch):
     assert ref == ""
 
 
+@nt_skip
 def test_failed_run_keeps_everything(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -378,6 +393,7 @@ def test_failed_run_keeps_everything(tmp_path, monkeypatch):
 
 
 # -------------------------------------------------------------- owner mapping rules
+@nt_skip
 def test_map_owner_rules():
     p = plan.parse_plan(plan_text())
     assert finish.map_owner(p, "api.1", "anything") == {"api"}
@@ -401,6 +417,7 @@ def test_map_owner_rules():
 
 
 # ---------------------------------------------------------------------- the manifest
+@pytest.mark.skipif(os.name == "nt", reason="file symlinks are the point")
 def test_manifest_refuses_outside_root(tmp_path):
     root = tmp_path / "team-manifest"
     root.mkdir()
@@ -445,6 +462,7 @@ def test_manifest_refuses_outside_root(tmp_path):
 
 
 # ------------------------------------------------------------------------ the report
+@nt_skip
 def test_report_has_stop_line_and_no_thinking(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -484,6 +502,7 @@ _JUDGE_LINE = re.compile(r"^- api judge (\d+): ?(.*?) \(reply: parts/api/judge/"
                          r"(\d+)/reply\.md\)$")
 
 
+@nt_skip
 def test_report_judge_line_is_one_line(tmp_path, monkeypatch):
     # defect 2: the judge's whole reply (its own ## headings, its fenced blocks) must
     # never be pasted into the report -- one line per judge run, and its admission
@@ -628,6 +647,7 @@ def test_edge_report_survives_an_unencodable_diagnosis(tmp_path):
     assert cli._report_says_pass(str(root)) is True
 
 
+@nt_skip
 def test_pass_removes_judge_cand(tmp_path, monkeypatch):
     # the candidate dir is spent work: the pass takes it away with the clones
     run, root, repo, fake = _make(
@@ -645,6 +665,7 @@ def test_pass_removes_judge_cand(tmp_path, monkeypatch):
     assert (root / "parts" / "api").is_dir()             # the records stay, as before
 
 
+@nt_skip
 def test_cleanup_error_after_publish_keeps_pass(tmp_path, monkeypatch):
     real_rmtree = shutil.rmtree
 
@@ -672,6 +693,7 @@ def test_cleanup_error_after_publish_keeps_pass(tmp_path, monkeypatch):
 ALWAYS_CHECK = '- [ ] always ok -- check: cmd python3 -c "pass"'
 
 
+@nt_skip
 def test_all_parts_empty_commits_still_passes(tmp_path, monkeypatch):
     # no coder writes anything: both commits are empty and the merge is the base
     run, root, repo, fake = _make(
@@ -687,6 +709,7 @@ def test_all_parts_empty_commits_still_passes(tmp_path, monkeypatch):
     assert not (root / "tmp").exists() and report.exists()
 
 
+@nt_skip
 def test_interrupted_integration_marks_kept_clones(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -705,6 +728,7 @@ def test_interrupted_integration_marks_kept_clones(tmp_path, monkeypatch):
     assert "unverified" in text and str(root / "clones" / "api") in text
 
 
+@nt_skip
 def test_setup_failed_in_scratch_stops(tmp_path, monkeypatch):
     # a setup that succeeds in the part clones but fails in the scratch clone:
     # integrate's own setup step must say so and keep everything
@@ -720,6 +744,7 @@ def test_setup_failed_in_scratch_stops(tmp_path, monkeypatch):
     assert (root / "clones" / "api").is_dir()
 
 
+@nt_skip
 def test_budget_stop_in_integrate(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -733,6 +758,7 @@ def test_budget_stop_in_integrate(tmp_path, monkeypatch):
     assert not getattr(run, "repairs", [])         # before any repair was tried
 
 
+@nt_skip
 def test_no_owner_failure_stops(tmp_path, monkeypatch):
     nobody = ('import sys\n'
               'sys.stdout.write(\'cannot read tools/nobody.py: File "tools/nobody.py"'
@@ -763,6 +789,7 @@ class _Clock:
         return value
 
 
+@nt_skip
 def test_wall_time_stop_after_first_repair(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -777,6 +804,7 @@ def test_wall_time_stop_after_first_repair(tmp_path, monkeypatch):
     assert len(run.repairs) == 1                   # the first repair ran; the stop is k=2
 
 
+@nt_skip
 def test_setup_failed_run_keeps_and_reports(tmp_path, monkeypatch):
     # the root path carries a space: every kept-path (clone, report, manifest)
     # must survive it -- this outcome publishes nothing, so no ref name is built

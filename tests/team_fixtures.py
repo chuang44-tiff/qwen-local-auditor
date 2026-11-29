@@ -2,6 +2,7 @@
 and a two-part plan."""
 from __future__ import annotations
 
+import os
 import pathlib
 
 from lib.team import plan
@@ -63,6 +64,29 @@ def tiny_repo_with(path, extra=None) -> pathlib.Path:
              ".gitignore": "__pycache__/\n"}
     files.update(extra or {})
     return git_repo(path, files)
+
+
+def odd_names_supported(tmp_path, name: bytes) -> bool:
+    """Can this filesystem hold a file called `name` (the bytes an os.fsdecode
+    name stands for)? APFS refuses names that are not valid UTF-8 with EILSEQ;
+    Windows refuses tabs and some glob characters. The probe file is created
+    under tmp_path and removed again: True when it could be created, False on
+    any OSError or UnicodeError -- the two shapes those refusals reach Python
+    in. Tests call this first and pytest.skip (or trim their name list to the
+    accepted names) so the platform refuses nothing they then assert on."""
+    probe = pathlib.Path(os.path.join(str(tmp_path), os.fsdecode(name)))
+    try:
+        if probe.parent != pathlib.Path(str(tmp_path)):
+            probe.parent.mkdir(parents=True, exist_ok=True)
+        with open(str(probe), "wb"):
+            pass
+    except (OSError, UnicodeError):
+        return False
+    try:
+        os.unlink(str(probe))
+    except OSError:
+        pass
+    return True
 
 
 def two_part_plan_text() -> str:
