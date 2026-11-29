@@ -67,15 +67,18 @@ def tiny_repo_with(path, extra=None) -> pathlib.Path:
 
 
 def odd_names_supported(tmp_path, name: bytes) -> bool:
-    """Can this filesystem hold a file called `name` (the bytes an os.fsdecode
+    """Can this filesystem hold a file called `name` (the raw bytes a decoded
     name stands for)? APFS refuses names that are not valid UTF-8 with EILSEQ;
     Windows refuses tabs and some glob characters. The probe file is created
     under tmp_path and removed again: True when it could be created, False on
     any OSError or UnicodeError -- the two shapes those refusals reach Python
-    in. Tests call this first and pytest.skip (or trim their name list to the
-    accepted names) so the platform refuses nothing they then assert on."""
-    probe = pathlib.Path(os.path.join(str(tmp_path), os.fsdecode(name)))
+    in. The decode and the path build happen INSIDE the guard: on Windows the
+    decode of an undecodable byte (b"\xff") raises UnicodeDecodeError itself,
+    and that refusal is a plain False, never a crash. Tests call this first
+    and pytest.skip (or trim their name list to the accepted names) so the
+    platform refuses nothing they then assert on."""
     try:
+        probe = pathlib.Path(os.path.join(str(tmp_path), os.fsdecode(name)))
         if probe.parent != pathlib.Path(str(tmp_path)):
             probe.parent.mkdir(parents=True, exist_ok=True)
         with open(str(probe), "wb"):

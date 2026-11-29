@@ -79,6 +79,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import unicodedata
 
@@ -150,10 +151,21 @@ def _chmod_dir(path):
 
 
 # ---------------------------------------------------------------- ids, times, text
+_NOTE_ID_LOCK = threading.Lock()
+_last_note_id_ns = 0                     # the last time part handed out, under the lock
+
+
 def new_note_id():
-    """<t_ns>-<rand6 hex>: the stem sorts by time, the random suffix separates two
-    notes queued in the same nanosecond tick (a coarse clock on Windows)."""
-    return "%d-%s" % (time.time_ns(), os.urandom(3).hex())
+    """<t_ns>-<rand6 hex>: the stem sorts by time and the time part strictly
+    increases within a process -- a coarse clock (Windows) ties two ids made in
+    quick succession to the same tick, and a name sort would then hand them back
+    in random suffix order, so the lock-held counter bumps the part past the last
+    one, max(now, last + 1); the random suffix stays as the second separator."""
+    global _last_note_id_ns
+    with _NOTE_ID_LOCK:
+        _last_note_id_ns = max(time.time_ns(), _last_note_id_ns + 1)
+        stamp = _last_note_id_ns
+    return "%d-%s" % (stamp, os.urandom(3).hex())
 
 
 def fmt_clock(t):

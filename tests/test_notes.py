@@ -186,6 +186,41 @@ def test_address_split():
     assert notes.split_address("a1b2c3d4e5f6") == ("a1b2c3d4e5f6", None)
 
 
+def test_note_ids_strictly_increase(monkeypatch):
+    """A coarse clock (Windows) ties two ids made in quick succession to one tick,
+    and a reader that sorts by name (msgdir.list_out) would order them by the
+    random suffix: the counter under the lock keeps the time part strictly
+    increasing, so the name order IS the creation order even with a frozen clock."""
+    monkeypatch.setattr(notes.time, "time_ns", lambda: 1_700_000_000_000_000_000)
+    ids = [notes.new_note_id() for _ in range(5)]
+    assert all(notes.NOTE_ID_RE.fullmatch(i) for i in ids)   # grammar unchanged
+    stamps = [int(i.split("-")[0]) for i in ids]
+    assert all(a < b for a, b in zip(stamps, stamps[1:]))    # strictly increasing
+    assert ids == sorted(ids)                                # name order == creation order
+
+
+def test_note_ids_are_unique_across_threads():
+    """The lock covers the whole read-modify-write of the last time part, so
+    threads queueing notes together still get unique ids -- the random suffix
+    stays a tie-breaker, never the only separator."""
+    ids = []
+    seen = threading.Lock()
+
+    def make_five():
+        mine = [notes.new_note_id() for _ in range(5)]
+        with seen:
+            ids.extend(mine)
+
+    threads = [threading.Thread(target=make_five) for _ in range(5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(ids) == 25
+    assert len(set(ids)) == 25                               # no two onto one stamp
+    assert all(notes.NOTE_ID_RE.fullmatch(i) for i in ids)
+
+
 def test_init_inbox_layout(tmp_path):
     inbox = tmp_path / "inbox"
     os.makedirs(str(inbox))

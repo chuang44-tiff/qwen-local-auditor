@@ -210,6 +210,22 @@ def test_new_test_file_in_owned_dir_allowed(tmp_path, git, repo):
     assert new.is_file()
 
 
+def test_odd_names_supported_survives_a_raising_decode(tmp_path, monkeypatch):
+    """The Windows shape of an undecodable name: there os.fsdecode(b"\\xff") raises
+    UnicodeDecodeError instead of handing back a surrogate escape, and the probe
+    must read that refusal as False, never crash the test that asked. Linux
+    decodes b"\\xff" itself, so the raise is simulated by the monkeypatch: the
+    decode belongs inside the probe's try."""
+    def raising_decode(name):
+        if isinstance(name, str):
+            return name                              # fsdecode's own str rule
+        raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+
+    monkeypatch.setattr(os, "fsdecode", raising_decode)
+    assert odd_names_supported(tmp_path, b"\xff.py") is False
+    assert list(tmp_path.iterdir()) == []        # nothing half-created was left
+
+
 def test_restore_glob_metachar_names(tmp_path, git, repo, hooks_dir):
     """A path whose name carries glob magic must be restored from the before tree
     like any other: `git ls-tree <tree> -- <path>` and `<tree>:<path>` would read
