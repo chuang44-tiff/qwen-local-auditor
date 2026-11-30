@@ -439,7 +439,7 @@ def test_requests_and_quoting():
 
 def test_parse_diagnosis():
     text = ("The check fails because ALPHA is 1, not 2.\n\n"
-            "CANDIDATES: tests/judge/api/test_j1.py\n"
+            "CANDIDATES: tests/judge/api/test_api_j1.py\n"
             "junk after the list")
     assert prompts.parse_diagnosis(text) == "The check fails because ALPHA is 1, not 2."
     assert prompts.parse_diagnosis("no candidates line  \n") == "no candidates line"

@@ -588,7 +588,7 @@ def test_admitted_judge_test_binds_next_round(tmp_path, monkeypatch):
     assert api.admitted_round["api.j1"] == 1               # admitted after round 1
     assert api.strikes["api.j1"] == 1                      # it bound the round-2 checks
     assert api.round == 3                                  # only the coder's fix freed it
-    assert (_clone(root, "api") / "tests" / "judge" / "api" / "test_j1.py").exists()
+    assert (_clone(root, "api") / "tests" / "judge" / "api" / "test_api_j1.py").exists()
 
 
 @nt_skip
@@ -603,7 +603,7 @@ def test_disputed_test_dropped(tmp_path, monkeypatch):
     assert any(d["part"] == "api" and d["check_id"] == "api.j1" and d["round"] == 3
                for d in run.dropped)
     judge_dir = _clone(root, "api") / "tests" / "judge" / "api"
-    assert not list(judge_dir.glob("test_j*.py"))          # gone from the clone
+    assert not list(judge_dir.glob("test_*.py"))           # gone from the clone
     store = judge.JudgeStore(str(root / "parts" / "api"), "api")
     assert store.active() == []
     # the one judge seat: never a second judge live beside a running one
@@ -693,7 +693,7 @@ def answer(prompt, resumed):
     assert left == ["test_a1.py", "test_a2.py", "test_a3.py"]   # first 3 by filename kept
     clone_dir = _clone(root, "api") / "tests" / "judge" / "api"
     assert sorted(p.name for p in clone_dir.iterdir() if p.name.startswith("test_")) \
-        == ["test_j1.py", "test_j2.py", "test_j3.py"]
+        == ["test_api_j1.py", "test_api_j2.py", "test_api_j3.py"]
 
 
 # --------------------------------------------------------------------------- stops

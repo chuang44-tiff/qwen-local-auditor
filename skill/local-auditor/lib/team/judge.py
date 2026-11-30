@@ -24,7 +24,9 @@ else that sat there (a part's stray edit, a stale round's leftover) is gone.
 admit() is the gate itself. It walks cand_dir and keeps only plain files directly
 under tests/judge/<part_id>/ (named test_*.py when the command is pytest); everything
 else it sees is reported with why "bad name" and never run. Surviving candidates are
-staged ONE at a time at tests/judge/<part_id>/test_j<n>.py in the clone -- with the
+staged ONE at a time at tests/judge/<part_id>/test_<stem>_j<n>.py in the clone (the
+name judge_file_name builds, <stem> the part id with "-" written as "_", so two parts
+never hand the merged tree two files of one basename) -- with the
 already-active files restored beside them, and nothing else -- run through
 testrun._run with the label "judge", then either recorded in the store and left in
 place, or deleted from the clone again.
@@ -56,8 +58,16 @@ BAD_NAME = "bad name"
 META_REFUSED = ("refused: a judge test must exercise the part's code, "
                 "not other tests or the harness")
 
-# a judge test file or the glob of them: test_j followed by a digit, *, ? or [
-_META_TEST_RE = re.compile(r"test_j[\d*?\[]")
+# a judge test file or the glob of them, in either spelling: the current
+# test_<stem>_j<n>.py ("test_", a stem of word and glob characters, then "_j") and the
+# old test_j<n>.py an earlier run's index may still name -- either way the number or a
+# glob character follows the j. The stem is a BOUNDED stretch of characters: a legal
+# part id is at most 24 of them, and an unbounded quantifier here would make the scan
+# quadratic in a call no timeout covers (admit runs it per candidate, before the judge
+# run's own timeout exists). It cannot swallow the separator either, so an ordinary name
+# that merely carries a j (test_obj1, test_inj2, test_project_jobs, test_major_json)
+# stays out of the refusal.
+_META_TEST_RE = re.compile(r"test_[\w*?\[\]-]{0,32}_j[\d*?\[]|test_j[\d*?\[]")
 # a machine path as it sits inside a string literal (or anywhere, when the file
 # does not parse and ast cannot tell literals from comments)
 _MACHINE_PATH_RE = re.compile(r"/home/|/Users/|[A-Za-z]:\\")
@@ -90,6 +100,17 @@ def is_pytest(test_cmd: str) -> bool:
         if tok == "-m" and i + 1 < len(argv) and argv[i + 1] == "pytest":
             return True
     return False
+
+
+def judge_file_name(part_id: str, n: int) -> str:
+    """The name a part's <n>th judge test is staged and stored under:
+    test_<stem>_j<n>.py, <stem> the part id with every "-" written as "_" (part ids
+    match ^[a-z][a-z0-9-]{0,23}$, so the map is one-to-one and the name is stable
+    across a reload). The name carries the part because the merged tree holds every
+    part's judge files side by side: two parts that both admit a first judge test as
+    test_j1.py make pytest's default import mode stop the whole collection with
+    "import file mismatch" -- which no part owns and integrate() throws away."""
+    return "test_%s_j%d.py" % (str(part_id).replace("-", "_"), n)
 
 
 class JudgeStore:
@@ -165,9 +186,9 @@ class JudgeStore:
         return list(self._index["disputed"])
 
     def take_number(self) -> int:
-        """The next number, CONSUMED: whoever stages a candidate at test_j<n>.py
-        spends n there and then, whether or not the candidate is admitted. Numbers
-        never come back -- not after a refusal, not after a drop."""
+        """The next number, CONSUMED: whoever stages a candidate at
+        test_<stem>_j<n>.py spends n there and then, whether or not the candidate is
+        admitted. Numbers never come back -- not after a refusal, not after a drop."""
         n = self._index["next"]
         self._index["next"] = n + 1
         self._save()
@@ -179,8 +200,10 @@ class JudgeStore:
         self._save()
 
     def record(self, n: int, name: str, sha256: str, data: bytes) -> str:
-        """Admission: the bytes go into the store under test_j<n>.py, the entry goes
-        active (in admission order), and the number is spent. Returns the check_id."""
+        """Admission: the bytes go into the store under the name the caller built with
+        judge_file_name (an older run's index may still hold a bare test_j<n>.py, and
+        restore_into keeps honouring whatever `file` records), the entry goes active
+        (in admission order), and the number is spent. Returns the check_id."""
         os.makedirs(self.store_dir, exist_ok=True)
         with open(os.path.join(self.store_dir, name), "wb") as fh:
             fh.write(data)
@@ -209,9 +232,11 @@ class JudgeStore:
             return
 
     def restore_into(self, clone: str) -> None:
-        """<clone>/tests/judge/<part_id>/ holds exactly the active files, named by
-        their admission, and nothing else: the directory is rebuilt from the store,
-        not merged with it -- a stale file that sat there is deleted, never kept."""
+        """<clone>/tests/judge/<part_id>/ holds exactly the active files, each under the
+        name its own index entry records (the part-carried name judge_file_name built at
+        admission; the bare test_j<n>.py an older run's index may still name), and
+        nothing else: the directory is rebuilt from the store, not merged with it -- a
+        stale file that sat there is deleted, never kept."""
         target = os.path.join(str(clone), *JUDGE_ROOT.split("/"), self.part_id)
         if os.path.islink(target):
             os.unlink(target)
@@ -277,11 +302,11 @@ def _path_forms(path: str) -> list:
 def meta_reason(data: bytes, clone: str, cand_dir: str) -> str:
     """Why these candidate bytes test the harness instead of the part -- "" when the
     candidate is acceptable, else a short reason naming the first thing found. A
-    judge test that reads sibling test_j*.py files, globs tests/judge/, names the
-    candidate dir or hard-codes a checkout or machine path spirals into tests about
-    its own earlier tests; it is refused before it is run. String literals are read
-    with ast when the file parses; a file that does not parse is searched as text
-    (there is no comment in it to spare)."""
+    judge test that reads sibling test_<stem>_j*.py files (or the old test_j*.py),
+    globs tests/judge/, names the candidate dir or hard-codes a checkout or machine
+    path spirals into tests about its own earlier tests; it is refused before it is
+    run. String literals are read with ast when the file parses; a file that does not
+    parse is searched as text (there is no comment in it to spare)."""
     text = data.decode("utf-8", errors="replace")
     m = _META_TEST_RE.search(text)
     if m:
@@ -372,7 +397,7 @@ def _admit_one(store: JudgeStore, clone: str, cand_dir: str, rel: str,
         store.refuse(sha)
         return Admission("", rel, False, META_REFUSED + ": " + reason, False)
     n = store.take_number()
-    name = "test_j%d.py" % n
+    name = judge_file_name(store.part_id, n)
     staged_rel = "%s/%s/%s" % (JUDGE_ROOT, store.part_id, name)
     staged_full = os.path.join(str(clone), *staged_rel.split("/"))
     store.restore_into(clone)
