@@ -106,11 +106,11 @@ or under a submodule.
 | 0 | pass: merged, verified, published |
 | 2 | usage, plan, preflight or config error |
 | 8 | harness error (a job raised; the run directory is kept) |
-| 11 | round cap, token budget or wall time hit |
-| 12 | no progress: the same checks failed two rounds running, tree unchanged |
+| 11 | round cap, token budget or wall time hit; the merged code goes to `qla-team/<run id>-partial` (unverified) |
+| 12 | no progress: the same checks failed two rounds running, tree unchanged; `qla-team/<run id>-partial` likewise |
 | 13 | working tree dirty at start (commit first) |
 | 14 | another run holds this repository's lock |
-| 15 | integration stopped: the parts built but the merged tree did not verify |
+| 15 | integration stopped: the parts built but the merged tree did not verify; the merged code goes to `qla-team/<run id>-partial` (unverified) |
 | 130 | interrupted (Ctrl-C) |
 
 ## Knobs
@@ -122,13 +122,13 @@ built-in default -- the table is in [`configuration.md`](configuration.md).
 
 ## The result branch and what a pass keeps
 
-A pass merges the part commits into generations in a scratch clone, one `merge --no-ff`
-commit per part, then runs the plan checklist, the part checks and every active judge test
-over it (repairing one owned failure at a time up to `--repair-cap`), and publishes
-`qla-team/<run id>` -- a spent run id is never rewritten; the admitted judge tests ride on
-top as a commit (`team: judge tests`). A pass keeps `report.md`, `plan.md`, `state.json`,
-`logs/` and `parts/` and deletes the clones, the `judge-cand/` dirs and the scratch merge;
-any other outcome publishes nothing and keeps the run directory whole.
+A pass merges the part commits, verifies them (full check set, repairing one owner
+up to `--repair-cap`) and publishes `qla-team/<run id>`, never rewriting a spent id;
+judge tests ride on top (`team: judge tests`). A pass keeps `report.md`, `plan.md`,
+`state.json`, `logs/` and `parts/`; any other outcome keeps the run directory whole.
+A stopped build or integration publishes `qla-team/<run id>-partial`: the merged code
+plus an empty commit naming the failing checks -- never verified, the exit code
+unchanged. Interrupted, error, merge-conflict and setup-failed runs publish nothing.
 
 Run directories live under `<cache>/qwen-agent/team`, named by a UTC run id.
 `qwen-agent --team-clean <run id>` removes a stopped one; a live lock is refused.

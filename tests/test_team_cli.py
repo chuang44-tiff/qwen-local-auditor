@@ -92,6 +92,19 @@ def answer_cwd(prompt, resumed, cwd):
     return 0, "never reached"
 '''
 
+_CODER_CHANGES = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    call = _calls(d, "coder-calls-" + pid)
+    if pid == "api":
+        with open(os.path.join(cwd, "src", "api", "log.txt"), "a") as fh:
+            fh.write("attempt " + str(call) + "\\n")
+    else:
+        _done(cwd, pid)
+    return 0, "changed " + pid + " round " + str(call)
+'''
+
 _JUDGE_QUIET = _HEAD + '''
 def answer(prompt, resumed):
     return 0, "DIAGNOSIS: something upstream never landed\\nCANDIDATES: none"
@@ -494,6 +507,31 @@ def test_end_to_end_pass(tmp_path, monkeypatch, capsys):
     calls = [json.loads(x) for x in (fake / "calls.jsonl").read_text().splitlines()]
     roles = [pathlib.Path(a[a.index("--role-file") + 1]).stem for a in calls]
     assert "team-judge" in roles                    # round 1 failed: the judge ran
+
+
+@nt_skip
+def test_cli_prints_partial_ref(tmp_path, monkeypatch, capsys):
+    # a build stop keeps its work on <run id>-partial: the command prints it as a
+    # partial ref -- never as the verified "ref: ..." line -- before the report line,
+    # and the exit code is still the stop's own (11)
+    repo, _fake, plan_file, cache = _setup(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_CHANGES, "team-judge": _JUDGE_QUIET})
+    assert cli.main(_team_argv(repo, plan_file, "--max-rounds", "2")) == 11
+    out = capsys.readouterr().out.splitlines()
+    runs = [p for p in _team_dir(cache).iterdir() if p.is_dir()]
+    assert len(runs) == 1
+    run_id = runs[0].name
+    partial = "partial ref: refs/heads/qla-team/%s-partial (unverified)" % run_id
+    assert partial in out
+    assert not any(line.startswith("ref: ") for line in out)      # never the pass form
+    report_line = "report: %s" % (runs[0] / "report.md")
+    assert out.index(partial) < out.index(report_line)
+    assert out[-1] == report_line
+    p = subprocess.run(["git", "-C", str(repo), "rev-parse", "--verify", "-q",
+                        "refs/heads/qla-team/%s-partial" % run_id],
+                       capture_output=True, encoding="utf-8", errors="replace")
+    assert p.returncode == 0, p.stderr
 
 
 # ------------------------------------------------------------ judge timeout range

@@ -14,6 +14,23 @@ wall time, no owner, several owners).
 publish_result freezes a verified result: the judge's tests are committed on top of the
 merged code as their own commit, the full set runs one last time, and a tree that moved
 under the verifier or a check that failed there refuses the publish outright.
+
+A run that published no verified ref and stopped -- a build stop (round cap, no
+progress, budget, wall time), an integrate() stop other than a merge conflict, a setup
+failure or an interrupt, or a final-verify failure -- keeps its work on the record:
+_publish_partial merges every part commit into the scratch clone (a build stop's
+attempt also runs the plan's setup there, the way integrate() would have, before the
+checks -- its note then "setup failed scratch" and no partial when it fails), runs the
+full check set once on the merged tree and adds one empty commit on top -- "team:
+partial result (unverified)" then a "failing: <id>" line per failing check -- published
+under <run id>-partial. The outcome, the verified ref and the exit code are unchanged;
+any Exception the attempt raises -- not only a git or OS error -- is a report line and
+nothing else, while the interrupt and exit signals (BaseException subclasses that are
+not Exceptions) propagate: a Ctrl-C during the attempt still ends the run as
+interrupted. An interrupt, an error, a merge conflict, a setup
+failure of the run itself, a tree a check moved under the verifier (publish_result's
+other refusal) and a run whose parts committed nothing keep their work as clones only.
+
 gitops.publish then writes the single ref back into the user's repository. A Manifest
 tracks what the run created so cleanup can take it away -- on a pass only; any other
 outcome keeps the run directory whole for a human (the judge's candidate dirs under
@@ -185,6 +202,43 @@ def map_owner(plan, failing_id: str, output: str, roots: tuple = ()) -> set:
 
 
 # ------------------------------------------------------------------------ integrate
+def _make_scratch(run, manifest=None) -> str:
+    """The scratch clone the team branch is assembled in: the manifest entry first,
+    then the clone itself -- the same steps integrate() takes, reused by the partial
+    result of a build stop (integrate() ran no merge there)."""
+    scratch = _scratch(run)
+    if manifest is not None:
+        manifest.add(scratch, "scratch")
+    gitops.make_clone(run.git, run.repo, scratch)
+    return scratch
+
+
+def _part_commit_entries(run) -> list:
+    """(part id, commit, clone) for every part that has a commit, in plan order --
+    the material of the team branch, shared by integrate() and the partial result."""
+    entries = []
+    for part in run.plan.parts:
+        st = run.parts.get(part.id)
+        if st is not None and st.commit:
+            entries.append((part.id, st.commit, st.clone))
+    return entries
+
+
+def _merge_part_commits(run, scratch):
+    """Merge every part commit into scratch in plan order, one --no-ff merge per
+    part. Returns (merged sha, None), or (None, the MergeConflict) for the caller to
+    word as it likes: integrate() stops with "merge conflict: ..." and the partial
+    result notes the conflict with that same prefix. A run whose parts
+    committed nothing merges nothing: the base is the team branch."""
+    entries = _part_commit_entries(run)
+    if not entries:
+        return run.git.run(scratch, "rev-parse", "HEAD"), None
+    try:
+        return gitops.merge_generation(run.git, scratch, entries), None
+    except gitops.MergeConflict as exc:
+        return None, exc
+
+
 def integrate(run, manifest=None) -> str:
     """Commit every part, merge the commits into generations in a scratch clone and run
     the full check set there, repairing one owner per generation, until it is green
@@ -195,26 +249,15 @@ def integrate(run, manifest=None) -> str:
         st = run.parts.get(part.id)
         if st is not None:
             st.commit = gitops.commit_owned(git, st.clone, part, "team: %s" % part.id)
-    if manifest is not None:
-        manifest.add(scratch, "scratch")
-    gitops.make_clone(git, run.repo, scratch)
+    _make_scratch(run, manifest)
     if run.plan.setup:
         rc, _out = testrun._run(testrun.split_command(run.plan.setup), scratch,
                                 run.knobs.check_timeout, "setup")
         if rc != 0:
             return "setup failed scratch"
-    entries = []
-    for part in run.plan.parts:
-        st = run.parts.get(part.id)
-        if st is not None and st.commit:
-            entries.append((part.id, st.commit, st.clone))
-    if entries:
-        try:
-            merged = gitops.merge_generation(git, scratch, entries)
-        except gitops.MergeConflict as exc:
-            return "merge conflict: %s" % exc
-    else:
-        merged = git.run(scratch, "rev-parse", "HEAD")
+    merged, conflict = _merge_part_commits(run, scratch)
+    if conflict is not None:
+        return "merge conflict: %s" % conflict
     start_head = git.run(run.repo, "rev-parse", "HEAD")
     if not hasattr(run, "repairs"):
         run.repairs = []
@@ -302,6 +345,119 @@ def publish_result(run, final_sha: str) -> str:
     run.result_sha = sha
     run.code_sha = final_sha
     return ref
+
+
+# ------------------------------------------------------------- the partial result
+_BUILD_STOP_PREFIXES = ("round cap", "no progress")   # a part's own stop, from build
+_BUILD_STOP_PLAIN = ("budget", "wall time")            # a run stop, from build
+_INTEGRATE_STOPS = ("repair cap", "budget", "wall time")
+_INTEGRATE_STOP_PREFIXES = ("integration failure maps to no part:",
+                            "integration failure maps to several parts:")
+_FINAL_VERIFY_PREFIX = "final verify failed"
+
+
+def _partial_kind(build_result, outcome):
+    """The kind of partial result this outcome earns -- "build" (integrate never ran:
+    the scratch merge happens here) or "integrate" (the scratch clone already holds
+    the merged code) -- or None when the run publishes nothing: an interrupt, any
+    error stop, a merge conflict, a setup failure, a tree a check modified, or a
+    pass."""
+    if (outcome == "interrupted" or outcome.startswith("error")
+            or outcome.startswith("merge conflict")
+            or outcome.startswith("setup failed")
+            or outcome == "checks modified the source"):
+        return None
+    if build_result != "ready":
+        if (outcome.startswith(_BUILD_STOP_PREFIXES)
+                or outcome in _BUILD_STOP_PLAIN):
+            return "build"
+        return None
+    if outcome == "pass":
+        return None
+    if outcome.startswith(_FINAL_VERIFY_PREFIX):
+        return "integrate"
+    if (outcome.startswith(_INTEGRATE_STOP_PREFIXES)
+            or outcome in _INTEGRATE_STOPS):
+        return "integrate"
+    return None
+
+
+def _partial_message(failing) -> str:
+    """The marker commit's message: the heading, a blank line, and one line per
+    failing check id in sorted order -- or `failing: none` when the tree is green."""
+    lines = ["failing: %s" % cid for cid in failing] or ["failing: none"]
+    return "team: partial result (unverified)\n\n" + "\n".join(lines)
+
+
+def _publish_partial(run, manifest, build_result, outcome) -> None:
+    """Keep the work of a run that published no verified ref: the merged code plus
+    one empty marker commit naming the failing checks, under <run id>-partial. A
+    build-kind attempt (integrate() never ran) also runs the plan's setup in scratch
+    exactly as integrate() does, after the merge and before the checks; a setup whose
+    rc is not 0 means no partial at all, its note "setup failed scratch". Never
+    verified; never changes the outcome, the ref or the exit code. On success stores
+    run.partial_ref, run.partial_sha and run.partial_failing; every Exception the
+    attempt raises -- ANY exception, not only GitError, MergeConflict or OSError --
+    is the exception text as a report line ("partial result: none (<why>)") and
+    nothing else. The catch is `except Exception`, not BaseException: the interrupt
+    and exit signals are not Exceptions and propagate out of finish(), so a Ctrl-C
+    during the attempt still ends the run as interrupted."""
+    kind = _partial_kind(build_result, outcome)
+    if kind is None or not _part_commit_entries(run):
+        return                    # an excluded outcome, or nothing was ever committed
+    git = run.git
+    scratch = _scratch(run)
+    try:
+        if kind == "build":
+            # integrate never ran: build the merged tree the way it would have
+            _make_scratch(run, manifest)
+            merged, conflict = _merge_part_commits(run, scratch)
+            if conflict is not None:
+                # the same wording integrate() gives its outcome: the "merge
+                # conflict: " prefix plus the exception's text, so the report reads
+                # "partial result: none (merge conflict: part 'x' does not merge
+                # cleanly: ...)"
+                run.partial_note = "merge conflict: %s" % conflict
+                return
+        else:
+            # the scratch clone integrate() left: repairs included, the judge's tests
+            # NOT committed (a final-verify failure reaches here after publish_result
+            # committed them on top, so the merged head is run.final_sha)
+            merged = getattr(run, "final_sha", "") or git.run(scratch, "rev-parse",
+                                                              "HEAD")
+        # back onto the merged head before checking (a judge-tests commit comes off)
+        # and again after it: a check that staged anything must not leak its tree
+        # into the marker, which is published EMPTY on the merged code
+        git.run(scratch, "reset", "--hard", merged)
+        if kind == "build" and run.plan.setup:
+            # the setup integrate() never got to run, in the same call it makes and
+            # before the checks that need it; a failing one leaves no partial result
+            rc, _out = testrun._run(testrun.split_command(run.plan.setup), scratch,
+                                    run.knobs.check_timeout, "setup")
+            if rc != 0:
+                run.partial_note = "setup failed scratch"
+                return
+        failing, _outputs = full_checks(run, scratch)
+        failing = sorted(failing)
+        git.run(scratch, "reset", "--hard", merged)
+        git.run(scratch, "-c", "commit.gpgsign=false", "commit", "--allow-empty",
+                "--no-verify", "-m", _partial_message(failing))
+        sha = git.run(scratch, "rev-parse", "HEAD")
+        ref = gitops.publish(git, run.repo, scratch,
+                             os.path.basename(_root(run)) + "-partial", sha)
+    except Exception as exc:
+        # not just the git and OS errors: ANY Exception the attempt raises becomes
+        # the note and nothing else. The attempt is strictly best-effort: no
+        # ordinary failure inside it may stop finish() from returning the stop's
+        # own outcome unchanged. BaseException subclasses that are not Exceptions
+        # (KeyboardInterrupt, SystemExit) are deliberately not caught: they
+        # propagate, so a Ctrl-C during the partial still ends the run as
+        # interrupted instead of being filed away as a note
+        run.partial_note = str(exc)
+        return
+    run.partial_ref = ref
+    run.partial_sha = sha
+    run.partial_failing = failing
 
 
 # --------------------------------------------------------------------- the manifest
@@ -417,7 +573,18 @@ def _report_lines(run, outcome, ref, errors):
         else:
             lines.append("- code commit: %s (no judge tests to commit)" % (code_sha or "-"))
     else:
-        lines.append("no result branch")
+        partial_ref = getattr(run, "partial_ref", "")
+        if partial_ref:
+            # the kept work of a stopped run: merged, published, never verified
+            lines.append("- partial ref: %s (unverified)" % partial_ref)
+            lines.append("- partial commit: %s" % (getattr(run, "partial_sha", "") or "-"))
+            failing = getattr(run, "partial_failing", None) or []
+            lines.append("- failing checks: %s" % (", ".join(failing) or "none"))
+        else:
+            lines.append("no result branch")
+            note = getattr(run, "partial_note", "")
+            if note:
+                lines.append("partial result: none (%s)" % one_line(note))
     lines.append("")
 
     lines += ["## Parts", ""]
@@ -562,12 +729,17 @@ def write_report(run, *, outcome: str, ref: str, errors: list) -> str:
 # ------------------------------------------------------------------------------ finish
 def finish(run, build_result: str, manifest) -> tuple:
     """The run's last act: commit the parts (tagging a stopped one's work), merge and
-    verify through integrate, publish the ref on a pass, clean up under the root only
-    after a successful publish, and always write the report last. Returns
-    (outcome, ref or "", report path)."""
+    verify through integrate, publish the ref on a pass, keep the merged code on a
+    <run id>-partial ref when a stop published nothing instead, clean up under the
+    root only after a successful publish, and always write the report last. Returns
+    (outcome, ref or "", report path); a partial run returns "" as its ref."""
     errors = []
     ref = ""
     outcome = build_result
+    run.partial_ref = ""
+    run.partial_sha = ""
+    run.partial_failing = []
+    run.partial_note = ""
     if build_result != "ready":
         for part in run.plan.parts:
             st = run.parts.get(part.id)
@@ -592,5 +764,7 @@ def finish(run, build_result: str, manifest) -> tuple:
                 keep = tuple(os.path.join(_root(run), name) for name in
                              ("report.md", "plan.md", "state.json", "logs", "parts"))
                 errors += manifest.cleanup(keep=keep)
+    if not ref:
+        _publish_partial(run, manifest, build_result, outcome)
     report_path = write_report(run, outcome=outcome, ref=ref, errors=errors)
     return (outcome, ref or "", report_path)

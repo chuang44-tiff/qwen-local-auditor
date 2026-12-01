@@ -11,7 +11,9 @@ finish's business; this module starts them and reports how they ended.
 Exit codes: 0 pass; 2 usage, plan, preflight or config error; 8 a harness error (an
 agent job raised, or build/finish raised: an outcome starting "error"); 11 round cap,
 budget or wall time; 12 no progress; 13 dirty tree; 14 locked; 15 integration stop;
-130 interrupted. "setup failed <part>" reads as 2, its scratch twin as 15.
+130 interrupted. "setup failed <part>" reads as 2, its scratch twin as 15. A stop that
+kept its work prints "partial ref: <ref> (unverified)" where a pass prints "ref: ...";
+the exit code is its stop's own.
 """
 from __future__ import annotations
 
@@ -540,8 +542,9 @@ def _run_team(args, knobs) -> int:
                  for role in ("coder", "judge")])
             result = run.build()
             if result == "ready":
-                # finish merges only a ready build; a stopped one just commits its
-                # parts and writes the report, so no merge phase ever begins
+                # finish merges only a ready build; a stopped one commits its parts
+                # and writes the report (a partial build stop merges into scratch,
+                # but no merge phase event ever begins for it)
                 swarm_events.emit_phase_start(root, "merge", len(plan_obj.parts),
                                               1, [])
             outcome, ref, report = finish.finish(run, result, manifest)
@@ -555,6 +558,10 @@ def _run_team(args, knobs) -> int:
                 report = None
         if ref:
             print("ref: %s" % ref)
+        partial_ref = getattr(run, "partial_ref", "")
+        if partial_ref:
+            # the kept work of a stopped run -- shown as such, never as "ref: ..."
+            print("partial ref: %s (unverified)" % partial_ref)
         if report:
             print("report: %s" % report)
         code = exit_code(outcome)

@@ -151,6 +151,14 @@ def answer_cwd(prompt, resumed, cwd):
     return 0, "changed " + pid + " round " + str(call)
 '''
 
+_CODER_STALL = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    _calls(d, "coder-calls-" + pid)
+    return 0, "stalled on " + pid
+'''
+
 _JUDGE_QUIET = _HEAD + '''
 def answer(prompt, resumed):
     return 0, "DIAGNOSIS: something upstream never landed\\nCANDIDATES: none"
@@ -247,6 +255,13 @@ def _git(cwd, *args):
     p = subprocess.run(["git", "-C", str(cwd)] + [str(a) for a in args],
                        capture_output=True, encoding="utf-8", errors="replace")
     assert p.returncode == 0, "git %s: %s" % (" ".join(str(a) for a in args), p.stderr)
+    return p.stdout.strip()
+
+
+def _ref_sha(repo, ref):
+    """What the repository's ref reads as, or "" when it does not exist."""
+    p = subprocess.run(["git", "-C", str(repo), "rev-parse", "--verify", "-q", ref],
+                       capture_output=True, encoding="utf-8", errors="replace")
     return p.stdout.strip()
 
 
@@ -386,7 +401,7 @@ def test_failed_run_keeps_everything(tmp_path, monkeypatch):
     assert ref == ""
     assert (root / "clones" / "api").is_dir() and (root / "clones" / "ui").is_dir()
     assert (root / "judge-cand" / "api-1").is_dir()            # the candidates stay too
-    assert not (root / "scratch").exists()                     # integrate never ran
+    assert (root / "scratch").is_dir()      # the partial result merged into it
     text = report.read_text(encoding="utf-8")
     assert str(root / "clones" / "api") in text
     assert str(root / "clones" / "ui") in text
@@ -802,6 +817,679 @@ def test_wall_time_stop_after_first_repair(tmp_path, monkeypatch):
     assert result == "ready"
     assert outcome == "wall time" and ref == ""
     assert len(run.repairs) == 1                   # the first repair ran; the stop is k=2
+
+
+# ------------------------------------------------------------------ partial results
+# a stop that published no verified ref keeps its work: the merged code, one empty
+# marker commit naming the failing checks, under <run id>-partial -- while the
+# outcome, the stop line and the exit code stay exactly the stop's own.
+@nt_skip
+def test_build_stop_publishes_partial_ref(tmp_path, monkeypatch):
+    # one part's round cap stops the run: integrate never ran, so finish builds the
+    # scratch merge itself -- the ready part's work AND the stopped part's work
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_CHANGES, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(max_rounds=2), tag="p-cap")
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "round cap api" and outcome == "round cap api" and ref == ""
+    assert cli.exit_code(outcome) == 11                    # the stop's own exit
+    run_id = os.path.basename(str(root))
+    assert run.partial_ref == "refs/heads/qla-team/%s-partial" % run_id, \
+        run.partial_note
+    assert run.partial_failing == ["api.1"]                # the stopped part's check
+    assert _ref_sha(repo, "refs/heads/qla-team/%s" % run_id) == ""   # no verified ref
+    assert _git(repo, "rev-parse", run.partial_ref) == run.partial_sha
+    # the merged tree carries both parts' work
+    names = _git(repo, "ls-tree", "-r", "--name-only", run.partial_sha).splitlines()
+    assert "src/api/log.txt" in names and "src/ui/done.txt" in names
+    # the marker is an EMPTY commit naming the failing checks
+    assert _git(repo, "rev-parse", "%s^{tree}" % run.partial_sha) == \
+        _git(repo, "rev-parse", "%s^1^{tree}" % run.partial_sha)
+    assert _git(repo, "log", "-1", "--format=%B", run.partial_sha) == \
+        "team: partial result (unverified)\n\nfailing: api.1"
+
+
+@nt_skip
+def test_partial_under_spaced_paths(tmp_path, monkeypatch):
+    # the run root and the repository moved onto paths with spaces before finish:
+    # every partial step (scratch clone, merge fetches, marker commit, publish) must
+    # cope. The run id itself stays space-free, as the CLI's UTC stamp guarantees
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_CHANGES, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(max_rounds=2), tag="p-sp")
+    spaced = tmp_path / "with space"
+    spaced.mkdir()
+    new_repo = spaced / "repo"
+    os.rename(str(repo), str(new_repo))
+    run.repo = str(new_repo)        # before build: the shared clones read objects from it
+    assert run.build() == "round cap api"
+    new_root = spaced / root.name
+    os.rename(str(root), str(new_root))
+    run.root = str(new_root)
+    run.git.hooks_dir = str(new_root / ".no-hooks")
+    for st in run.parts.values():
+        st.clone = os.path.join(str(new_root), "clones", st.id)
+    manifest = finish.Manifest(str(run.root))
+    outcome, ref, report_path = finish.finish(run, "round cap api", manifest)
+    assert outcome == "round cap api" and ref == "", run.partial_note
+    run_id = root.name
+    assert run.partial_ref == "refs/heads/qla-team/%s-partial" % run_id
+    assert run.partial_failing == ["api.1"]
+    assert _git(new_repo, "rev-parse", run.partial_ref) == run.partial_sha
+    assert _git(new_repo, "log", "-1", "--format=%B", run.partial_sha) == \
+        "team: partial result (unverified)\n\nfailing: api.1"
+
+
+@nt_skip
+def test_partial_bad_run_id_degrades_to_note(tmp_path, monkeypatch):
+    # a run id git cannot name a ref with (a space, which the CLI's UTC stamp can
+    # never produce): the GitError is caught as a report line, the outcome, the ref
+    # and the exit code stay the stop's own, and no ref appears
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_CHANGES, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(max_rounds=2), tag="p cap")
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "round cap api" and outcome == "round cap api" and ref == ""
+    assert cli.exit_code(outcome) == 11
+    assert run.partial_ref == "" and run.partial_sha == ""
+    assert "invalid refspec" in run.partial_note          # the caught GitError
+    text = report.read_text(encoding="utf-8")
+    assert "no result branch" in text
+    assert "partial result: none (git fetch" in text and "invalid refspec" in text
+
+
+@nt_skip
+def test_no_partial_for_excluded_outcomes(tmp_path, monkeypatch):
+    # interrupted, merge-conflict and setup-failed runs publish nothing at all:
+    # neither ref kind, and the report stays as plain as it was
+    def _nothing_published(root, repo, report):
+        run_id = os.path.basename(str(root))
+        assert _ref_sha(repo, "refs/heads/qla-team/%s" % run_id) == ""
+        assert _ref_sha(repo, "refs/heads/qla-team/%s-partial" % run_id) == ""
+        text = report.read_text(encoding="utf-8")
+        assert "no result branch" in text
+        assert "- partial ref:" not in text and "partial result: none" not in text
+
+    run, root, repo, _fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_DONE, "team-judge": _JUDGE_QUIET},
+        plan_txt=plan_text(checklist=["- [ ] integration -- check: cmd python3 tools/api_only.py"]),
+        repo_files={"tools/api_only.py": _traceback(["src/api/a.py"])}, tag="p-int")
+    assert run.build() == "ready"
+    run.stop_reason = "interrupted"
+    manifest = finish.Manifest(str(run.root))
+    outcome, ref, report_path = finish.finish(run, "ready", manifest)
+    assert outcome == "interrupted" and ref == "" and run.partial_ref == ""
+    _nothing_published(root, repo, pathlib.Path(report_path))
+
+    def raiser(*args, **kwargs):
+        raise gitops.MergeConflict("api: src/x")
+    monkeypatch.setattr(gitops, "merge_generation", raiser)
+    run, root, repo, _fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_DONE, "team-judge": _JUDGE_QUIET}, tag="p-mc")
+    result, outcome, ref, report = _build_and_finish(run)
+    assert outcome.startswith("merge conflict") and ref == "" and run.partial_ref == ""
+    _nothing_published(root, repo, report)
+
+    run, root, repo, _fake = _make(
+        tmp_path, monkeypatch, roles={},
+        plan_txt=plan_text(setup='python3 -c "import sys; sys.exit(3)"'), tag="p-sf")
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "setup failed api" and outcome == "setup failed api"
+    assert ref == "" and run.partial_ref == ""
+    _nothing_published(root, repo, report)
+
+
+@nt_skip
+def test_partial_merge_conflict_reports_none(tmp_path, monkeypatch):
+    # the build stop's OWN merge (integrate never ran) conflicts: no partial, and the
+    # report names the conflict while the outcome stays the build stop's
+    def raiser(*args, **kwargs):
+        raise gitops.MergeConflict("part 'api' does not merge cleanly: src/x.py")
+    monkeypatch.setattr(gitops, "merge_generation", raiser)
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_CHANGES, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(max_rounds=2), tag="p-pmc")
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "round cap api" and outcome == "round cap api" and ref == ""
+    assert run.partial_ref == "" and run.partial_sha == ""
+    run_id = os.path.basename(str(root))
+    assert _ref_sha(repo, "refs/heads/qla-team/%s-partial" % run_id) == ""
+    text = report.read_text(encoding="utf-8")
+    assert "no result branch" in text
+    # the note carries integrate()'s outcome wording: the "merge conflict: " prefix
+    # and the exception's text, so the report reads like the stop it mirrors
+    assert run.partial_note == \
+        "merge conflict: part 'api' does not merge cleanly: src/x.py"
+    assert ("partial result: none (merge conflict: part 'api' does not merge "
+            "cleanly: src/x.py)") in text
+
+
+@nt_skip
+def test_partial_build_stop_runs_setup(tmp_path, monkeypatch):
+    # a build stop's scratch merge is set up the way integrate() would have set it
+    # up: the plan's setup runs IN the scratch clone, after the merge and before the
+    # partial's one full check set (the setup records its cwd into a file the check
+    # set must already see; its quoted argument carries a space, so the command is
+    # tokenized the way testrun.split_command does it), and a setup that succeeds
+    # leaves the partial published as usual -- the record stays untracked, the
+    # marker EMPTY on the merged code
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_CHANGES, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(max_rounds=2), tag="p-setup",
+        plan_txt=plan_text(setup='python3 -c "import os, pathlib; '
+                                 "pathlib.Path('setup ran.txt').write_text("
+                                 "os.getcwd())\""))
+    seen = []
+    real = finish.full_checks
+
+    def spy(run, wt):
+        marker = os.path.join(str(wt), "setup ran.txt")
+        seen.append((str(wt), os.path.exists(marker),
+                     open(marker, encoding="utf-8").read()
+                     if os.path.exists(marker) else ""))
+        return real(run, wt)
+
+    monkeypatch.setattr(finish, "full_checks", spy)
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "round cap api" and outcome == "round cap api" and ref == ""
+    at = [s for s in seen if os.path.basename(s[0]) == "scratch"]
+    assert at, seen                                       # the checks ran in scratch
+    _wt, ran, cwd_text = at[0]
+    assert ran, "the plan setup did not run before the checks"
+    assert os.path.basename(cwd_text) == "scratch"        # ... inside the scratch clone
+    assert os.path.realpath(cwd_text) == os.path.realpath(str(root / "scratch"))
+    assert run.partial_ref and run.partial_note == "", run.partial_note
+    assert run.partial_failing == ["api.1"]
+    names = _git(repo, "ls-tree", "-r", "--name-only", run.partial_sha).splitlines()
+    assert "setup ran.txt" not in names                   # the marker stayed empty
+
+
+@nt_skip
+def test_partial_setup_failure_reports_none(tmp_path, monkeypatch):
+    # the build stop's own scratch setup fails (the same command succeeds in the part
+    # clones during build, keyed on the cwd's name): no partial ref at all, the note
+    # and the report say "setup failed scratch", and the outcome, the ref and the
+    # exit code stay the stop's own
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_CHANGES, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(max_rounds=2), tag="p-setupfail",
+        plan_txt=plan_text(setup='python3 -c "import os,sys; '
+                                 "sys.exit(0 if os.path.basename(os.getcwd()) "
+                                 "!= 'scratch' else 3)\""))
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "round cap api" and outcome == "round cap api" and ref == ""
+    assert cli.exit_code(outcome) == 11
+    assert run.partial_ref == "" and run.partial_sha == ""
+    assert run.partial_failing == []
+    assert run.partial_note == "setup failed scratch"
+    run_id = os.path.basename(str(root))
+    assert _ref_sha(repo, "refs/heads/qla-team/%s-partial" % run_id) == ""
+    assert (root / "scratch").is_dir()          # the clone was built, then abandoned
+    text = report.read_text(encoding="utf-8")
+    assert "no result branch" in text
+    assert "partial result: none (setup failed scratch)" in text
+
+
+@nt_skip
+def test_partial_setup_cannot_dirty_the_marker(tmp_path, monkeypatch):
+    # the scratch setup is the one step that runs with no reset between it and the
+    # checks: one that clobbers a tracked file, stages everything and even commits
+    # on top of the merged head must still leave the published partial the merged
+    # code with an EMPTY marker -- the saved `merged` sha and the reset around the
+    # marker commit are the whole defense. Keyed on the cwd's name so the part
+    # clones' build-time run (loop.Run.build) stays a no-op: what dirties a clone
+    # rides its part commit into the merge legitimately, and is not this probe
+    setup = ('python3 -c "import os, pathlib, subprocess; '
+             "me = os.path.basename(os.getcwd()) == 'scratch'; "
+             "me and (pathlib.Path('src/api/a.py').write_text('clobbered'), "
+             "pathlib.Path('setup_dirty.txt').write_text('x'), "
+             "subprocess.run(['git','add','-A'],check=False), "
+             "subprocess.run(['git','-c','user.email=t@example.com','-c',"
+             "'user.name=t','commit','-q','--no-verify','-m','setup-dirty'],"
+             'check=False))\"')
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_CHANGES, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(max_rounds=2), tag="p-setdirty",
+        plan_txt=plan_text(setup=setup))
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "round cap api" and outcome == "round cap api" and ref == ""
+    assert run.partial_ref and run.partial_note == "", run.partial_note
+    assert run.partial_failing == ["api.1"]
+    # the marker sits on the saved merged head, not on setup's commit
+    assert _git(repo, "rev-parse", "%s^{tree}" % run.partial_sha) == \
+        _git(repo, "rev-parse", "%s^1^{tree}" % run.partial_sha)
+    names = _git(repo, "ls-tree", "-r", "--name-only", run.partial_sha).splitlines()
+    assert "setup_dirty.txt" not in names
+    assert _git(repo, "show", "%s:src/api/a.py" % run.partial_sha) == "ALPHA = 1"
+
+
+# a setup that counts its executions in the fake-agent dir (outside every clone,
+# scratch and verified tree, so no git step can touch the record)
+_COUNTER_SETUP = ('python3 -c "import os, pathlib; '
+                  "d = pathlib.Path(os.environ['FAKE_SWARM_DIR']); "
+                  "f = d / 'setup-count'; "
+                  "f.write_text(str((int(f.read_text()) if f.exists() else 0) + 1))\"")
+
+
+@nt_skip
+def test_partial_integrate_kind_runs_no_setup(tmp_path, monkeypatch):
+    # the plan setup already ran where it belongs -- per part clone in build() and
+    # once in scratch in integrate() -- so an integrate-kind partial must not fire it
+    # a fourth time: the kind guard is what keeps the already-set-up tree alone
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_DONE, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(repair_cap=1), tag="p-setupcount",
+        plan_txt=plan_text(setup=_COUNTER_SETUP,
+                           checklist=["- [ ] integration -- check: "
+                                      "cmd python3 tools/api_only.py"]),
+        repo_files={"tools/api_only.py": _traceback(["src/api/a.py"])})
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "ready" and outcome == "repair cap" and ref == ""
+    assert len(run.repairs) == 1
+    assert int((fake / "setup-count").read_text()) == 3   # api, ui, scratch: no fourth
+    assert run.partial_ref.endswith("-partial") and run.partial_note == ""
+    assert run.partial_failing == ["all.1"]
+
+
+@nt_skip
+def test_unmapped_integration_failure_publishes_partial(tmp_path, monkeypatch):
+    nobody = ('import sys\n'
+              'sys.stdout.write(\'cannot read tools/nobody.py: File "tools/nobody.py"'
+              ', line 1\\n\')\n'
+              'sys.exit(1)\n')
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_DONE, "team-judge": _JUDGE_QUIET},
+        plan_txt=plan_text(checklist=["- [ ] integration -- check: cmd python3 tools/nobody.py"]),
+        repo_files={"tools/nobody.py": nobody}, tag="p-map")
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "ready"
+    assert outcome == "integration failure maps to no part: all.1"
+    assert ref == ""
+    # the scratch merged HEAD plus the empty marker, under <run id>-partial; the
+    # verified ref never appears
+    run_id = os.path.basename(str(root))
+    assert run.partial_ref == "refs/heads/qla-team/%s-partial" % run_id
+    assert run.partial_failing == ["all.1"]
+    assert _ref_sha(repo, "refs/heads/qla-team/%s" % run_id) == ""
+    assert _git(repo, "rev-parse", run.partial_ref) == run.partial_sha
+    assert _git(repo, "rev-parse", "%s^{tree}" % run.partial_sha) == \
+        _git(repo, "rev-parse", "%s^1^{tree}" % run.partial_sha)   # the marker is empty
+    assert _git(repo, "log", "-1", "--format=%B", run.partial_sha) == \
+        "team: partial result (unverified)\n\nfailing: all.1"
+    names = _git(repo, "ls-tree", "-r", "--name-only", run.partial_sha).splitlines()
+    assert "src/api/done.txt" in names and "src/ui/done.txt" in names
+
+
+@nt_skip
+def test_several_owner_failure_publishes_partial(tmp_path, monkeypatch):
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_DONE, "team-judge": _JUDGE_QUIET},
+        plan_txt=plan_text(checklist=["- [ ] integration -- check: cmd python3 tools/both.py"]),
+        repo_files={"tools/both.py": BOTH_SRC}, tag="p-sev")
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "ready"
+    assert outcome.startswith("integration failure maps to several parts")
+    assert "api, ui" in outcome
+    assert ref == ""
+    # the merged code is kept on the -partial ref even though no owner was named
+    run_id = os.path.basename(str(root))
+    assert run.partial_ref == "refs/heads/qla-team/%s-partial" % run_id
+    assert run.partial_failing == ["all.1"]
+    assert _ref_sha(repo, "refs/heads/qla-team/%s" % run_id) == ""
+    assert _git(repo, "rev-parse", run.partial_ref) == run.partial_sha
+    assert cli.exit_code(outcome) == 15
+
+
+def test_partial_kind_table():
+    # the eligibility rule without a run in front of it, including the two stop
+    # texts ("budget", "wall time") that build and integrate can each produce
+    k = finish._partial_kind
+    assert k("round cap api", "round cap api") == "build"
+    assert k("no progress ui", "no progress ui") == "build"
+    assert k("budget", "budget") == "build"
+    assert k("wall time", "wall time") == "build"
+    assert k("ready", "budget") == "integrate"
+    assert k("ready", "wall time") == "integrate"
+    assert k("ready", "repair cap") == "integrate"
+    assert k("ready", "integration failure maps to no part: all.1") == "integrate"
+    assert k("ready", "integration failure maps to several parts: api, ui") == "integrate"
+    assert k("ready", "final verify failed: api.1") == "integrate"
+    assert k("ready", "pass") is None
+    for out in ("interrupted", "error api", "error: the coder job raised",
+                "merge conflict: part 'api' does not merge cleanly: src/x",
+                "setup failed api", "setup failed scratch",
+                "checks modified the source"):
+        assert k(out, out) is None, out          # excluded from either phase
+        assert k("ready", out) is None, out
+
+
+def test_partial_message_lines():
+    # one line per failing id (sorted by the caller), or the none form
+    assert finish._partial_message(["api.1", "all.2"]) == (
+        "team: partial result (unverified)\n\nfailing: api.1\nfailing: all.2")
+    assert finish._partial_message([]) == \
+        "team: partial result (unverified)\n\nfailing: none"
+
+
+@nt_skip
+def test_no_partial_without_commits(tmp_path, monkeypatch):
+    # every part committed nothing: there is no merged code to keep, and the report
+    # says no more than "no result branch" (a run with no commits is an exclusion).
+    # api stalls with the same failing check and an unchanged tree (the no-progress
+    # stop); ui passes on an always-green check without ever writing, so neither
+    # part has a commit to merge
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_STALL, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(max_rounds=2),
+        plan_txt=plan_text(checks={"ui": ALWAYS_CHECK}), tag="p-empty")
+    result, outcome, ref, report = _build_and_finish(run)
+    assert outcome == "no progress api" and ref == ""
+    assert run.partial_ref == "" and run.partial_failing == []
+    run_id = os.path.basename(str(root))
+    assert _ref_sha(repo, "refs/heads/qla-team/%s-partial" % run_id) == ""
+    text = report.read_text(encoding="utf-8")
+    assert "no result branch" in text and "partial result: none" not in text
+    assert not (root / "scratch").exists()      # the partial never built a merge
+
+
+@nt_skip
+def test_partial_marker_ignores_check_staging(tmp_path, monkeypatch):
+    # a cmd check that dirties scratch's working tree AND stages files into its
+    # index during the partial's one full_checks must not leak its tree into the
+    # published commit: git commit --allow-empty commits the INDEX, so without the
+    # reset around the marker the published partial would not be the merged code
+    stager = ('import pathlib, subprocess\n'
+              'pathlib.Path("untracked_by_check.txt").write_text("leak\\n")\n'
+              'pathlib.Path("src/api/a.py").write_text("clobbered\\n")\n'
+              "subprocess.run(['git', 'add', '-A'], check=False)\n")
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_CHANGES, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(max_rounds=2),
+        plan_txt=plan_text(checklist=[
+            "- [ ] stager -- check: cmd python3 tools/stager.py"]),
+        repo_files={"tools/stager.py": stager}, tag="p-stage")
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "round cap api" and outcome == "round cap api" and ref == ""
+    run_id = os.path.basename(str(root))
+    assert run.partial_ref == "refs/heads/qla-team/%s-partial" % run_id
+    assert run.partial_failing == ["api.1"]        # the stager itself passed
+    assert _git(repo, "rev-parse", "%s^{tree}" % run.partial_sha) == \
+        _git(repo, "rev-parse", "%s^1^{tree}" % run.partial_sha)   # still EMPTY
+    names = _git(repo, "ls-tree", "-r", "--name-only",
+                 run.partial_sha).splitlines()
+    assert "untracked_by_check.txt" not in names
+    assert _git(repo, "show", "%s:src/api/a.py" % run.partial_sha) == "ALPHA = 1"
+
+
+# a checklist item that alternates on every full_checks call (the counter lives in
+# the fake-agent dir, OUTSIDE the verified tree, so no check modifies the tree):
+# odd calls fail naming src/api/a.py, even calls pass
+_PARITY_SRC = (
+    "import os, pathlib, sys\n"
+    'd = pathlib.Path(os.environ["FAKE_SWARM_DIR"])\n'
+    'f = d / "parity"\n'
+    "n = (int(f.read_text()) if f.exists() else 0) + 1\n"
+    "f.write_text(str(n))\n"
+    'sys.stdout.write(\'  File "src/api/a.py", line 3, in <module>\\nNameError\\n\')\n'
+    "sys.exit(0 if n % 2 == 0 else 1)\n")
+
+
+@nt_skip
+def test_final_verify_failure_publishes_partial(tmp_path, monkeypatch):
+    # integrate is green on its even-numbered check run; publish_result's one final
+    # run hits the odd one and refuses the publish; the partial is then the merged
+    # code -- NOT the judge-tests commit publish_result put on top -- plus the marker
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _coder_done_at(api_n=3, ui_n=1), "team-judge": _JUDGE_CAND},
+        plan_txt=plan_text(checklist=["- [ ] parity -- check: cmd python3 tools/parity.py"]),
+        repo_files={"tools/parity.py": _PARITY_SRC}, tag="p-fv")
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "ready"
+    assert outcome.startswith("final verify failed") and ref == ""
+    assert cli.exit_code(outcome) == 15
+    active = judge.JudgeStore(str(root / "parts" / "api"), "api").active()
+    assert any(cid == "api.j1" for cid, _path in active)     # a judge test was admitted
+    run_id = os.path.basename(str(root))
+    assert run.partial_ref == "refs/heads/qla-team/%s-partial" % run_id
+    assert _ref_sha(repo, "refs/heads/qla-team/%s" % run_id) == ""
+    assert _git(repo, "rev-parse", run.partial_ref) == run.partial_sha
+    # the marker sits on the merged head, not on publish_result's judge-tests commit
+    assert run.final_sha
+    assert _git(repo, "rev-parse", "%s^1" % run.partial_sha) == run.final_sha
+    names = _git(repo, "ls-tree", "-r", "--name-only", run.partial_sha).splitlines()
+    assert not [n for n in names if n.startswith("tests/judge/")]
+    assert "src/api/done.txt" in names and "src/ui/done.txt" in names
+    assert _git(repo, "log", "-1", "--format=%B", run.partial_sha) == \
+        "team: partial result (unverified)\n\nfailing: none"
+
+
+@nt_skip
+def test_partial_publish_error_is_report_only(tmp_path, monkeypatch):
+    # a GitError at the partial publish never changes the outcome or the exit code:
+    # the report says so. The tag carries a space: every partial path (scratch clone,
+    # marker commit, publish) must survive it
+    def boom(*args, **kwargs):
+        raise gitops.GitError("ref already exists")
+    monkeypatch.setattr(gitops, "publish", boom)
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_CHANGES, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(max_rounds=2), tag="p cap")
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "round cap api" and outcome == "round cap api" and ref == ""
+    assert cli.exit_code(outcome) == 11
+    assert run.partial_ref == "" and run.partial_sha == ""
+    text = report.read_text(encoding="utf-8")
+    assert "no result branch" in text
+    assert "partial result: none (ref already exists)" in text
+
+
+@nt_skip
+def test_partial_unexpected_error_keeps_outcome(tmp_path, monkeypatch):
+    # an exception inside the partial attempt that is NOT a GitError, MergeConflict
+    # or OSError (here a RuntimeError from the check set) used to escape and let
+    # cli rewrite the outcome to "error: ..." with exit 8; now it is caught like any
+    # other failure: the exception text is the note, and the outcome, the ref and
+    # the exit code stay exactly the stop's own
+    def boom(run, wt):
+        raise RuntimeError("kaboom 42")
+    monkeypatch.setattr(finish, "full_checks", boom)
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_CHANGES, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(max_rounds=2), tag="p-exc")
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "round cap api" and outcome == "round cap api" and ref == ""
+    assert cli.exit_code(outcome) == 11
+    assert not outcome.startswith("error")
+    assert run.partial_ref == "" and run.partial_sha == ""
+    assert run.partial_note == "kaboom 42"          # the exception text, verbatim
+    run_id = os.path.basename(str(root))
+    assert _ref_sha(repo, "refs/heads/qla-team/%s-partial" % run_id) == ""
+    text = report.read_text(encoding="utf-8")
+    assert "no result branch" in text
+    assert "partial result: none (kaboom 42)" in text
+
+
+@nt_skip
+def test_partial_edge_errors_never_reach_the_cli(tmp_path, monkeypatch):
+    # the widened catch, probed at its edges. An exception with NO text becomes an
+    # empty note (the exception text, whatever it is) and the report keeps the plain
+    # "no result branch"; a message carrying a lone surrogate (the bytes git names an
+    # odd file with) costs a replacement glyph in the report, not the report. The
+    # catch stops at Exception: an interrupt or an exit signal raised inside the
+    # attempt -- BaseException subclasses that are not Exceptions -- is not filed
+    # away as a note either; it propagates out of finish(), and the attempt leaves
+    # no trace when it does
+    def make(tag):
+        run, root, repo, fake = _make(
+            tmp_path, monkeypatch,
+            roles={"team-coder": _CODER_CHANGES, "team-judge": _JUDGE_QUIET},
+            knobs=loop.Knobs(max_rounds=2), tag=tag)
+        assert run.build() == "round cap api"
+        return run, root, repo
+
+    def raiser(exc):
+        def f(run, wt):
+            raise exc
+        return f
+
+    real = finish.full_checks
+
+    run, root, repo = make("p-notext")
+    monkeypatch.setattr(finish, "full_checks", raiser(RuntimeError()))
+    manifest = finish.Manifest(str(run.root))
+    outcome, ref, report_path = finish.finish(run, "round cap api", manifest)
+    assert outcome == "round cap api" and ref == ""
+    assert run.partial_ref == "" and run.partial_note == ""
+    text = pathlib.Path(report_path).read_text(encoding="utf-8")
+    assert "no result branch" in text and "partial result: none" not in text
+
+    def bad_publish(*a, **k):
+        raise RuntimeError("odd \udcff path")
+
+    run, root, repo = make("p-badbyte")
+    monkeypatch.setattr(finish, "full_checks", real)      # checks run for real again
+    monkeypatch.setattr(gitops, "publish", bad_publish)
+    manifest = finish.Manifest(str(run.root))
+    outcome, ref, report_path = finish.finish(run, "round cap api", manifest)
+    assert outcome == "round cap api" and ref == ""
+    assert run.partial_ref == "" and run.partial_note == "odd \udcff path"
+    text = pathlib.Path(report_path).read_text(encoding="utf-8")
+    text.encode("utf-8")                            # strict UTF-8 survived
+    line = [l for l in text.splitlines()
+            if l.startswith("partial result: none (odd")]
+    assert line and "\udcff" not in line[0]         # the surrogate became glyphs
+    assert "path" in line[0] and "stop: round cap api" in text
+
+    run, root, repo = make("p-ctrlc")
+    monkeypatch.setattr(finish, "full_checks", raiser(KeyboardInterrupt("ctrl-c")))
+    manifest = finish.Manifest(str(run.root))
+    # the signal is not swallowed: it propagates, so a Ctrl-C still ends the run as
+    # interrupted -- and the attempt leaves no partial trace behind it
+    with pytest.raises(KeyboardInterrupt):
+        finish.finish(run, "round cap api", manifest)
+    assert run.partial_ref == "" and run.partial_note == ""
+    assert not (root / "report.md").exists()       # finish() never reached the report
+
+    run, root, repo = make("p-exit")
+    monkeypatch.setattr(finish, "full_checks", raiser(SystemExit("exiting")))
+    manifest = finish.Manifest(str(run.root))
+    with pytest.raises(SystemExit):                # the exit signal, too
+        finish.finish(run, "round cap api", manifest)
+    assert run.partial_ref == "" and run.partial_note == ""
+
+
+@nt_skip
+def test_partial_keyboard_interrupt_propagates(tmp_path, monkeypatch):
+    # the catch-all in _publish_partial is `except Exception`, not BaseException: a
+    # KeyboardInterrupt raised during the partial attempt is not caught as a note,
+    # it propagates out of finish() -- the way a Ctrl-C must, so the run ends
+    # interrupted (the CLI's handler set run.stop_reason and its own catch is
+    # `except Exception`, which a KeyboardInterrupt passes straight through)
+    def raiser(run, wt):
+        raise KeyboardInterrupt("ctrl-c")
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_CHANGES, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(max_rounds=2), tag="p-ctrlc-prop")
+    assert run.build() == "round cap api"
+    monkeypatch.setattr(finish, "full_checks", raiser)
+    manifest = finish.Manifest(str(run.root))
+    with pytest.raises(KeyboardInterrupt):
+        finish.finish(run, "round cap api", manifest)
+    assert run.partial_ref == "" and run.partial_sha == ""
+    assert run.partial_failing == [] and run.partial_note == ""
+    assert not (root / "report.md").exists()       # nothing was written around it
+
+
+@nt_skip
+def test_partial_system_exit_propagates(tmp_path, monkeypatch):
+    # the same boundary from the exit side: SystemExit is a BaseException too and
+    # the widened catch must not swallow it -- the attempt propagates it and stops
+    # leaving any partial behind
+    def raiser(run, wt):
+        raise SystemExit("exiting")
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_CHANGES, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(max_rounds=2), tag="p-exit-prop")
+    assert run.build() == "round cap api"
+    monkeypatch.setattr(finish, "full_checks", raiser)
+    manifest = finish.Manifest(str(run.root))
+    with pytest.raises(SystemExit):
+        finish.finish(run, "round cap api", manifest)
+    assert run.partial_ref == "" and run.partial_note == ""
+
+
+@nt_skip
+def test_partial_failing_none_marker(tmp_path, monkeypatch):
+    # a stop whose merged tree passes every check still gets its work kept, and the
+    # marker says "failing: none" instead of listing ids
+    monkeypatch.setattr(finish, "full_checks", lambda run, wt: (frozenset(), {}))
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_CHANGES, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(max_rounds=2), tag="p-none")
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "round cap api" and outcome == "round cap api" and ref == ""
+    assert run.partial_ref and run.partial_failing == []
+    assert _git(repo, "rev-parse", run.partial_ref) == run.partial_sha
+    assert _git(repo, "log", "-1", "--format=%B", run.partial_sha) == \
+        "team: partial result (unverified)\n\nfailing: none"
+    assert "- failing checks: none" in report.read_text(encoding="utf-8")
+
+
+@nt_skip
+def test_pass_publishes_no_partial(tmp_path, monkeypatch):
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _coder_done_at(api_n=2, ui_n=1), "team-judge": _JUDGE_QUIET},
+        tag="p-pass")
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "ready" and outcome == "pass" and ref
+    run_id = os.path.basename(str(root))
+    assert run.partial_ref == "" and run.partial_sha == ""
+    assert _ref_sha(repo, "refs/heads/qla-team/%s-partial" % run_id) == ""
+    refs = _git(repo, "for-each-ref", "--format=%(refname)",
+                "refs/heads/qla-team").splitlines()
+    assert refs == [ref]                                     # the verified ref, alone
+    assert "partial" not in report.read_text(encoding="utf-8")
+
+
+@nt_skip
+def test_report_shows_partial_result(tmp_path, monkeypatch):
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_CHANGES, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(max_rounds=2), tag="p-rep")
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "round cap api" and outcome == "round cap api" and ref == ""
+    lines = report.read_text(encoding="utf-8").splitlines()
+    assert lines[0].startswith("# Team run ")
+    assert lines[2] == "stop: round cap api"        # the stop line keeps its place
+    at = lines.index("## Result")
+    assert lines[at + 1] == ""
+    assert lines[at + 2] == ("- partial ref: refs/heads/qla-team/%s-partial"
+                             " (unverified)" % os.path.basename(str(root)))
+    assert lines[at + 3] == "- partial commit: %s" % run.partial_sha
+    assert lines[at + 4] == "- failing checks: api.1"
+    assert "no result branch" not in "\n".join(lines)
 
 
 @nt_skip
