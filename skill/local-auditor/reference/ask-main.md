@@ -30,6 +30,13 @@ gives up the lease, so later failing rounds stop asking. The lease lasts 600 s p
 refresh, and a waiting listener refreshes it every 30 s. `QWEN_ASK_LEASE` in the config sets
 the length, 60..3600 s.
 
+Whenever `--next-ask` returns, it first prints on stderr one line per action taken on that run
+from the watch page since the last return, e.g. `page: note to a1b2c3d4e5f6/alpha at 14:02
+(212 chars)`, `page: ask <id> to ...`, `page: answer q3 to ...`. Read the note text only if you
+need it (`qwen-agent --notes ADDRESS`, or `--answer ADDRESS ID` for an ask's reply). A run nobody
+listens to with `--next-ask` reports nothing; start a listener whenever you launch a run you may
+steer.
+
 Pick the helper's model per ask. Any model works: a cheap one is enough for a plain test
 failure, and a stronger one is worth it when the check itself looks wrong. Nothing in
 qwen-agent picks one for you.
@@ -51,8 +58,8 @@ Give the helper this text, with the claimed ask's path:
 > or any file whose name looks like a secret. Work out the failure yourself from the task
 > file and the code; do not take the ask's word for it.
 >
-> Never create or edit a file. Use Bash only for `qwen-agent --send` and
-> `qwen-agent --amend`. Then decide one of three:
+> Never create or edit a file. Use Bash only for `qwen-agent --send`,
+> `qwen-agent --answer-question` and `qwen-agent --amend`. Then decide one of three:
 >
 > (a) The coder is making a mistake. Send one note with `qwen-agent --send ID -f -`. It
 > names the mistake, the change to make, and the check that proves it. Finish it with:
@@ -69,6 +76,10 @@ Give the helper this text, with the claimed ask's path:
 >
 > Only ask the main session a question when the answer depends on what the user wants, not
 > on the code. Return exactly one line: `ask N: advice|amend|none - <at most 12 words>`.
+>
+> If the ask file is a question (`q<N>.md`), answer it only with
+> `qwen-agent --answer-question <address> q<N> -f -`; if that exits 13, the user already
+> answered from the page: send nothing and return `ask N: none - answered from page`.
 
 ## `--amend`
 
@@ -89,26 +100,33 @@ full under `## Checklist amendments`.
 
 ## Questions from agents
 
-A running agent can also ask the main session a question of its own (the `ask_main` tool, when
-messaging is on): until-done coder rounds, and swarm or research units whose fence is not
-`search`, `web` or `browser`/`browser-probe` (a session that reads web pages or drives a browser
-never asks). Question asks are `q<N>.md` files, and they arrive through the very same
-`qwen-agent --next-ask ID` as failing-round asks: it claims whichever ask is older
-(a tie goes to the failing round) and prints its path. `--next-ask` covers until-done
-loops and swarm/research runs alike.
+A running agent can also ask the main session a question (the `ask_main` tool, when messaging is on):
+until-done coder rounds, and swarm or research units whose fence is not `search`, `web` or
+`browser`/`browser-probe` (fences that read the web or drive a browser never ask). Question asks are
+`q<N>.md` files, and they arrive through the very same `qwen-agent --next-ask ID` as failing-round
+asks: it claims whichever ask is older (a tie goes to the failing round) and prints its path.
 
-Open the claimed file. It carries the question, the options the agent offered, and the
-one command that answers the asker directly: `qwen-agent --send <address> -f - <<'EOF'`.
-Answer with it — or don't answer: the agent was told to decide for itself and keep working, so an
-unanswered question never holds up the run. It does keep that agent from asking another until a
-note from you reaches it (a dropped question also frees it), so even a quick `--send` saying
-"decide yourself" lets it ask again.
+Open the claimed file: it carries the question, the options the agent offered, and the one command
+that answers the asker directly: `qwen-agent --answer-question <address> q<N> -f - <<'EOF'`.
+Answer with it — or don't: the agent was told to decide for itself and keep working, so an
+unanswered question never holds up the run. It keeps that agent from asking another until a note
+from you reaches it (a dropped question also frees it), so a quick "decide yourself" note lets it ask
+again. The user may answer the same question from the watch page; only the first answer goes. When
+someone answered first, `--answer-question` exits 13 with `already answered by you|main at HH:MM`
+("you" when the watch page won, "main" when a main-session send did). A plain `--send` to that agent
+still goes through as a note; it is the first main note after the question that counts as the answer.
+
+| exit | meaning |
+|---|---|
+| 0 | the answer was queued (its note id printed) |
+| 2 | usage (bad `qN`, no text) |
+| 3 | no such run, not running, or no open question `qN` for that address |
+| 13 | already answered (someone else answered first) |
 
 A question is never a failing round: `--amend` does not apply to `q<N>.md`. A run allows
 `QWEN_ASK_MAIN_MAX` questions in total (default 5, clamped to 0..20); later ones are dropped and
-the agent is told to decide itself. The report counts them on the
-`questions: admitted N, dropped N, answered N` line; `answered` counts questions you claimed
-with `--next-ask`, whether or not you then sent an answer.
+the agent is told to decide itself. The report counts them on the `questions: admitted N, dropped
+N, answered N` line; `answered` counts questions you claimed with `--next-ask`, answered or not.
 
 ## What this does not protect against
 

@@ -813,7 +813,9 @@ then `answer from <address> (HH:MM:SS):` and the text). The agent answers with i
 one that never calls it never answers. `--wait SECONDS` (1..3600, default 600) goes before or
 after the text. Exits: 0 answered, 10 no answer yet, 11 the agent ended without answering, 3
 unavailable, 2 usage. `qwen-agent --answer ADDRESS NOTE_ID` fetches that answer later, also after
-the run ended (unknown id exits 3). Agents can ask you too: `qwen-agent --next-ask ID` claims
+the run ended (unknown id exits 3). `qwen-agent --answer-question ADDRESS qN TEXT` answers an
+agent's open question `qN`; only the first answer goes, and it exits 13 when someone (the watch
+page, or another helper) answered first. Agents can ask you too: `qwen-agent --next-ask ID` claims
 their questions and `--amend ID -f FILE` sends a corrected task file ([`ask-main.md`](ask-main.md)).
 The channel map, the share caps and the confinement of swarm Bash units are in
 [`messaging.md`](messaging.md).

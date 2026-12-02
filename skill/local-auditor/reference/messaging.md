@@ -20,41 +20,42 @@ agent's answer when it comes:
     answer from 1a2b3c4d5e6f (14:02:11):
     Two of five probes are done; a shared finding settled the third.
 
-The answer is what the agent sends with its `reply` tool; an agent that never calls it never
-answers. Exits: 0 the answer was printed · 10 no answer yet (the wait ran out; it may still
-be answered later) · 11 the agent ended without answering · 3 the run or address is
-unavailable · 2 usage. `--wait SECONDS` (1..3600, default 600) caps the wait; it goes
-before or after the address and text (`--ask --wait 300 ADDRESS TEXT`, `--ask ADDRESS TEXT --wait 300`).
-`qwen-agent --answer ADDRESS NOTE_ID` fetches the answer later by the ask's id -- also after
-the run ended, for an answer that arrived late; an unknown id exits 3.
+The answer is what the agent sends with its `reply` tool; one that never calls it never answers.
+Exits: 0 the answer was printed · 10 no answer yet (the wait ran out; it may come later) ·
+11 the agent ended without answering · 3 the run or address is unavailable · 2 usage.
+`--wait SECONDS` (1..3600, default 600) caps the wait; it goes before or after the address and text
+(`--ask --wait 300 ADDRESS TEXT`, `--ask ADDRESS TEXT --wait 300`). `qwen-agent --answer ADDRESS
+NOTE_ID` fetches the answer later by the ask's id, also after the run ended; an unknown id exits 3.
 
-**Agent asks the main session** -- until-done rounds and swarm units get the `ask_main` tool
-(a unit fenced to the web or a browser gets none: its context holds fetched page text). A
-question becomes a `q<N>.md` ask file, and the main session picks it up with the very same
-`qwen-agent --next-ask ID` that serves failing-round asks (`reference/ask-main.md`). The
-agent never waits for it: an answer, if any, arrives as a note. Each agent may hold one open
-question, and a run admits at most `QWEN_ASK_MAIN_MAX` in total (default 5, clamped to 0..20); a question that
-is dropped is reported and the agent decides for itself. The run's report counts them on the
-`questions: admitted N, dropped N, answered N` line. A question is heard only while a
-`--next-ask` waits on the run: one asked with nobody listening is dropped (`no main
-session is listening`), so start `--next-ask` in the background as soon as the run's id is known.
+**From the watch page** -- with the send link (`python lib/watch.py url --send`) the same notes,
+asks and question answers go from the page, and a note from there is the same main note;
+`configuration.md` ("Messaging agents from the page") has the details.
 
-**Agent to its siblings** -- the units of a fan-out that opted in (`share=True` on
-`wf.fan_out`; debug's `probe`, optimize's `implement` and research's `fetch` do) get the
-`share` tool. A shared finding reaches every running sibling of the same phase as a note
-naming the sender, and a unit that starts later in the phase gets it as backlog. report.md
-lists every finding, its sender, the full text and the units it reached, under
-`## Shared findings`.
+**Agent asks the main session** -- until-done rounds and swarm units get the `ask_main` tool (a unit
+fenced to the web or a browser gets none: its context holds fetched page text). A question becomes
+a `q<N>.md` ask file, and the main session picks it up with the same `qwen-agent --next-ask ID` that
+serves failing-round asks (`reference/ask-main.md`). The agent never waits for it: an answer, given
+with `qwen-agent --answer-question` or from the watch page, arrives as a note. Each agent may hold
+one open question, and a run admits at most `QWEN_ASK_MAIN_MAX` in total (default 5, clamped to 0..20);
+a question that is dropped is reported and the agent decides for itself. The run's report counts
+them on the `questions: admitted N, dropped N, answered N` line. A question is heard only while a
+`--next-ask` waits on the run: one asked with nobody listening is dropped (`no main session is
+listening`), so start `--next-ask` in the background as soon as the run's id is known.
 
-Two caps bound sharing: `QWEN_SHARE_MAX` (default 3, 0..5) is each sender's budget of findings
-per phase, and `QWEN_SHARE_IN_MAX` (default 10, 0..15) is each receiver's budget of share notes
-per attempt. Every note of every kind -- shared findings, harness notes and main's own -- counts
-against one per-attempt delivery budget (`QWEN_NOTE_MAX_PER_RUN`, default 20); past it the remaining
-queued notes, whoever sent them, move to `undelivered/` with reason `cap`, so under the defaults
-about ten slots are left for main. A finding is text, nothing more: it stops nothing, grants
-nothing, and a sibling weighs it against its own evidence. Text sizes are capped too: a finding
-1500 characters (sharing the identical text twice is refused), a reply 4000, a question 800 with
-at most four options of 80 characters, a note 8000 characters / 32 KiB.
+**Agent to its siblings** -- the units of a fan-out that opted in (`share=True` on `wf.fan_out`;
+debug's `probe`, optimize's `implement` and research's `fetch` do) get the `share` tool. A shared
+finding reaches every running sibling of the same phase as a note naming the sender, and a unit
+that starts later in the phase gets it as backlog. report.md lists every finding, its sender, the
+full text and the units it reached, under `## Shared findings`.
+
+Two caps bound sharing: `QWEN_SHARE_MAX` (default 3, 0..5) is each sender's findings budget per
+phase, and `QWEN_SHARE_IN_MAX` (default 10, 0..15) is each receiver's share-note budget per attempt.
+Every note of every kind -- shared findings, harness notes and main's own -- counts against one
+per-attempt delivery budget (`QWEN_NOTE_MAX_PER_RUN`, default 20); past it the rest move to
+`undelivered/` with reason `cap`; under the defaults about ten slots stay for main. A finding is text,
+nothing more: it stops nothing, grants nothing, and a sibling weighs it against its own evidence. Text
+sizes are capped too: a finding 1500 characters (sharing the identical text twice is refused), a reply
+4000, a question 800 with at most four options of 80 characters, a note 8000 characters / 32 KiB.
 
 ## Sharing and the cache
 
@@ -85,11 +86,10 @@ is mandatory: it never falls back to an unsandboxed shell -- the settings block 
 `failIfUnavailable`, so a sandbox that cannot start ends that unit's session instead. Each confined
 unit also gets a private Claude temp folder named by `CLAUDE_CODE_TMPDIR` (a `qla-u-*` under `/tmp`);
 one that cannot be made drops the unit rather than run it unconfined, and leftovers of killed runs
-are swept at the next swarm start after 48 hours. The reasons a host cannot confine are
-`no bash sandbox on this platform` (Windows, or any platform other than Linux and macOS),
-`run folder under TMPDIR`, `sandbox probe failed: bwrap or socat missing`, or the probe's own error;
-the first Bash unit prints `swarm: bash not confined: <reason>` on stderr, and
-`bash not confined: <reason>` closes report.md.
+are swept after 48 h at the next swarm start. The reasons a host cannot confine are `no bash sandbox
+on this platform` (Windows, or any platform but Linux and macOS), `run folder under TMPDIR`, `sandbox
+probe failed: bwrap or socat missing`, or the probe's own error; the first Bash unit prints
+`swarm: bash not confined: <reason>` on stderr, and `bash not confined: <reason>` closes report.md.
 
 ## What confinement cannot do
 
