@@ -171,6 +171,8 @@ KEY_FILE = "send-key"                       # the one secret that lets a page PO
 KEY_HEADER = "X-Qwen-Watch-Key"             # the header that carries it on every POST
 KEY_RE = re.compile(r"^[0-9a-f]{32}$")      # the key's whole shape: 32 lower-case hex
 POST_MAX = 65536                            # bytes one POST body may carry
+DRAIN_TIMEOUT = 2.0                         # s an early refusal waits for the small
+                                            # body it drains before it answers
 RATE_MAX = 30                               # POSTs per RATE_WINDOW before the 429
 RATE_WINDOW = 60.0                          # the sliding window they count in
 PAGE_ACTIONS_FILE = "page-actions.jsonl"    # the file a later task appends page posts to
@@ -2313,11 +2315,40 @@ class _Handler(BaseHTTPRequestHandler):
     def do_HEAD(self):
         self._missing()
 
+    def _drain_body(self):
+        """Read a refused POST's small body and throw it away. On Windows a socket
+        closed with unread bytes left in it sends a reset, and the client reads
+        that instead of the refusal. The length is parsed the way the gate parses
+        it, and only a valid int in 1..POST_MAX is drained -- a missing, bad,
+        negative or oversize length drains nothing (the 411/400/413 answers stay
+        exactly as they are and never read the body). The read waits at most
+        DRAIN_TIMEOUT seconds, so a client that claimed a body and never sent it
+        cannot hang the refusal; the socket's own timeout goes back as it was, and
+        any OSError or ValueError (a timeout) simply ends the drain."""
+        raw_len = self.headers.get("Content-Length")
+        if raw_len is None:
+            return
+        try:
+            length = int(raw_len.strip())
+        except (TypeError, ValueError):
+            return
+        if not 0 < length <= POST_MAX:
+            return
+        with contextlib.suppress(OSError, ValueError):
+            old = self.connection.gettimeout()
+            self.connection.settimeout(DRAIN_TIMEOUT)
+            try:
+                self.rfile.read(length)
+            finally:
+                self.connection.settimeout(old)
+
     def _read_post(self):
         """The gate every page action runs through, in the order it runs: rate,
         Origin, key, content type, length, body. None means an answer was already
         sent -- the caller writes nothing more. The key check reads the file again,
-        so a rotated key bites without a restart; the 413 never touches the body."""
+        so a rotated key bites without a restart; the early refusals drain a small
+        body first (_drain_body) so a Windows client reads the refusal instead of
+        a connection reset; the 413 never touches the body."""
         now = time.time()
         times = getattr(self.server, "post_times", None)
         if times is not None:
@@ -2334,6 +2365,7 @@ class _Handler(BaseHTTPRequestHandler):
             else:
                 rate_limited = len(times) >= RATE_MAX
             if rate_limited:
+                self._drain_body()
                 self._post_json(429, {"ok": False, "error": "too many requests"})
                 return None
         origin = self.headers.get("Origin")
@@ -2342,13 +2374,16 @@ class _Handler(BaseHTTPRequestHandler):
             parts = urllib.parse.urlsplit(origin)
             if (origin.lower() == "null" or not host or parts.scheme != "http"
                     or parts.netloc.lower() != host.lower()):
+                self._drain_body()
                 self._post_json(403, {"ok": False, "error": "origin"})
                 return None
         if not self._key_ok():
+            self._drain_body()
             self._post_json(403, {"ok": False, "error": "read-only"})
             return None
         ctype = (self.headers.get("Content-Type") or "")
         if ctype.split(";", 1)[0].strip().lower() != "application/json":
+            self._drain_body()
             self._post_json(415, {"ok": False,
                                   "error": "content type must be application/json"})
             return None

@@ -538,12 +538,15 @@ def claim_oldest(run_dir):
     the round asks ``<n>.md`` queue in numeric order and the question asks
     ``q<n>.md`` queue in their own numeric order, and the head with the older
     file mtime (st_mtime_ns) claims first -- a tie goes to the round ask. The
-    rename is os.replace asks/new/<name> into asks/claimed/, and the claimed path
-    comes back absolute (a relative run_dir still yields an openable one). A head
-    that vanished (the race against another claimer) moves on to the next
-    candidate; a question head whose answer marker is live is skipped the same
-    way (popped, its file left in new/ untouched -- an answered question is
-    never handed out again); None when nothing can be claimed."""
+    rename is os.replace asks/new/<name> into asks/claimed/ -- on Windows
+    os.rename, which refuses an existing destination where os.replace (a
+    REPLACE_EXISTING move) would let two racing listeners both claim one ask.
+    The claimed path comes back absolute (a relative run_dir still yields an
+    openable one). A head that vanished or whose claim destination is already
+    taken (the race against another claimer) moves on to the next candidate; a
+    question head whose answer marker is live is skipped the same way (popped,
+    its file left in new/ untouched -- an answered question is never handed out
+    again); None when nothing can be claimed."""
     new_dir = os.path.join(run_dir, ASKS_DIR, NEW)
     claimed_dir = os.path.join(run_dir, ASKS_DIR, CLAIMED)
     rounds, questions = _ask_queues(new_dir)
@@ -576,8 +579,12 @@ def claim_oldest(run_dir):
         src = os.path.join(new_dir, name)
         dst = os.path.join(claimed_dir, name)
         try:
-            os.replace(src, dst)
-        except FileNotFoundError:
+            if os.name == "nt":
+                os.rename(src, dst)               # refuses an existing dst: on
+            else:                                 # Windows os.replace is a
+                os.replace(src, dst)              # REPLACE_EXISTING move, and
+                                                  # both racers would "win"
+        except (FileNotFoundError, FileExistsError):
             continue                              # lost the race: try the next one
         except OSError:
             return None                           # this one cannot move; stop here

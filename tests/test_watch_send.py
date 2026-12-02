@@ -12,6 +12,7 @@ ever starts a server through register().
 import http.client
 import json
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -161,6 +162,86 @@ def test_post_bad_lengths_and_https_origin():
                     {"ok": False, "error": "bad length"}
             finally:
                 conn.close()
+    finally:
+        live.httpd.shutdown()
+        live.httpd.server_close()
+
+
+def test_early_refusal_drains_the_body(monkeypatch):
+    """An early refusal reads the small body out of the socket before it answers:
+    Windows resets a connection whose socket is closed with bytes still unread in
+    it, and CI saw the client take that reset instead of the 403. A raw-socket
+    POST with a bad https Origin and a 10-byte body must therefore come back as a
+    whole response -- and so must every other early answer that runs the drain:
+    the read-only 403, the content-type 415, the rate 429. The other half of the
+    rule is that only a drainable length is drained: a missing, unparsable or
+    oversize one drains NOTHING, so the refusal never waits on body bytes that
+    are not there -- and a claimed body that arrives only in part is waited for
+    at most DRAIN_TIMEOUT seconds, never longer."""
+    live = _Live()
+    try:
+        key = watch.send_key(create=True)
+        port = live.httpd.server_address[1]
+
+        def raw_post(extra, body=b"", origin=None, key_ok=True,
+                     ctype=b"application/json"):
+            """One hand-written POST over a raw socket, the whole response back.
+            origin defaults to the bad https one the gate refuses; origin=b"" (or
+            key_ok=False, or a wrong ctype) keeps that gate step off the path."""
+            lines = [b"POST /api/auth HTTP/1.1",
+                     b"Host: 127.0.0.1:%d" % port]
+            if key_ok:
+                lines.append((watch.KEY_HEADER + ": " + key).encode("ascii"))
+            if ctype:
+                lines.append(b"Content-Type: " + ctype)
+            if origin != b"":
+                lines.append(origin if origin is not None
+                             else b"Origin: https://127.0.0.1:%d" % port)
+            lines += extra
+            sock = socket.create_connection(("127.0.0.1", port), timeout=5)
+            try:
+                sock.sendall(b"\r\n".join(lines + [b""]) + b"\r\n" + body)
+                data = b""
+                while True:
+                    chunk = sock.recv(4096)
+                    if not chunk:
+                        break
+                    data += chunk
+                return data
+            finally:
+                sock.close()
+
+        def answered(data, code, needle):
+            """The gate's answer, whole: on Windows a refused body left in the
+            socket means the client reads a reset here instead of this."""
+            assert (b" %d " % code) in data.split(b"\r\n", 1)[0], data
+            assert needle in data
+
+        ten = [b"Content-Length: 10"]
+        answered(raw_post(ten, body=b'{"n": 123}'),          # exactly 10 bytes: the
+                 403, b'"origin"')                           # spec's own case
+        started = time.time()
+        answered(raw_post([b"Content-Length: 70000"]),       # oversize: nothing is
+                 403, b'"origin"')                           # drained, nothing
+        assert time.time() - started < 3.0                   # waits
+        answered(raw_post([]), 403, b'"origin"')             # no length at all ...
+        answered(raw_post([b"Content-Length: abc"]),         # ... and an unparsable
+                 403, b'"origin"')                           # one
+        monkeypatch.setattr(watch, "DRAIN_TIMEOUT", 0.3)     # read at call time
+        started = time.time()
+        answered(raw_post([b"Content-Length: 500"],          # a body that never
+                 body=b"abc"), 403, b'"origin"')             # fully lands: one short
+        assert 0.25 <= time.time() - started < 2.0           # timeout, then the
+                                                             # refusal rides back
+        answered(raw_post(ten, body=b'{"n": 123}',            # the read-only 403
+                 origin=b"", key_ok=False), 403,             # drains the same way
+                 b'"read-only"')
+        answered(raw_post(ten, body=b'{"n": 123}',            # and the 415 does
+                 origin=b"", ctype=b"text/plain"), 415,       # too
+                 b"content type")
+        monkeypatch.setattr(watch, "RATE_MAX", 1)             # and the 429: the
+        answered(raw_post(ten, body=b'{"n": 123}',            # window is full, the
+                 origin=b""), 429, b"too many")               # body still drains
     finally:
         live.httpd.shutdown()
         live.httpd.server_close()

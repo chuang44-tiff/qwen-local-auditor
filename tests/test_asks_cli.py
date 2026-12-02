@@ -281,6 +281,31 @@ def test_two_listeners_claim_exclusively(tmp_path, monkeypatch):
     assert [r["ev"] for r in log_records(run)] == ["claimed"]  # logged once
 
 
+def test_claim_refuses_an_existing_claimed_file(tmp_path, monkeypatch):
+    """The claim is exclusive where os.replace is not: Windows' os.replace is a
+    REPLACE_EXISTING move, and CI saw two listeners both claim one ask. The
+    rename therefore behaves like os.rename -- an already-claimed destination is
+    refused like any lost race (None back, nothing moved onto it). The Windows
+    semantics are SIMULATED here so the test runs anywhere: asks.os.name is
+    never patched (path handling all over the module reads it)."""
+    run = setup(tmp_path, monkeypatch)
+    asked = asks.write_ask(run, 2, "the real ask's bytes")
+    claimed = os.path.join(run, asks.ASKS_DIR, asks.CLAIMED, "2.md")
+    with open(claimed, "wb") as fh:
+        fh.write(b"someone else holds this claim")
+
+    def rename_that_refuses(src, dst):            # os.rename's Windows semantics:
+        if os.path.lexists(dst):                  # an existing destination is
+            raise FileExistsError("refused: %s exists" % dst)   # refused outright
+        os.rename(src, dst)
+
+    monkeypatch.setattr(asks.os, "replace", rename_that_refuses)
+    assert asks.claim_oldest(run) is None
+    with open(claimed, "rb") as fh:               # the hand-made file keeps its bytes
+        assert fh.read() == b"someone else holds this claim"
+    assert os.path.isfile(asked)                  # the ask stays in new/, unclaimed
+
+
 def test_release_deletes_lease(tmp_path, monkeypatch, capsys):
     run = setup(tmp_path, monkeypatch)
     asks.write_lease(run, 4242)                                # another pid's stamp

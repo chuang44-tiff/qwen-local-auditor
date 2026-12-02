@@ -332,11 +332,12 @@ def test_non_utf8_text_rides_the_send_path(ask_run, tmp_path):
               "rb") as fh:
         raw = fh.read()
     assert b"caf" in raw and b"\xff" not in raw          # replaced, never raw
-    bad = b"\xff\xfe bad"
-    r_send = run_cli(env, tmp_path, ["send", addr, bad])
-    r_q = run_cli(env, tmp_path, ["answer-question", addr, "q1", bad])
-    assert r_send.returncode == r_q.returncode != 0      # the same shared refusal
-    assert asks.read_marker(run, "q1")["note"] == res.stdout.strip()
+    if os.name != "nt":        # raw argv bytes are posix only: Windows argv is text
+        bad = b"\xff\xfe bad"
+        r_send = run_cli(env, tmp_path, ["send", addr, bad])
+        r_q = run_cli(env, tmp_path, ["answer-question", addr, "q1", bad])
+        assert r_send.returncode == r_q.returncode != 0  # the same shared refusal
+        assert asks.read_marker(run, "q1")["note"] == res.stdout.strip()
 
 
 def test_run_path_with_spaces(note_env, tmp_path, monkeypatch):
