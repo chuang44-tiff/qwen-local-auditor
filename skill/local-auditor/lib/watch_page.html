@@ -14,17 +14,33 @@
      tinted chips, where the plain colours fall under 4.5:1 */
   --run-ink:#2353B8;--ok-ink:#11734B;--warn-ink:#875700;--bad-ink:#B3262E;
   --test-ink:#A8306F;--mark-ink:#fff;
+  /* office tokens: the daytime room */
+  --wall:#DCE4EC;--wall-low:#CDD7E2;--trim:#B4C0CE;--desk:#8A6A52;--desk-top:#A7836A;
+  --desk-shade:#6E533F;--pipe:#C49A3A;--pipe-hi:#E7C56A;--pipe-lo:#8F6E22;
+  --head:#B9C3CF;--head-line:#5E6B7B;--visor:#1E2733;--eye:#7FF5FF;--screen:#24303F;
+  --paper-env:#FFFFFF;--board:#B8C3D0;--board-line:#A4B0BE;--plate:#F6F8FA;--plate-ink:#3A4655;
+  --you:#2F6FED;--you-soft:#E5EEFF;--main-soft:#EEF0F4;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --paper:#0F141A;--panel:#171D25;--sunk:#1E2630;--ink:#E4E9F0;--muted:#93A0B1;--line:#263040;
   --run:#6A9BFF;--ok:#3CC58A;--bad:#F06A70;--warn:#F0B04A;--warn-bg:#2A2214;--floor:#2C3644;
   --run-ink:#8DB3FF;--ok-ink:#5AD29D;--warn-ink:#F3BF66;--bad-ink:#F58C91;
-  --test-ink:#EE8DBF;--mark-ink:#0F141A;}}
+  --test-ink:#EE8DBF;--mark-ink:#0F141A;
+  --wall:#1C2533;--wall-low:#18202C;--trim:#2B3648;--desk:#4A3A2E;--desk-top:#5E4A3A;
+  --desk-shade:#382B21;--pipe:#9C7A2C;--pipe-hi:#C9A44C;--pipe-lo:#6A521C;
+  --head:#8794A5;--head-line:#3A4555;--visor:#0B1016;--eye:#7FF5FF;--screen:#0B1118;
+  --paper-env:#E9EEF4;--board:#222C3A;--board-line:#1A2330;--plate:#2A3443;--plate-ink:#C9D3DF;
+  --you:#6A9BFF;--you-soft:#1D2B45;--main-soft:#222A36;}}
 :root[data-theme="dark"]{
   --paper:#0F141A;--panel:#171D25;--sunk:#1E2630;--ink:#E4E9F0;--muted:#93A0B1;--line:#263040;
   --run:#6A9BFF;--ok:#3CC58A;--bad:#F06A70;--warn:#F0B04A;--warn-bg:#2A2214;--floor:#2C3644;
   --run-ink:#8DB3FF;--ok-ink:#5AD29D;--warn-ink:#F3BF66;--bad-ink:#F58C91;
-  --test-ink:#EE8DBF;--mark-ink:#0F141A;}
+  --test-ink:#EE8DBF;--mark-ink:#0F141A;
+  --wall:#1C2533;--wall-low:#18202C;--trim:#2B3648;--desk:#4A3A2E;--desk-top:#5E4A3A;
+  --desk-shade:#382B21;--pipe:#9C7A2C;--pipe-hi:#C9A44C;--pipe-lo:#6A521C;
+  --head:#8794A5;--head-line:#3A4555;--visor:#0B1016;--eye:#7FF5FF;--screen:#0B1118;
+  --paper-env:#E9EEF4;--board:#222C3A;--board-line:#1A2330;--plate:#2A3443;--plate-ink:#C9D3DF;
+  --you:#6A9BFF;--you-soft:#1D2B45;--main-soft:#222A36;}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);
   font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
@@ -63,6 +79,34 @@ button{font:inherit;color:inherit}
   padding-bottom:4px}
 .mate svg{width:58px;height:58px;display:block;margin:0 auto}
 
+/* the office: the pixel scene that takes the floor while runs work. Every class here
+   carries the o- prefix: the floor is ONE section (class="floor o-office"), its words
+   stay the page's own, and the scene itself is a canvas the poll keeps alive (see
+   keepAlive/fillSlots) -- it is never rebuilt by the swap. */
+.o-office{background:var(--panel);border-radius:var(--r-lg);overflow:hidden;margin-bottom:22px}
+.o-needs{color:var(--warn-ink);font-weight:600}
+.o-scroller{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.o-scene{position:relative;margin:0}
+.o-scene canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+.o-room-title{position:absolute;font-size:12px;font-weight:600;color:var(--plate-ink);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.o-room-title small{font-weight:400;color:var(--muted);margin-left:6px}
+.o-plate{position:absolute;font-size:11px;line-height:16px;height:16px;padding:0 6px;border-radius:3px;
+  background:var(--plate);color:var(--plate-ink);transform:translateX(-50%);white-space:nowrap;pointer-events:none}
+.o-mail-label{position:absolute;font-size:11px;color:var(--plate-ink);
+  pointer-events:none;text-align:center;line-height:1.2}
+.o-hit{position:absolute;background:transparent;border:0;padding:0;cursor:pointer;border-radius:6px}
+.o-hit:hover{background:color-mix(in srgb,var(--run) 8%,transparent)}
+.o-hit[aria-pressed="true"]{box-shadow:none}
+.o-say{position:absolute;transform:translate(-50%,-100%);max-width:200px;width:max-content;
+  background:var(--panel);color:var(--ink);font-size:12px;line-height:1.35;padding:5px 8px;border-radius:6px;
+  box-shadow:0 0 0 2px var(--ink);pointer-events:none;opacity:1;transition:opacity .4s}
+.o-say::after{content:"";position:absolute;left:50%;bottom:-6px;width:8px;height:8px;margin-left:-4px;
+  background:var(--panel);box-shadow:2px 2px 0 0 var(--ink);transform:rotate(45deg)}
+.o-say b{font-weight:650}
+.o-say.fade{opacity:0}
+.slot{display:contents}
+
 /* the agent rows of one run, inside that run's card: one compact row per running
    unit, six at most, then a link to the whole run. One line on the desktop; on a
    phone each row is two -- robot, name and mood, then time and context -- and
@@ -80,7 +124,7 @@ button{font:inherit;color:inherit}
 .agents .a1 .role{color:var(--muted);font-size:12px;flex:0 0 auto}
 .agents .a1 .mood{color:var(--muted);min-width:0;overflow-wrap:break-word}
 .agents .atime,.agents .actx{white-space:nowrap}
-.agents .a2{display:flex;align-items:baseline;gap:10px;margin-left:auto;color:var(--muted);min-width:0;max-width:100%}
+.agents .a2{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;margin-left:auto;color:var(--muted);min-width:0;max-width:100%}
 .agents .atime.over{color:var(--warn-ink);font-weight:600}
 .agents .actx.hot{color:var(--warn-ink);font-weight:600}
 .agents .am{color:var(--muted)}
@@ -182,6 +226,7 @@ h2 small{font-weight:400;color:var(--muted);font-size:13px}
   .feed li{grid-template-columns:56px 1fr;gap:8px}
   .agents li{display:block}                          /* two lines, never a sideways scroll */
   .agents .a2{margin:2px 0 0 32px;justify-content:flex-start}
+  .m-msg{max-width:92%}.m-question{max-width:100%}   /* the thread gives the phone its width */
 }
 .tile{background:var(--panel);border-radius:var(--r-sm);padding:22px 12px 8px;display:grid;
   grid-template-columns:62px 1fr;gap:0 12px;align-items:center;align-content:start;min-width:0}
@@ -323,7 +368,7 @@ p.offline{background:var(--warn-bg);color:var(--ink);box-shadow:inset 3px 0 var(
   padding:10px 12px;margin:0 0 12px;border-radius:var(--r-sm)}
 .offline svg.robot *,.offline .spin,.offline .dot{animation-play-state:paused!important}
 .offline .pill.running{color:var(--muted)}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.dot.live{box-shadow:none}.spin{border-top-color:var(--run);border-right-color:var(--run)}.robot .zzz text{opacity:1}svg.robot.waiting .body{transform:rotate(-6deg) translateY(2px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.dot.live{box-shadow:none}.spin{border-top-color:var(--run);border-right-color:var(--run)}.robot .zzz text{opacity:1}svg.robot.waiting .body{transform:rotate(-6deg) translateY(2px)}.o-say{transition:none}}
 /* Claude usage */
 /* The run page's section counting the real claude -p calls (advisor and
    claude-checks); the overview's cards say their own run's calls in their sub line,
@@ -339,6 +384,83 @@ p.offline{background:var(--warn-bg);color:var(--ink);box-shadow:inset 3px 0 var(
 .crole b{font-weight:650}
 .crole .brk{color:var(--muted);font-size:13px}
 .crole .noprice{color:var(--warn-ink);font-size:13px}
+
+/* the thread (task 11): the selected agent's messages, the mockup's chat ported
+   under the m- prefix -- notes and asks with their delivery states, the agent's
+   replies, the findings it shared and received, and its questions. The composer
+   arrives in a later task; its seat is the keep-alive slot slotHtml("composer"). */
+.m-wrap{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+.m-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+  flex-wrap:wrap;margin-bottom:8px}
+.m-head h3{font-size:15px;margin:0;font-weight:650}
+.m-head span{font-size:13px;color:var(--muted)}
+.m-thread{display:flex;flex-direction:column;gap:10px;max-height:420px;overflow-y:auto;
+  padding:4px 2px 8px}
+.m-thread .m-state{margin:0}
+.m-msg{max-width:min(78%,520px);display:flex;flex-direction:column;gap:3px}
+.m-msg .m-who{font-size:12px;color:var(--muted)}
+.m-bubble{padding:8px 11px;border-radius:12px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.m-msg.agent{align-self:flex-start}
+.m-msg.agent .m-bubble{background:var(--sunk);border-top-left-radius:3px}
+.m-msg.you{align-self:flex-end;align-items:flex-end}
+.m-msg.you .m-bubble{background:var(--you-soft);border-top-right-radius:3px}
+.m-msg.main{align-self:flex-end;align-items:flex-end}
+.m-msg.main .m-bubble{background:var(--main-soft);border-top-right-radius:3px}
+.m-msg.share{align-self:flex-start}
+.m-msg.share .m-bubble{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.m-msg.share .m-bubble::before{content:"Shared finding";display:block;font-size:12px;
+  color:var(--muted);margin-bottom:2px}
+.m-state{font-size:12px;color:var(--muted)}
+.m-state.ok{color:var(--ok-ink)}.m-state.bad{color:var(--bad-ink)}.m-state.wait{color:var(--run-ink)}
+.m-question{align-self:flex-start;max-width:min(86%,560px);border:2px dashed var(--warn);
+  border-radius:12px;padding:9px 12px;background:color-mix(in srgb,var(--warn-bg) 70%,transparent)}
+.m-question .m-who{font-size:12px;color:var(--warn-ink);font-weight:600;margin-bottom:3px}
+.m-question p{margin:0 0 8px;font-size:14px}
+.m-opts{display:flex;flex-wrap:wrap;gap:6px}
+.m-opt{border:1px solid var(--warn);background:var(--panel);border-radius:999px;
+  padding:3px 11px;font-size:13px;cursor:pointer}
+.m-opt:hover{background:var(--warn-bg)}
+.m-question.closed{border-style:solid;border-color:var(--line);background:transparent}
+.m-question.closed .m-who{color:var(--muted)}
+.m-typing{display:inline-flex;gap:3px;vertical-align:middle;margin-right:6px}
+.m-typing i{width:5px;height:5px;background:var(--muted);border-radius:1px;animation:tp 1.2s infinite}
+.m-typing i:nth-child(2){animation-delay:.2s}.m-typing i:nth-child(3){animation-delay:.4s}
+@keyframes tp{0%,60%,100%{opacity:.25}30%{opacity:1}}
+.m-full{border:0;background:none;padding:0;margin-top:2px;display:inline-block;
+  color:var(--run-ink);font-size:12px;cursor:pointer;text-decoration:underline}
+.m-readonly{margin-top:10px;font-size:14px;color:var(--muted);background:var(--sunk);
+  border-radius:10px;padding:10px 12px}
+.m-readonly code{font-size:13px}
+/* the row's own door into the thread: a button beside the row's facts, never inside
+   the name link (a control inside a link is invalid and untouchable) */
+.m-open{border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12px;
+  border-radius:999px;padding:2px 10px;cursor:pointer;white-space:nowrap}
+.m-open:hover{background:var(--sunk);color:var(--ink)}
+.m-open[aria-pressed="true"]{background:var(--sunk);color:var(--ink);font-weight:600}
+.m-chip{font-size:12px;padding:1px 8px;border-radius:999px;background:var(--sunk);
+  color:var(--muted);white-space:nowrap}
+.m-chip.ask{background:var(--warn-bg);color:var(--warn-ink);font-weight:600}
+/* the composer (task 13): the send box under the selected agent's thread, the
+   mockup's composer ported under the m- prefix -- the mode line, the box, the
+   bar of count and buttons, and the error line. The node is built once by DOM
+   calls and kept across the poll (keepAlive), so these rules style that one
+   live node; the words in it are always text, never markup. */
+.m-composer{margin-top:10px;display:grid;gap:8px}
+.m-mode{font-size:13px;color:var(--warn-ink);display:flex;gap:8px;align-items:center}
+.m-mode button{border:0;background:none;color:var(--muted);text-decoration:underline;
+  cursor:pointer;padding:0;font-size:13px}
+.m-composer textarea{width:100%;min-height:64px;resize:vertical;border:1px solid var(--line);
+  border-radius:10px;padding:9px 11px;background:var(--paper);color:var(--ink);
+  font:inherit;font-size:14px}
+.m-composer textarea:focus-visible{outline:2px solid var(--run);outline-offset:0}
+.m-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.m-count{font-size:12px;color:var(--muted)}
+.m-btns{display:flex;gap:8px}
+.m-btn{border-radius:9px;padding:7px 14px;font-size:14px;font-weight:600;cursor:pointer;
+  border:1px solid var(--line);background:var(--panel)}
+.m-btn.primary{background:var(--run);border-color:var(--run);color:#fff}
+.m-btn:disabled{opacity:.45;cursor:not-allowed}
+.m-err{font-size:13px;color:var(--bad-ink)}
 </style>
 </head>
 <body>
@@ -526,13 +648,22 @@ var tt="";
       (x.timeout!=null?' / '+esc(dur(x.timeout)):"")+'</span>';}
   var cc=x.ctx&&x.win?'<span class="actx'+(x.ctx/x.win>0.85?" hot":"")+'">'+
     kTok(x.ctx)+' / '+kTok(x.win)+'</span>':"";
+  /* the row's door into the thread: when the flags say this desk has an inbox, a
+     Messages button joins the row's facts (a button in the NAME link would be
+     untouchable); an open question hangs an "asks you" chip beside it */
+  var addr=deskAddress(x.r,x.unit),f=x.r.msg&&x.r.msg[addr],mOpen="",chip="";
+  if(f&&f.inbox){
+    mOpen='<button type="button" class="m-open" data-sel="'+esc(addr)+
+      '" data-fk="sel:'+esc(addr)+'" aria-pressed="'+(sel===addr?"true":"false")+
+      '">Messages</button>';
+    if(f.open_q)chip='<span class="m-chip ask">asks you</span>';}
   return '<li'+(x.needs?' class="attn"':"")+'><span class="a1">'+robot(x.f,x.pose)+
     '<a class="anm" href="#'+esc(x.r.id)+'" data-fk="agent:'+esc(x.r.id)+':'+esc(x.unit)+'">'+
     '<b>'+esc(x.name)+'</b></a>'+
     (x.role?'<small class="role">'+esc(x.role)+'</small>':"")+
     '<span class="mood">'+mood+'</span>'+
     '</span>'+
-    '<span class="a2">'+tt+cc+'</span></li>';}
+    '<span class="a2">'+tt+cc+chip+mOpen+'</span></li>';}
 
 function overview(runs){
   var live=runs.filter(function(r){return outcome(r)==="running";});
@@ -546,12 +677,17 @@ function overview(runs){
   var atWork=0;rowsLive.forEach(function(x){atWork+=x.length;});
   var head=!live.length?"All quiet":atWork?(atWork+(atWork===1?" agent":" agents")+" at work"):"Between steps";
   var sub=live.length?(live.length===1?"One run in progress":live.length+" runs in progress"):"Start a local agent and it appears here.";
-  var h='<div data-sec="floor"><section class="floor"><h1>'+head+'</h1><p>'+sub+'</p>';
+  // the floor's one shout: every desk with an open question, named in its line
+  var needs=askNames(live),needsHtml="";
+  if(needs.length)needsHtml=' <span class="o-needs">'+esc(needs.join(", "))+
+    (needs.length>1?" asked you questions.":" asked you a question.")+'</span>';
+  var h='<div data-sec="floor"><section class="floor o-office"><h1>'+head+'</h1><p>'+sub+needsHtml+'</p>';
   if(!live.length)
     // nothing running: the empty state keeps its quiet trio -- three queued robots
     // as decoration beside the words (aria-hidden, spans, never links or tab stops)
     h+='<div class="crew">'+['planner','builder','checker'].map(function(k){
       return '<span class="mate" aria-hidden="true">'+robot(FAM[k],'queued')+'</span>';}).join('')+'</div>';
+  else h+='<div class="o-scroller">'+slotHtml("office")+'</div>';  // the scene's seat
   h+='</section></div>';
   if(live.length){
     h+='<div data-sec="runs"><h2>Running <small>'+live.length+'</small></h2>';
@@ -575,13 +711,16 @@ function overview(runs){
         ul+='</ul>';}
       // the card is a SECTION, never a link: its header links to the run and every
       // row links by name, and a link cannot sit inside a link
+      var th="";   // the selected agent's thread, under the rows of its own run
+      if(sel&&(sel===r.id||sel.indexOf(r.id+"/")===0))
+        th=threadHtml(sel,addrName(r,sel));
       return '<section class="run"><a class="run-head" href="#'+esc(r.id)+'" data-fk="run:'+esc(r.id)+'">'+
         '<div class="kind">'+esc(KIND_NAME[r.kind]||r.kind)+'</div><div class="title">'+esc(r.title)+'</div></a>'+
         '<div class="sub"><span>'+progHtml(r)+'</span>'+
           (att?'<span class="flag">'+att+(att===1?" item needs":" items need")+' you</span>':"")+
           (quiet>900?'<span class="flag">No update for '+dur(quiet)+'</span>':"")+cl+'</div>'+
         '<div class="meter">'+cardMeter(r)+'<div class="meta"><span>'+elapsedHtml(r)+' elapsed</span><span>'+esc(etaText(r))+'</span></div></div>'+
-        ul+'</section>';
+        ul+th+'</section>';
     }).join("");
     h+='</div>';
   }
@@ -619,6 +758,9 @@ function detail(r){
   var pillWord={running:"Running",ended:"Finished",failed:"Failed (exit "+esc(String(r.exit))+")",killed:"Stopped"}[o];
   var quiet=quietFor(r);
   var h='<div data-sec="back"><a class="back" href="#" data-fk="back">← All runs</a></div>';
+  // a running run gets its room on the floor: the scene's slot, right under the back
+  // link (the canvas itself is kept alive through the swap, never rebuilt by it)
+  if(o==="running")h+='<section class="floor o-office o-detail" data-sec="office"><div class="o-scroller">'+slotHtml("office")+'</div></section>';
   // the stat row sits ABOVE the goal: a long goal must not fill the first phone screen
   // before any status shows, so it clamps at three lines until the reader opens it.
   // The button appears from 80 characters: three phone lines hold ~96 at most, so any
@@ -633,6 +775,9 @@ function detail(r){
      '<div class="meter">'+bar(o==="running"?r.progress:(r.progress!=null?r.progress:1),
        o==="running"?"":(o==="ended"?"ok":"bad"),"Run progress",progA11y(r))+
        '<div class="meta"><span>'+progHtml(r)+'</span>'+(r.report_stop?'<span>'+esc(r.report_stop)+'</span>':"")+'</div></div></section>';
+  // the selected agent's thread, right under the hero, when it belongs to this run
+  if(sel&&(sel===r.id||sel.indexOf(r.id+"/")===0))
+    h+='<div data-sec="thread">'+threadHtml(sel,addrName(r,sel))+'</div>';
   h+=claudeRunPanel(r.claude);   // this run's own real-Claude calls, when it made any
   // the attention items the overview counts with its flag, listed here in full: the run
   // page must say WHAT needs you, latest first, not just that something does
@@ -993,6 +1138,1079 @@ function claudeRunPanel(c){
     '<div class="croles">'+(Array.isArray(c.roles)?c.roles:[]).map(claudeRoleHtml).join("")+
     "</div></section>";
 }
+/* ---------- the pixel office: the ground, not the drawing ----------
+   The pure functions that turn the runs the poll brings back into rooms of desks
+   (officeModel) and give those rooms their geometry (officeLayout, the mockup's
+   logical-pixel scheme), and the keep-alive slot that carries one live DOM node
+   (the canvas now, the message composer later) across the poll's HTML swap:
+   keepAlive parks a node under a name, slotHtml marks where it belongs, and
+   fillSlots puts it back into every slot the swap rebuilt. Nothing here draws,
+   and nothing here runs at load: the whole block is declarations. */
+function famKey(role){for(var k in FAM){if(FAM[k].roles.indexOf(role)>=0)return k;}return "plain";}
+/* The pose of one desk, from its mood entry and the unit's state: a stopped unit is
+   grey, a finished one done, a seat-warmer asleep; a live mood maps its current call
+   to what the robot is visibly doing. The one mapping the model and the scene share. */
+function deskPose(e,unitState){
+  if(unitState==="dropped"||unitState==="killed"||unitState==="not run")return "grey";
+  if(unitState==="done"||unitState==="cached")return "done";
+  if(unitState==="queued")return "idle";
+  if(!e)return "thinking";
+  if(e.state==="waiting")return "idle";
+  if(e.state==="thinking"||e.state==="done")return "thinking";
+  if(e.state==="tool"){
+    if(e.cls==="edit")return "typing";
+    if(e.cls==="read")return "reading";
+    if(e.cls==="shell"||e.cls==="python")return "terminal";
+    if(e.cls==="web")return "browsing";
+    if(e.cls==="mcp")return /browser/i.test(e.tool||"")?"browsing":"thinking";}
+  return "thinking";}
+/* The coder loop's pose: the harness works at the terminal while it tests, reads the
+   diff while it reviews, sleeps between rounds; coding is the mood entry's business. */
+function loopPose(r){var s=r&&r.step;
+  if(s&&s.name==="testing")return "terminal";
+  if(s&&s.name==="reviewing")return "reading";
+  if(s&&s.name==="between")return "idle";
+  return deskPose(r&&r.activity||null,"running");}
+/* A desk's address: a solo run's coder IS the run, a swarm unit is run/name. It is
+   the msg flag's key, the layout's slot key and the flight's destination. */
+function deskAddress(r,unit){return (r.kind==="until-done"||r.kind==="agent")?r.id:r.id+"/"+unit;}
+/* Why a desk lights up: an open question (or a reply the tab has not read) beats
+   anything, then the run's own needs-you (a mood flag, or attention items). */
+function deskNeeds(r,address,name,mem){
+  var f=r.msg&&r.msg[address];
+  if(f){if(f.open_q)return "ask";
+    var rs=Array.isArray(f.replies)?f.replies:[];
+    for(var i=0;i<rs.length;i++)if(!mem.seen[rs[i]])return "ask";}
+  if(r.kind==="swarm"||r.kind==="research"||r.kind==="team"){
+    var mo=r.moods&&r.moods[name];if(mo&&mo.needs_you)return "attn";}
+  else if((r.attention_count||0)>0)return "attn";
+  return "";}
+function deskLabel(name,role,pose,needs){return name+(role?", "+role:"")+", "+POSE_WORD[pose]+
+  (needs==="ask"?", asked you a question":needs==="attn"?", needs you":"");}
+function deskOf(r,name,role,fam,pose,mem){var address=deskAddress(r,name),
+  needs=deskNeeds(r,address,name,mem);
+  return {key:address,name:name,address:address,role:role,fam:fam,pose:pose,
+    needs:needs,label:deskLabel(name,role,pose,needs),age:null};}
+function runById(runs,id){runs=runs||[];for(var i=0;i<runs.length;i++)if(runs[i].id===id)return runs[i];return null;}
+/* The pose a desk takes on its way out: done, unless the still-listed run says the
+   unit was dropped, killed or never got its turn -- then it leaves grey. */
+function leavingPose(r,name){if(!r)return "done";
+  if(r.kind==="swarm"||r.kind==="research"||r.kind==="team"){
+    var u=r.units&&r.units[name],s=u&&u.state;
+    if(s==="dropped"||s==="killed"||s==="not run")return "grey";}
+  return outcome(r)==="killed"?"grey":"done";}
+function deskCopy(d,pose){var x={},k;
+  for(k in d)if(Object.prototype.hasOwnProperty.call(d,k))x[k]=d[k];
+  x.pose=pose;x.needs="";return x;}
+/* Rooms from runs, mutating mem (the tab's office memory: last call's desks, desks
+   walking out, replies the tab has read). Only running runs make rooms, in the order
+   given; a swarm shows its DESKS_SHOW working/queued units and counts the rest. A
+   desk that vanished last poll keeps its seat for GONE_KEEP seconds, walking out. */
+function officeModel(runs,mem,now){
+  var rooms=[],cur={};
+  (runs||[]).forEach(function(r){
+    if(outcome(r)!=="running")return;
+    var desks=[],more=0;
+    if(r.kind==="swarm"||r.kind==="research"||r.kind==="team"){
+      var us=r.units||{},busy=[],sleepers=[];
+      Object.keys(us).forEach(function(n){var u=us[n];if(!u)return;
+        if(u.state==="running")busy.push(n);else if(u.state==="queued")sleepers.push(n);});
+      var order=busy.concat(sleepers);
+      if(order.length>DESKS_SHOW)more=order.length-DESKS_SHOW;
+      order.slice(0,DESKS_SHOW).forEach(function(n){var u=us[n];
+        desks.push(deskOf(r,n,u.role||"",famKey(u.role),
+          deskPose((r.moods&&r.moods[n])||(u.activity)||null,u.state),mem));});
+    }else if(r.kind==="until-done"){
+      desks.push(deskOf(r,"coder","","builder",loopPose(r),mem));
+    }else if(r.kind==="agent"){
+      desks.push(deskOf(r,"agent","","checker",deskPose(r.activity||null,"running"),mem));
+    }
+    desks.forEach(function(d){cur[d.key]=1;});
+    rooms.push({id:r.id,title:r.title,kind:r.kind,desks:desks,more:more});});
+  var gone=mem.gone,k;
+  Object.keys(mem.last).forEach(function(key){          /* a desk that left this poll */
+    if(cur[key]||gone[key])return;
+    var e=mem.last[key];
+    gone[key]={t:now,room:{id:e.room.id,title:e.room.title,kind:e.room.kind},
+      desk:deskCopy(e.desk,leavingPose(runById(runs,e.room.id),e.desk.name))};});
+  Object.keys(gone).forEach(function(key){if(cur[key])delete gone[key];});   /* it came back */
+  Object.keys(gone).forEach(function(key){                                   /* the walk-out */
+    var g=gone[key];
+    if(!(now-g.t<GONE_KEEP)){delete gone[key];return;}
+    var room=null;
+    for(var i=0;i<rooms.length;i++)if(rooms[i].id===g.room.id){room=rooms[i];break;}
+    if(!room){room={id:g.room.id,title:g.room.title,kind:g.room.kind,desks:[],more:0};
+      rooms.push(room);}                                /* its run is gone: keep the room */
+    var d=deskCopy(g.desk,g.desk.pose);d.age=now-g.t;
+    room.desks.push(d);});
+  mem.last={};
+  rooms.forEach(function(room){room.desks.forEach(function(d){
+    if(d.age==null)mem.last[d.key]={desk:d,room:{id:room.id,title:room.title,kind:room.kind}};});});
+  return rooms.filter(function(room){return room.desks.length;});}
+/* The names to shout in the floor's one line: every desk with an open question, in
+   run order and then unit order. */
+function askNames(runs){var names=[];
+  (runs||[]).forEach(function(r){
+    if(outcome(r)!=="running")return;
+    if(r.kind==="swarm"||r.kind==="research"||r.kind==="team"){
+      var us=r.units||{};
+      Object.keys(us).forEach(function(n){var u=us[n];if(!u)return;
+        if(u.state!=="running"&&u.state!=="queued")return;
+        var f=r.msg&&r.msg[r.id+"/"+n];if(f&&f.open_q)names.push(n);});
+    }else if(r.kind==="until-done"||r.kind==="agent"){   // a kind with no desk stays quiet
+      var f=r.msg&&r.msg[r.id];
+      if(f&&f.open_q)names.push(r.kind==="until-done"?"coder":"agent");}});
+  return names;}
+/* The mockup's geometry, for any number of rooms: one SCALE for the whole scene,
+   chosen so rooms fill the width handed them; desks centre inside their room. All
+   numbers stay whole pixels, so the canvas never blurs a sprite across half a pixel. */
+function officeLayout(rooms,avail){
+  var n=rooms.length,base=[],need=MAILW,i,j;
+  for(i=0;i<n;i++){var cnt=rooms[i].desks.length+(rooms[i].more?1:0);
+    base.push(Math.max(ROOMMIN,PAD*2+cnt*SLOT));need+=base[i]+WALL;}
+  var S=avail?Math.min(4,Math.max(2,Math.floor(avail/need))):2;
+  var target=Math.floor(avail/S),per=Math.floor(Math.max(0,target-need)/(n||1));
+  var out={S:S,W:0,H:OH,rooms:[],slots:{}},x=MAILW;
+  for(i=0;i<n;i++){var r=rooms[i],cnt2=r.desks.length+(r.more?1:0),w=base[i]+per;
+    var in0=x+Math.floor((w-cnt2*SLOT)/2);            /* desks centre, the +N joins the row */
+    for(j=0;j<r.desks.length;j++)out.slots[r.desks[j].key]={x:in0+j*SLOT,room:i};
+    out.rooms.push({id:r.id,title:r.title,kind:r.kind,x:x,w:w,more:r.more,
+      moreX:r.more?in0+r.desks.length*SLOT:null});
+    x+=w+WALL;}
+  out.W=x;return out;}
+/* The keep-alive slot: slotHtml's markup NEVER changes, so an unchanged section keeps
+   its live node and a rebuilt one simply gets it back from KEPT. */
+function slotHtml(name){return '<div class="slot" data-slot="'+name+'"></div>';}
+function keepAlive(name,node){KEPT[name]=node;}
+function fillSlots(){if(!app||!app.querySelectorAll)return;
+  var els=app.querySelectorAll("[data-slot]");
+  for(var i=0;i<els.length;i++){var el=els[i],name=el.getAttribute("data-slot"),nd=KEPT[name];
+    if(nd&&nd.parentNode!==el)el.appendChild(nd);}}
+var DESKS_SHOW=16,GONE_KEEP=10;
+var POSE_WORD={typing:"editing",reading:"reading",terminal:"running a command",
+  browsing:"on the web",thinking:"thinking",idle:"waiting",done:"done",grey:"stopped"};
+var KEPT={};
+var OH=80,SLOT=40,MAILW=22,WALL=2,PAD=4,ROOMMIN=56;
+var OFFICE_MEM={last:{},gone:{},seen:{}},officeRooms=[];
+var lastData=null,lastId=null;   /* the last fetched answer: a repaint, never a refetch */
+/* ---------- the pixel office: the drawing ----------
+   The mockup's scene, driven by the rooms officeModel builds every poll: a
+   front-view room per run with its title on the wall, a desk with monitor and
+   robot per agent posed by what it is doing, a name plate, a needs-you marker
+   over the head, the mailbox and the ceiling tube at the left edge, and a
+   focusable button over each desk that picks the agent. officeMount builds the
+   one node once and parks it in the keep-alive slot (the poll's swap never
+   recreates it); paint calls officeUpdate with the new rooms; officeTick is the
+   ~6 fps heartbeat -- still mode and reduced motion freeze it, a hidden tab
+   skips it. Colours are the page's own tokens, re-read when the scheme flips. */
+var OC={},SCENE=null,CANVAS=null,CTX=null,OL=null,OROOMS=[];
+var HEADY=35,DESKY=54,FLOORY=68;
+var frame=0,dirty=false,mailFlash=0;   /* mailFlash: the mailbox's tick, flights use it */
+var OFFICE_SIG="";
+/* one whole-pixel rectangle; and a darker (f<0) or lighter (f>0) copy of a hex
+   colour, for the metal and the plastic the tokens do not name */
+function px(x,y,w,h,c){CTX.fillStyle=c;CTX.fillRect(x,y,w,h);}
+function shade(hex,f){var n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;
+  function m(v){return Math.max(0,Math.min(255,Math.round(f<0?v*(1+f):v+(255-v)*f)));}
+  return "rgb("+m(r)+","+m(g)+","+m(b)+")";}
+/* the office wears the page's tokens: read once at mount, again when the colour
+   scheme flips (the media listener below), never guessed at */
+function readTokens(){if(typeof getComputedStyle!=="function")return;
+  var cs=getComputedStyle(document.documentElement);
+  var ks=["wall","wall-low","trim","desk","desk-top","desk-shade","pipe","pipe-hi","pipe-lo",
+    "head","head-line","visor","eye","screen","paper-env","board","board-line",
+    "ok","warn","run","bad","ink","panel","muted"];
+  for(var i=0;i<ks.length;i++)OC[ks[i]]=cs.getPropertyValue("--"+ks[i]).trim();}
+function reducedMotion(){return typeof matchMedia==="function"&&
+  matchMedia("(prefers-reduced-motion: reduce)").matches;}
+/* the scene, built once and kept: a div.o-scene holding the canvas (decoration:
+   every word it shows sits in the overlay as text). No DOM at all -- no
+   createElement, or a canvas that cannot paint -- and nothing is built: the
+   page simply goes without the room. */
+function officeMount(){
+  if(SCENE)return SCENE;
+  if(typeof document.createElement!=="function")return null;
+  var canvas=document.createElement("canvas");
+  if(typeof canvas.getContext!=="function")return null;
+  var ctx=canvas.getContext("2d");
+  if(!ctx)return null;
+  canvas.setAttribute("aria-hidden","true");
+  var node=document.createElement("div");node.className="o-scene";
+  node.appendChild(canvas);
+  SCENE=node;CANVAS=canvas;CTX=ctx;
+  keepAlive("office",node);
+  readTokens();
+  setInterval(officeTick,160);
+  var rz=null;
+  addEventListener("resize",function(){clearTimeout(rz);rz=setTimeout(officeRelayout,150);});
+  if(typeof matchMedia==="function")matchMedia("(prefers-color-scheme: dark)")
+    .addEventListener("change",function(){readTokens();dirty=true;});
+  return SCENE;}
+function officeRelayout(){OFFICE_SIG="";officeUpdate(OROOMS);}
+/* the width the rooms have to fill: the slot itself is display:contents (no box),
+   so the climb goes on to the first ancestor with one -- the office's scroller */
+function officeWidth(){var n=SCENE?SCENE.parentNode:null;
+  while(n&&n.parentNode&&!n.clientWidth)n=n.parentNode;
+  return n&&n.clientWidth?n.clientWidth:0;}
+/* every poll: keep the scene's rooms current. The geometry is only redone when
+   it must be -- the desks (keys and the +N counts) or the scroller's width
+   changed; the hit buttons' labels are words the model just wrote, so those go
+   over every time. Nothing is sized or drawn here that a poll did not change. */
+function officeUpdate(rooms){
+  if(!officeMount())return;
+  fillSlots();   /* the first mount (and an unchanged swap) has not seated the scene yet */
+  OROOMS=rooms||[];
+  var w=officeWidth(),sig=[],i,j;
+  for(i=0;i<OROOMS.length;i++){var r=OROOMS[i];
+    for(j=0;j<r.desks.length;j++)sig.push(r.desks[j].key);
+    sig.push("+"+(r.more||0));}
+  var key=sig.join(",")+"@"+w;
+  if(key!==OFFICE_SIG){OFFICE_SIG=key;
+    OL=officeLayout(OROOMS,w);
+    var dpr=Math.max(1,Math.round(devicePixelRatio||1)),S=OL.S;
+    CANVAS.width=OL.W*S*dpr;CANVAS.height=OH*S*dpr;
+    CANVAS.style.width=OL.W*S+"px";CANVAS.style.height=OH*S+"px";
+    SCENE.style.width=OL.W*S+"px";
+    CTX.setTransform(S*dpr,0,0,S*dpr,0,0);   /* one integer scale, crisp pixels */
+    CTX.imageSmoothingEnabled=false;
+    placeOverlay();}
+  refreshHits();
+  dirty=true;}
+function refreshHits(){
+  if(!SCENE)return;
+  var by={},i,j,bs=SCENE.querySelectorAll(".o-hit");
+  for(i=0;i<OROOMS.length;i++)for(j=0;j<OROOMS[i].desks.length;j++){
+    var d=OROOMS[i].desks[j];by[d.address]=d;}
+  for(i=0;i<bs.length;i++){var b=bs[i],a=b.getAttribute("data-sel"),dd=by[a];
+    b.setAttribute("aria-label",dd?dd.label:String(a));
+    b.setAttribute("aria-pressed",String(a===sel));}}
+/* the words over the pixels: room titles on the wall, the mailbox's name, a
+   plate per desk and one per +N, and a focusable button over each desk. All of
+   it text nodes only -- never a run's title through HTML. */
+function placeOverlay(){
+  if(!SCENE||!OL)return;
+  var olds=SCENE.querySelectorAll(".o-room-title,.o-mail-label,.o-plate,.o-hit"),i;
+  for(i=0;i<olds.length;i++)olds[i].parentNode.removeChild(olds[i]);
+  var ml=document.createElement("div");ml.className="o-mail-label";
+  ml.style.left="0px";ml.style.width=(MAILW-WALL)*OL.S+"px";   /* the mailbox's own column */
+  ml.style.top=54*OL.S+"px";
+  ml.textContent="you, main";SCENE.appendChild(ml);
+  for(i=0;i<OL.rooms.length;i++){var R=OL.rooms[i];
+    var t=document.createElement("div");t.className="o-room-title";
+    t.style.left=(R.x+3)*OL.S+"px";t.style.top=8*OL.S+3+"px";
+    t.style.maxWidth=(R.w-6)*OL.S+"px";
+    t.textContent=R.title;t.title=R.title+", "+(KIND_NAME[R.kind]||R.kind);
+    SCENE.appendChild(t);}
+  for(i=0;i<OROOMS.length;i++){var room=OROOMS[i],LR=OL.rooms[i];
+    for(var j=0;j<room.desks.length;j++){var d=room.desks[j],s=OL.slots[d.key];
+      if(!s)continue;
+      var p=document.createElement("div");p.className="o-plate";p.textContent=d.name;
+      p.style.left=(s.x+20)*OL.S+"px";p.style.top=(DESKY+4)*OL.S+"px";
+      SCENE.appendChild(p);
+      var b=document.createElement("button");b.className="o-hit";b.type="button";
+      b.style.left=s.x*OL.S+"px";b.style.top=(HEADY-14)*OL.S+"px";
+      b.style.width=SLOT*OL.S+"px";b.style.height=(FLOORY-HEADY+14)*OL.S+"px";
+      b.setAttribute("aria-label",d.label);
+      b.setAttribute("aria-pressed",String(d.address===sel));
+      b.setAttribute("data-sel",d.address);
+      b.setAttribute("data-fk","desk:"+d.address);
+      SCENE.appendChild(b);}
+    if(LR&&LR.moreX!=null){var mp=document.createElement("div");mp.className="o-plate";
+      mp.textContent="+"+room.more+" more";
+      mp.style.left=(LR.moreX+20)*OL.S+"px";mp.style.top=(DESKY+4)*OL.S+"px";
+      SCENE.appendChild(mp);}}}
+/* the robot: FAM's colour for its trade, and what its pose says with its whole
+   body -- typing hammers the keys, reading bobs the eyes, the terminal pokes
+   one arm, thinking swings its eyes; idle sleeps (dimmed, Zs come from the
+   badge), done is dimmed too, grey leaves at half light in the muted ink. */
+function drawRobot(d,x,y,f){
+  var pose=d.pose,grey=pose==="grey",dim=pose==="idle";
+  var col=(FAM[d.fam]||FAM.plain).c;if(grey)col=OC.muted;
+  var a0=CTX.globalAlpha;
+  CTX.globalAlpha=a0*(grey?.45:(dim?.55:1));
+  px(x+4,y-3,2,3,OC["head-line"]);
+  var glow=!grey&&!dim&&pose!=="done"&&f%8<5;
+  px(x+3,y-5,4,2,glow?col:shade(col,-.35));
+  px(x,y,10,7,OC["head-line"]);px(x+1,y+1,8,5,OC.head);
+  px(x+2,y+2,6,3,OC.visor);
+  var ex=0,ey=0;
+  if(pose==="reading"||pose==="typing"||pose==="terminal"||pose==="browsing")ex=1;
+  if(pose==="reading")ey=(f%6<3)?0:1;
+  if(pose==="thinking"){ey=0;ex=(f%10<5)?-1:0;}
+  var blink=!grey&&f%37===0;
+  if(pose==="idle"){px(x+3,y+3+1,2,1,OC.muted);px(x+6,y+3+1,2,1,OC.muted);}
+  else if(!blink){var e=pose==="done"?OC.ok:OC.eye;
+    px(x+3+ex,y+3+ey,1,1,e);px(x+6+ex,y+3+ey,1,1,e);}
+  px(x+4,y+7,2,1,OC["head-line"]);
+  px(x-1,y+8,12,11,shade(col,-.25));px(x,y+8,10,10,col);px(x+4,y+10,2,2,shade(col,.45));
+  var armL=OC["head-line"];
+  if(pose==="typing"){px(x-3,y+12+(f%2),2,4,armL);px(x+11,y+13-(f%2),2,4,armL);}
+  else if(pose==="terminal"){px(x-3,y+12,2,4,armL);px(x+11,y+12+((f>>1)%2),2,4,armL);}
+  else{px(x-3,y+11,2,5,armL);px(x+11,y+11,2,5,armL);}
+  CTX.globalAlpha=a0;}
+/* the monitor: three lines of code, a paper with drifting text, a prompt with a
+   blinking cursor, a browser window, or a thinking shade */
+function drawScreen(d,sx,sy,f){
+  var pose=d.pose;px(sx,sy,8,6,OC.screen);
+  if(pose==="typing"){var L=[5,3,6,2,4,6,3];
+    for(var i=0;i<3;i++){var n=L[(i+(f>>1))%L.length];
+      px(sx+1,sy+1+i*2,Math.min(6,n),1,i%2?OC.warn:OC.ok);}}
+  else if(pose==="reading"){px(sx+1,sy,6,6,OC["paper-env"]);
+    for(var j=0;j<3;j++)px(sx+2,sy+1+((j*2+(f>>2))%5),4,1,OC.muted);}
+  else if(pose==="terminal"){px(sx+1,sy+1,1,1,OC.ok);px(sx+2,sy+2,1,1,OC.ok);
+    px(sx+1,sy+3,1,1,OC.ok);if(f%4<2)px(sx+4,sy+3,2,1,OC.ok);}
+  else if(pose==="browsing"){px(sx+2,sy+1,4,4,OC.run);px(sx+3,sy+2,2,1,OC.ok);}
+  else if(pose==="thinking"){px(sx+3,sy+2,2,2,
+    shade(OC.screen&&OC.screen.charAt(0)==="#"?OC.screen:"#24303F",.25));}}
+/* over the head: needs you FIRST (a "?" bubble blinking, an "!" bubble in the
+   bad ink), else the pose's own badge (thinking dots, Zs, a done check) */
+function drawBadge(d,x,y,f){
+  var bx=x+11,by=y-13;
+  if(d.needs==="ask"){
+    var on=f%10<7;
+    px(bx,by,9,8,OC.ink);px(bx+1,by+1,7,6,on?OC.warn:OC.panel);px(bx+1,by+8,2,2,OC.ink);
+    var q=on?OC.ink:OC.warn;
+    px(bx+3,by+2,3,1,q);px(bx+5,by+3,1,1,q);px(bx+4,by+4,1,1,q);px(bx+4,by+6,1,1,q);
+    return;}
+  if(d.needs==="attn"){
+    var on2=f%10<7;
+    px(bx,by,9,8,OC.ink);px(bx+1,by+1,7,6,on2?OC.warn:OC.panel);px(bx+1,by+8,2,2,OC.ink);
+    px(bx+4,by+2,1,3,OC.bad);px(bx+4,by+6,1,1,OC.bad);return;}
+  var pose=d.pose;
+  if(pose==="thinking"){px(bx-1,by+8,2,2,OC.panel);px(bx+1,by+5,3,2,OC.panel);
+    px(bx+3,by-1,11,7,OC.panel);
+    for(var i=0;i<3;i++)px(bx+5+i*3,by+2,2,2,(f>>1)%3===i?OC.ink:OC.muted);}
+  if(pose==="idle"){var z=(f>>2)%6;
+    px(bx+2,by+6-z,3,1,OC.muted);px(bx+3,by+7-z,1,1,OC.muted);px(bx+2,by+8-z,3,1,OC.muted);}
+  if(pose==="done"){px(bx,by+2,8,8,OC.ok);px(bx+2,by+6,1,1,OC.panel);
+    px(bx+3,by+7,1,1,OC.panel);px(bx+4,by+6,1,1,OC.panel);px(bx+5,by+5,1,1,OC.panel);}}
+/* a seat with no robot in it: the +N's desk, outlet, blank monitor and all */
+function drawDeskOnly(x){
+  px(x+11,7,4,3,OC["pipe-lo"]);px(x+12,7,2,3,OC.pipe);
+  px(x+23,HEADY+8,12,10,OC["head-line"]);px(x+25,HEADY+10,8,6,OC.screen);
+  px(x+28,HEADY+18,2,1,OC["head-line"]);
+  px(x+2,DESKY,36,2,OC["desk-top"]);px(x+3,DESKY+2,34,FLOORY-DESKY-2,OC.desk);
+  px(x+3,DESKY+2,34,1,OC["desk-shade"]);px(x+5,FLOORY-2,2,2,OC["desk-shade"]);
+  px(x+33,FLOORY-2,2,2,OC["desk-shade"]);}
+/* one frame of the whole room, exactly the mockup: wall, baseboard, planked
+   floor, room walls, the mailbox with its stub and the tube along the ceiling,
+   then every desk -- outlet, robot (fading as it walks out), monitor, desk, and
+   the run ink under the selected one */
+function drawScene(f){
+  if(!CTX||!OL)return;
+  CTX.clearRect(0,0,OL.W,OH);
+  px(0,0,OL.W,FLOORY,OC.wall);px(0,FLOORY-14,OL.W,14,OC["wall-low"]);
+  px(0,FLOORY-1,OL.W,1,OC.trim);
+  px(0,FLOORY,OL.W,OH-FLOORY,OC.board);
+  for(var x=0;x<OL.W;x+=17)px(x,FLOORY+((x/17)%2?4:7),1,OH,OC["board-line"]);
+  for(var i=0;i<OL.rooms.length;i++)if(i)px(OL.rooms[i].x-WALL,0,WALL,FLOORY,OC.trim);
+  px(MAILW-WALL,0,WALL,FLOORY,OC.trim);
+  px(4,28,16,24,OC["pipe-lo"]);px(5,29,14,22,OC.pipe);
+  px(7,38,10,2,OC["pipe-lo"]);px(6,30,12,1,OC["pipe-hi"]);
+  px(10,7,4,21,OC["pipe-lo"]);px(11,7,2,21,OC.pipe);
+  if(mailFlash>0)px(7,38,10,2,OC.run);
+  px(10,3,OL.W-10,4,OC["pipe-lo"]);px(10,4,OL.W-10,2,OC.pipe);
+  px(10,4,OL.W-10,1,OC["pipe-hi"]);
+  for(var ri=0;ri<OROOMS.length;ri++){var room=OROOMS[ri],LR=OL.rooms[ri];
+    for(var di=0;di<room.desks.length;di++){var d=room.desks[di],s=OL.slots[d.key];
+      if(!s)continue;
+      var dx=s.x;
+      px(dx+11,7,4,3,OC["pipe-lo"]);px(dx+12,7,2,3,OC.pipe);   // tube outlet
+      CTX.save();CTX.globalAlpha=1;
+      if(d.age!=null)CTX.globalAlpha=Math.max(0,Math.min(1,(GONE_KEEP-d.age)/1.5));
+      drawRobot(d,dx+8,HEADY,f);drawBadge(d,dx+8,HEADY,f);
+      CTX.restore();
+      px(dx+23,HEADY+8,12,10,OC["head-line"]);drawScreen(d,dx+25,HEADY+10,f);
+      px(dx+28,HEADY+18,2,1,OC["head-line"]);
+      px(dx+2,DESKY,36,2,OC["desk-top"]);px(dx+3,DESKY+2,34,FLOORY-DESKY-2,OC.desk);
+      px(dx+3,DESKY+2,34,1,OC["desk-shade"]);px(dx+5,FLOORY-2,2,2,OC["desk-shade"]);
+      px(dx+33,FLOORY-2,2,2,OC["desk-shade"]);
+      if(d.address===sel)px(dx+1,FLOORY+2,38,1,OC.run);}
+    if(LR&&LR.moreX!=null)drawDeskOnly(LR.moreX);}
+  /* the fleet last: everything in the air draws over the finished room */
+  for(var fi=0;fi<flights.length;fi++)drawFlight(flights[fi]);}
+/* the heartbeat, once every 160 ms: about 6 frames a second when anything moves.
+   A hidden tab draws nothing; still mode and the OS's reduced-motion freeze the
+   frame counter -- and a frame nothing marked dirty is never redrawn at all. */
+function officeTick(){
+  if(!SCENE||document.hidden)return;
+  if(!(getStill()||reducedMotion())){frame++;dirty=true;}
+  if(dirty){if(mailFlash>0)mailFlash--;drawScene(frame);dirty=false;}}
+/* who the page has picked: the tab's own choice, kept across a reload, read
+   back through the same wrapped storage every other word goes through */
+var sel=null;
+try{sel=sessionStorage.getItem("qwen-watch-sel");}catch(e){}
+/* pick an agent: its card paints as chosen, the desk's button lights as
+   pressed, and a pick made IN the scene scrolls the matching card (outside the
+   scene -- the buttons there carry the same key) into view */
+function selectAgent(address,fromScene){
+  sel=address;
+  try{if(address)sessionStorage.setItem("qwen-watch-sel",address);
+      else sessionStorage.removeItem("qwen-watch-sel");}catch(e){}
+  dirty=true;
+  if(address&&KEY_OK)fetchThread(address);   // open the thread now, not at the next poll
+  if(address&&pendingAsk[address])pollAsk(address);   // an ask whose chain gave up
+                                          // when this agent was unpicked listens
+                                          // again (pollAsk refuses a second chain)
+  if(lastData)paint(lastData,lastId);
+  if(fromScene){
+    var els=document.querySelectorAll("[data-sel]"),nd=null,i;
+    for(i=0;i<els.length;i++){var e2=els[i];
+      if(SCENE&&SCENE.contains(e2))continue;
+      if(e2.getAttribute("data-sel")===address){nd=e2;break;}}
+    if(nd)nd.scrollIntoView({block:"center",
+      behavior:(getStill()||reducedMotion())?"auto":"smooth"});}}
+document.addEventListener("click",function(e){
+  var b=e.target&&e.target.closest?e.target.closest("button.o-hit"):null;
+  if(b){selectAgent(b.getAttribute("data-sel"),true);return;}   // Enter on a focused button is a click
+  b=e.target&&e.target.closest?e.target.closest("button.m-open"):null;
+  if(!b)return;
+  var a=b.getAttribute("data-sel");
+  // the row's Messages button picks the same way the desks do; a second click on
+  // the one already picked closes the thread again
+  selectAgent(a===sel?null:a,false);});
+/* ---------- flights: messages that move, animated (task 12)
+   Every message the viewer saw move through /api/flights becomes a small
+   animation the poll that first showed it: a brass capsule runs the ceiling
+   tube between the mailbox and a desk for a note, an ask, a reply or a
+   question; a pixel envelope arcs between two desks for a shared finding;
+   and the landing puts the first words into a one-line bubble for four
+   seconds. LOAD_T is when this tab woke: a message that moved BEFORE it never
+   replays, and the flown list (FLOWN_KEY in sessionStorage, wrapped like every
+   other store on this page) keeps each event animated ONCE. More than five in
+   one room land as a single "+N" capsule that blinks every desk of the room;
+   still mode and the OS's reduced motion fly nothing at all -- the receiver
+   only blinks. drawScene draws the flights last, and for as long as anything
+   is in the air a requestAnimationFrame chain takes the drawing off the 160 ms
+   heartbeat -- one chain, which stops itself the frame the last flight lands. */
+var FLOWN_KEY="qwen-watch-flown", FLOWN_MAX=500, LOAD_T=Date.now()/1000, flights=[];
+var flownMem=null,flightBusy=0;   /* the memory twin of the flown list, and the
+                                     one rAF chain's in-flight flag */
+/* the flown list, newest last: sessionStorage when it answers, the in-memory
+   copy whenever a read throws or holds nothing -- a private window still
+   plays every event exactly once, just only for as long as the tab lives */
+function flownList(){
+  try{var s=sessionStorage.getItem(FLOWN_KEY);
+    if(s==null)return flownMem?flownMem.slice():[];
+    var v=JSON.parse(s);
+    return Array.isArray(v)?v:(flownMem?flownMem.slice():[]);}
+  catch(e){return flownMem?flownMem.slice():[];}}
+function markFlown(keys){
+  var list=flownList(),i;
+  keys=keys||[];
+  for(i=0;i<keys.length;i++){var k=keys[i];if(k==null)continue;k=String(k);
+    var at=list.indexOf(k);if(at>=0)list.splice(at,1);list.push(k);}   /* newest last */
+  if(list.length>FLOWN_MAX)list=list.slice(list.length-FLOWN_MAX);     /* the last 500 */
+  flownMem=list.slice();
+  try{sessionStorage.setItem(FLOWN_KEY,JSON.stringify(list));}catch(e){}}
+function flownSet(){var list=flownList(),o={},i;
+  for(i=0;i<list.length;i++)o[list[i]]=1;return o;}
+/* the pure half of the feed: what this tab has not animated yet (newFlights --
+   unseen keys, stamped from the load on, in feed order), grouped per run
+   (planFlights): five events of a run play one by one, the sixth and every
+   later one collapse into a single "+N" batch item for that run */
+function newFlights(list,seen,loadT){var out=[],i;
+  if(!Array.isArray(list))return out;
+  for(i=0;i<list.length;i++){var ev=list[i];
+    if(!ev||ev.key==null||(seen&&seen[ev.key]))continue;
+    if(!(ev.t>=loadT))continue;
+    out.push(ev);}
+  return out;}
+function planFlights(events){var order=[],groups={},out=[],i,j;
+  if(!Array.isArray(events))return out;
+  for(i=0;i<events.length;i++){var ev=events[i];if(!ev)continue;
+    var run=String(ev.run==null?"":ev.run);
+    if(!groups[run]){groups[run]=[];order.push(run);}
+    groups[run].push(ev);}
+  for(i=0;i<order.length;i++){var g=groups[order[i]];
+    if(g.length>5)out.push({batch:g.length,run:order[i]});
+    else for(j=0;j<g.length;j++)out.push({ev:g[j]});}
+  return out;}
+/* the feed rides every successful poll (render calls it): the key opens the
+   route, a 403 retires it the way every other read does, and the answer's
+   keys ALL go into the flown list -- a message this tab has seen never
+   animates again, and the fresh ones play as the plan lays them out */
+function fetchFlights(){
+  if(!KEY_OK)return;
+  var hd={};hd["X-Qwen-Watch-Key"]=KEY||"";
+  fetch("/api/flights",{headers:hd,cache:"no-store"}).then(function(res){
+    var st=res.status;
+    if(st!==200&&st!==403)return null;
+    return res.json().then(function(d){
+      if(st===403){                        /* the body's word, like every read */
+        if(!(d&&d.error==="origin"))dropKey();
+        return null;}
+      var list=Array.isArray(d&&d.flights)?d.flights:[],
+          fresh=newFlights(list,flownSet(),LOAD_T),keys=[],i;
+      for(i=0;i<list.length;i++)if(list[i]&&list[i].key!=null)keys.push(list[i].key);
+      markFlown(keys);
+      playPlan(planFlights(fresh));
+      return null;},function(){if(st===403)dropKey();return null;});},function(){});}
+/* the desk an event's side names, in the scene's own keys: "mail" for you and
+   main, the bare run id for a run whose one desk IS the run (a coder loop, a
+   single agent), else run/name -- null when the side names nothing at all */
+function flightKey(ev,side){var n=ev[side];
+  if(n==="you"||n==="main")return "mail";
+  if(!ev.run||n==null||n==="")return null;
+  if(OL&&OL.slots&&OL.slots[ev.run])return ev.run;
+  return ev.run+"/"+n;}
+function flightKnown(k){return k==="mail"||!!(k&&OL&&OL.slots&&OL.slots[k]);}
+/* messages that arrive together take turns: each launches FLY_GAP ms after the one
+   before (across polls too), so every bubble gets its moment on top instead of a
+   pile-up over neighbouring desks. A backlog past FLY_BACKLOG plays at once. With
+   no frame clock (no animation at all) everything plays on the spot. */
+var FLY_GAP=2500,FLY_BACKLOG=15000,flyNext=0;
+function playItem(it){if(it.batch!=null)playBatch(it);else if(it.ev)playFlight(it.ev);}
+function playPlan(p){var items=Array.isArray(p)?p:[p],i;
+  for(i=0;i<items.length;i++){var it=items[i];if(!it)continue;
+    if(typeof requestAnimationFrame!=="function"){playItem(it);continue;}
+    var now=Date.now(),at=Math.max(now,flyNext);
+    if(at-now>FLY_BACKLOG){playItem(it);continue;}   // too far behind: no queue jump
+    flyNext=at+FLY_GAP;
+    if(at<=now)playItem(it);
+    else setTimeout(playItem.bind(null,it),at-now);}}
+/* the "+N" capsule: mailbox to the middle of the run's room, landing on every
+   desk of that run at once with one bubble for the whole batch */
+function playBatch(it){
+  if(!OL||!OROOMS)return;
+  var ri,room=null;
+  for(ri=0;ri<OROOMS.length;ri++)if(OROOMS[ri].id===it.run){room=OROOMS[ri];break;}
+  if(!room||!OL.rooms[ri])return;
+  var LR=OL.rooms[ri],keys=[],k;
+  for(k=0;k<room.desks.length;k++)keys.push(room.desks[k].key);
+  var land=function(){sayMail("+"+it.batch,"messages");
+    for(var m=0;m<keys.length;m++)blinkDesk(keys[m]);};
+  if(getStill()||reducedMotion()){land();return;}
+  var mid=Math.round(LR.x+LR.w/2);
+  flights.push({kind:"tube",plus:true,t:Date.now(),dur:1500,onLand:land,
+    pts:[{x:12,y:30},{x:12,y:5},{x:mid,y:5},{x:mid,y:HEADY-2}]});
+  flightLoop();}
+/* one event: an envelope between two desks, a capsule between the mailbox and
+   one desk; the landing speaks at the receiving end. A desk the current
+   layout does not seat (a unit behind the +N, a run with no room) skips. */
+function playFlight(ev){
+  var fromKey=flightKey(ev,"from"),toKey=flightKey(ev,"to");
+  if(!flightKnown(fromKey)||!flightKnown(toKey))return;
+  var text=ev.text==null?"":String(ev.text),
+      fromName=ev.from==null?"":String(ev.from);
+  if(fromKey!=="mail"&&toKey!=="mail")
+    fly("env",fromKey,toKey,function(){say(toKey,fromName,text);});
+  else if(fromKey==="mail"&&toKey!=="mail"){   // a note or an ask from the mailbox
+    var who=ev.from==="main"?"Main":"You";
+    fly("tube","mail",toKey,function(){say(toKey,who,text);});}
+  else if(fromKey!=="mail")                    // a reply or a question to it
+    fly("tube",fromKey,"mail",function(){sayMail(fromName,text);});}
+/* the bubble: one line over the desk (or the mailbox), the sender in a <b>
+   built by textContent and the words as a text node -- never a message's
+   markup through HTML -- cut at 58 with the ellipsis past 60, fading at 4 s
+   and gone at 4.5 */
+function say(key,who,text){
+  if(!SCENE||!OL)return;
+  var s=OL.slots[key];if(!s)return;
+  var d=document.createElement("div");d.className="o-say";
+  var b=document.createElement("b");b.textContent=who+": ";d.appendChild(b);
+  var t=String(text==null?"":text);
+  d.appendChild(document.createTextNode(t.length>60?t.slice(0,58)+"…":t));
+  d.style.left=(s.x+13)*OL.S+"px";d.style.top=(HEADY-6)*OL.S+"px";
+  SCENE.appendChild(d);
+  setTimeout(function(){d.classList.add("fade");},4000);
+  setTimeout(function(){d.remove();},4500);}
+function sayMail(who,text){
+  if(!SCENE||!OL)return;
+  var d=document.createElement("div");d.className="o-say";
+  var b=document.createElement("b");b.textContent=who+": ";d.appendChild(b);
+  var t=String(text==null?"":text);
+  d.appendChild(document.createTextNode(t.length>60?t.slice(0,58)+"…":t));
+  d.style.left=Math.max(100,12*OL.S)+"px";d.style.top=26*OL.S+"px";
+  SCENE.appendChild(d);
+  setTimeout(function(){d.classList.add("fade");},4000);
+  setTimeout(function(){d.remove();},4500);}
+/* the flight itself: the mockup's tube polyline and envelope arc. Nothing
+   moves while the tab is paused or the OS asks for calm -- then the receiver
+   just blinks and the landing happens on the spot */
+function headPt(id){var s=OL&&OL.slots?OL.slots[id]:null;
+  return s?{x:s.x+13,y:HEADY-2}:null;}
+function fly(kind,from,to,onLand){
+  if(getStill()||reducedMotion()){blinkDesk(to);if(onLand)onLand();return;}
+  var pts;
+  if(kind==="tube"){                  // mailbox -> along the ceiling -> desk, or back
+    var down=from==="mail",h=headPt(down?to:from);
+    if(!h)return;
+    pts=[{x:12,y:30},{x:12,y:5},{x:h.x,y:5},{x:h.x,y:h.y}];
+    if(!down)pts.reverse();
+  }else{                                  // a shared finding: an arc, head to head
+    var a=headPt(from),b=headPt(to);if(!a||!b)return;
+    pts=[a,{x:(a.x+b.x)/2,y:8},b];}
+  flights.push({kind:kind,pts:pts,t:Date.now(),dur:kind==="tube"?1500:1100,
+    onLand:onLand||null,to:to});
+  flightLoop();}
+function blinkDesk(key){
+  if(key==="mail"){mailFlash=8;return;}
+  if(!SCENE||!SCENE.querySelectorAll)return;
+  var bs=SCENE.querySelectorAll(".o-hit"),i;
+  for(i=0;i<bs.length;i++){var b=bs[i];
+    if(b.getAttribute&&b.getAttribute("data-sel")===key){
+      b.style.boxShadow="inset 0 0 0 3px var(--warn)";   /* the mockup's outline */
+      setTimeout(function(){b.style.boxShadow="";},600);return;}}}
+function along(pts,u){              // tube: the polyline by length; env: a quadratic arc
+  if(pts.length===3){var a=pts[0],c=pts[1],b=pts[2],v=1-u;
+    return {x:v*v*a.x+2*v*u*c.x+u*u*b.x,y:v*v*a.y+2*v*u*c.y+u*u*b.y};}
+  var L=0,seg=[],i;
+  for(i=1;i<pts.length;i++){var d=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);
+    seg.push(d);L+=d;}
+  var dd=u*L;
+  for(i=0;i<seg.length;i++){if(dd<=seg[i]){var k=seg[i]?dd/seg[i]:0;
+    return {x:pts[i].x+(pts[i+1].x-pts[i].x)*k,y:pts[i].y+(pts[i+1].y-pts[i].y)*k};}
+    dd-=seg[i];}
+  return pts[pts.length-1];}
+/* one sprite in the air: the brass capsule (the batch one carries its small
+   "+"), or the envelope with its fold of muted pixels */
+function drawFlight(fl){
+  var u=Math.min(1,Math.max(0,(Date.now()-fl.t)/fl.dur)),
+      e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2,
+      p=along(fl.pts,e),x=Math.round(p.x),y=Math.round(p.y);
+  if(fl.kind==="tube"){
+    px(x-3,y-2,6,4,OC["pipe-lo"]);px(x-2,y-1,4,2,OC.run);px(x-2,y-2,4,1,OC["pipe-hi"]);
+    if(fl.plus){px(x-1,y-1,3,1,OC.panel);px(x,y-2,1,3,OC.panel);}}
+  else{px(x-3,y-2,7,5,OC.ink);px(x-2,y-1,5,3,OC["paper-env"]);
+    px(x-1,y,1,1,OC.muted);px(x+1,y,1,1,OC.muted);px(x,y+1,1,1,OC.muted);}}
+/* the fleet's own frames: one requestAnimationFrame chain redraws every frame
+   while anything flies, landing the flights whose time is up; the chain stops
+   itself the frame the last one is down and the 160 ms heartbeat takes over.
+   A browser without requestAnimationFrame gets every flight landed at once. */
+function flightLoop(){
+  if(typeof requestAnimationFrame!=="function"){
+    try{while(flights.length){var fl0=flights.shift();if(fl0.onLand)fl0.onLand();}}
+    finally{dirty=true;}
+    return;}
+  if(flightBusy)return;                                  // every flight joins the one chain
+  flightBusy=1;
+  requestAnimationFrame(function step(){
+    /* rebase on a clock wound back, and keep draining when a landing
+       misbehaves: the chain must never strand the fleet or the busy flag */
+    try{
+      var i;
+      for(i=flights.length-1;i>=0;i--){var fl=flights[i];
+        if(Date.now()<fl.t)fl.t=Date.now();
+        if(Date.now()-fl.t>=fl.dur){flights.splice(i,1);if(fl.onLand)fl.onLand();}}
+      if(SCENE&&!document.hidden)drawScene(frame);}       // the whole room, this frame
+    finally{
+      dirty=true;                                         // and a clean idle frame after it
+      if(flights.length)requestAnimationFrame(step);else flightBusy=0;}});}
+/* the composer's send animation (the next task calls it after a successful
+   POST): the mailbox says the words at once, the capsule runs them out */
+function flyFromMail(address,text){
+  sayMail("You",text);
+  fly("tube","mail",address,function(){say(address,"You",text);});}
+/* ---------- the send key and the thread (task 11)
+   A send link (a #key=K, or #<run id>&key=K, suffix on the viewer's address)
+   hands this tab its key:
+   the page keeps it in sessionStorage for the session, wipes it out of the address
+   bar (the URL is shared and remembered, the key is not), and asks /api/auth once
+   whether it answers. With a key, the selected agent's thread opens: notes and asks
+   with their delivery states, the agent's replies, the findings it shared and
+   received, and its questions; without one the thread is a read-only line. The
+   composer -- the send box itself -- comes in the next task, and threadHtml
+   already leaves its slot where the box will sit. */
+var KEY_HEADER="X-Qwen-Watch-Key",KEY_STORE="qwen-watch-key",KEY=null,KEY_OK=false;
+var threads={},threadBusy={};
+/* the key's one re-check at a time: whether a check stands right now, and when
+   the last one started -- a good poll asks again no oftener than 15 s after
+   that (a refused Origin keeps the key but proves nothing, so the retry is
+   what brings the thread back once the page is served from its own origin) */
+var keyChecking=false,keyCheckAt=0;
+/* the address bar's two facts: the run to show and, once, the key. A part key=K
+   whose K is 32 hex digits is the key (one that only looks like it is ignored);
+   the first part that is no key part at all is the run id, "" when there is none. */
+function parseHash(h){var p={id:"",key:null},seen=false,s=String(h==null?"":h);
+  if(s.charAt(0)==="#")s=s.slice(1);
+  var parts=s.split("&");
+  for(var i=0;i<parts.length;i++){var q=parts[i];
+    if(q.indexOf("key=")===0){
+      if(p.key===null&&/^[0-9a-f]{32}$/.test(q.slice(4)))p.key=q.slice(4);
+    }else if(!seen){p.id=q;seen=true;}}
+  return p;}
+/* take the key from the hash once -- at load and on every hashchange -- and hide
+   it again: the tab remembers it, the address bar forgets it (the run id stays). */
+function takeKeyFromHash(){
+  var p=parseHash(location.hash);
+  if(p.key){
+    KEY=p.key;
+    try{sessionStorage.setItem("qwen-watch-key",p.key);}catch(e){}
+    if(typeof history!=="undefined"&&history.replaceState)
+      history.replaceState(null,"",location.pathname+(p.id?"#"+p.id:""));
+    checkKey();
+  }else{
+    try{KEY=sessionStorage.getItem(KEY_STORE);}catch(e){KEY=null;}
+    if(KEY)checkKey();}}
+/* one cheap POST says whether the key still answers; either way the page repaints
+   from the answer it already holds -- the thread's read-only line hangs on this.
+   The 403's verdict belongs to postJson alone (the body says whether the key or
+   only the Origin was refused), so the check itself retires nothing; its two
+   flags say whether a check stands and when it started, for the poll's retry. */
+function checkKey(){keyChecking=true;keyCheckAt=Date.now();
+  postJson("/api/auth",{}).then(function(r){keyChecking=false;
+  if(r.status===200)KEY_OK=true;
+  if(lastData)paint(lastData,lastId);},function(){keyChecking=false;});}
+/* the key is dead (the viewer says so on any call): forget it everywhere. */
+function dropKey(){KEY=null;KEY_OK=false;
+  try{sessionStorage.removeItem("qwen-watch-key");}catch(e){}}
+/* the one POST path: JSON out, the key in its header, nothing cached; a 403 is
+   READ before it is believed -- the body's own word decides whether the key
+   dies: "origin" blames the page, not the key (the tab keeps it and the poll
+   re-asks), while any other 403 -- and a 403 whose body will not even parse --
+   says the key itself is gone and the tab drops it on the spot. */
+function postJson(path,body){var hd={"Content-Type":"application/json"};
+  hd[KEY_HEADER]=KEY||"";            /* the viewer reads it as X-Qwen-Watch-Key */
+  return fetch(path,{method:"POST",headers:hd,body:JSON.stringify(body),
+    cache:"no-store"}).then(function(res){var st=res.status;
+    return res.json().then(function(data){
+      if(st===403&&!(data&&data.error==="origin"))dropKey();
+      return {status:st,data:data};},function(){
+      if(st===403)dropKey();
+      return {status:st,data:null};});});}
+/* one agent's thread, pulled while it is the selected one: a 403 retires the key
+   unless its body says the Origin was the one refused (every thread whose key
+   died falls back to its read-only line), a 200 caches the answer and repaints.
+   The busy flag keeps one fetch per address across overlapping polls. */
+function fetchThread(address){
+  if(!KEY_OK||threadBusy[address])return;
+  threadBusy[address]=1;
+  markThreadSeen(address);
+  var hd={};hd[KEY_HEADER]=KEY||"";
+  fetch("/api/thread/"+encodeURI(address),{headers:hd,cache:"no-store"})
+    .then(function(res){threadBusy[address]=0;
+      var st=res.status;
+      if(st!==200&&st!==403)return null;
+      /* the body before the verdict, as in every read: only a refusal that
+         does not name the Origin retires the key */
+      return res.json().then(function(d){
+        if(st===403){
+          if(!(d&&d.error==="origin"))dropKey();
+          if(lastData)paint(lastData,lastId);return null;}
+        threads[address]=d;
+        if(lastData)paint(lastData,lastId);
+        return null;},function(){
+        if(st===403){dropKey();if(lastData)paint(lastData,lastId);}
+        return null;});
+    },function(){threadBusy[address]=0;});}
+/* opening a thread reads the agent's replies: their ids go into the office memory,
+   so the desk stops lighting for words this tab has already shown. */
+function markThreadSeen(address){
+  var d=lastData,at=address.indexOf("/"),rid=at<0?address:address.slice(0,at),
+      runs=null,run=null,i;
+  if(Array.isArray(d))runs=d;
+  else if(d&&Array.isArray(d.runs))runs=d.runs;
+  else if(d&&d.id===rid)runs=[d];
+  if(!runs)return;
+  for(i=0;i<runs.length;i++)if(runs[i]&&runs[i].id===rid){run=runs[i];break;}
+  var f=run&&run.msg&&run.msg[address],rs=f&&Array.isArray(f.replies)?f.replies:[];
+  for(i=0;i<rs.length;i++)OFFICE_MEM.seen[rs[i]]=1;}
+/* the thread clock: an item says its hour and minute (the state line keeps the
+   seconds clock already gives). */
+function hm(t){return clock(t).slice(0,5);}
+/* the delivery line of a note, an ask or a received share, worded as the log put
+   it: queued, delivered at HH:MM:SS, deferred to the next round, or undelivered
+   with its reason in the bad ink. */
+function msgStateHtml(m){
+  if(m.state==="queued")return '<span class="m-state wait">queued</span>';
+  if(m.state==="delivered")
+    return '<span class="m-state ok">✓ delivered '+esc(clock(m.state_t))+"</span>";
+  if(m.state==="deferred")return '<span class="m-state">deferred to the next round</span>';
+  if(m.state==="undelivered")
+    return '<span class="m-state bad">undelivered: '+esc(m.reason)+"</span>";
+  return "";}
+/* one thread item, the mockup's chat ported: the who line, the bubble (a cut one
+   ends with its Show full button), the delivery state, an ask's waiting line with
+   its live mss timer and typing dots, and the question card with its option
+   buttons. Every word a message carries goes through esc(); every button the poll
+   can re-render carries a data-fk, so refocus finds it again after the swap. */
+function msgHtml(m,name){
+  var k=m.kind,when=hm(m.t),cls,whoText="",state="",reply="";
+  if(k==="question"){
+    var openq=m.qstate==="open",
+        h='<div class="m-question'+(openq?"":" closed")+'">'+
+        '<div class="m-who">'+esc(name+(openq?" asks you, ":" asked, ")+when)+'</div>'+
+        '<p>'+esc(m.text)+'</p>';
+    if(openq){
+      h+='<div class="m-opts">'+(Array.isArray(m.options)?m.options:[]).map(function(o,i){
+        return '<button type="button" class="m-opt" data-opt="'+esc(o)+'" data-q="'+esc(m.q)+
+          '" data-fk="opt:'+esc(m.q)+":"+i+'">'+esc(o)+"</button>";}).join("")+
+        '<button type="button" class="m-opt" data-opt="" data-q="'+esc(m.q)+
+          '" data-fk="opt:'+esc(m.q)+':own">Write my own answer</button></div>';}
+    else if(m.qstate==="answered")
+      h+='<span class="m-state ok">Answered by '+esc(m.by==="main"?"main":"you")+
+        " at "+esc(hm(m.at))+"</span>";
+    else if(m.qstate==="dropped")
+      h+='<span class="m-state bad">Dropped: '+esc(m.reason)+"</span>";
+    else h+='<span class="m-state">Not answered</span>';
+    return h+"</div>";}
+  if(k==="note"||k==="ask"){
+    cls=m.who==="main"?"main":"you";
+    whoText=(m.who==="main"?"Main session":"You")+", "+when;
+    if(k==="ask")whoText+=", asked";
+    if(m.answers)whoText+=", answered the question";
+    state=msgStateHtml(m);
+    if(k==="ask"&&m.reply==="waiting")
+      reply='<span class="m-state wait"><span class="m-typing"><i></i><i></i><i></i></span>'+
+        "waiting for a reply, "+tickSpan(m.t,"mss")+"</span>";
+    else if(k==="ask"&&m.reply==="ended")
+      reply='<span class="m-state">ended without answering</span>';
+  }else if(k==="reply"){
+    cls="agent";whoText=name+", "+when+", reply";
+  }else if(k==="share_out"){
+    cls="share";
+    whoText=name+" shared with "+(Array.isArray(m.to)?m.to:[]).join(", ")+", "+when;
+  }else if(k==="share_in"){
+    cls="share";whoText=(m.who==null?"":m.who)+" shared with this agent, "+when;
+    state=msgStateHtml(m);
+  }else{cls="agent";whoText=name+", "+when;}
+  return '<div class="m-msg '+cls+'"><span class="m-who">'+esc(whoText)+"</span>"+
+    '<div class="m-bubble">'+esc(m.text)+
+    (m.cut?'<button type="button" class="m-full" data-full="'+esc(m.key)+
+      '" data-fk="full:'+esc(m.key)+'">Show full</button>':"")+"</div>"+state+reply+"</div>";}
+/* the whole thread: its head (whose NAME it is, how many messages), the items in a
+   scrolling log, and what sits under them -- the composer's slot when the agent can
+   receive, the reason it cannot when it can't, the read-only line when this tab has
+   no key, and Loading messages… until the answer rides in on a poll. */
+function threadHtml(address,name){
+  var t=threads[address],
+      h='<div class="m-wrap" data-thread="'+esc(address)+'">'+
+      '<div class="m-head"><h3>Messages with '+esc(name)+"</h3>";
+  if(!KEY_OK)
+    return h+"<span></span></div>"+
+      '<div class="m-readonly">Read-only. To message agents, open the send link '+
+      "printed by <code>watch.py url --send</code>.</div></div>";
+  if(!t)
+    return h+"<span>Loading messages…</span></div>"+
+      '<div class="m-thread" role="log" aria-label="Messages with '+esc(name)+
+      '"><p class="m-state">Loading messages…</p></div></div>';
+  var items=Array.isArray(t.items)?t.items:[],n=items.length;
+  h+="<span>"+(n?cnt(n,"message"):"No messages yet")+"</span></div>"+
+    '<div class="m-thread" role="log" aria-label="Messages with '+esc(name)+'">'+
+    items.map(function(m){return msgHtml(m,name);}).join("")+
+    (n?"":"<p class=\"m-state\">Nothing sent or received yet. A note you send arrives"+
+      " at the agent\'s next model call.</p>")+
+    "</div>"+
+    (t.can_send?slotHtml("composer"):
+      '<div class="m-readonly">'+esc(name)+(t.why==="messaging off"?
+        " has messaging off, so it has no thread or send box.":
+        " has finished, so it can\'t receive messages. Its thread stays here to read.")+
+      "</div>")+
+    "</div>";
+  return h;}
+/* the name a desk address spells: run/name is the unit; a solo run's bare id is
+   its coder (loop) or its agent (single shot) -- the mirror of deskAddress. */
+function addrName(r,address){return address===r.id?
+  (r.kind==="until-done"?"coder":"agent"):address.slice(r.id.length+1);}
+/* Show full: one cut item's uncut text, swapped into the cached thread and
+   repainted. A 403 is read before it is believed, the way every other read
+   does: the body's word decides, and only a refusal that does not name the
+   Origin retires the key. */
+document.addEventListener("click",function(e){
+  var b=e.target&&e.target.closest?e.target.closest("button.m-full"):null;
+  if(!b)return;
+  var w=e.target.closest("[data-thread]");
+  if(!w)return;
+  var address=w.getAttribute("data-thread"),key=b.getAttribute("data-full"),
+      hd={};hd[KEY_HEADER]=KEY||"";
+  fetch("/api/thread/"+encodeURI(address)+"?full="+encodeURIComponent(key),
+        {headers:hd,cache:"no-store"})
+    .then(function(res){
+      var st=res.status;
+      if(st!==200&&st!==403)return null;
+      return res.json().then(function(d){
+        if(st===403){
+          if(!(d&&d.error==="origin"))dropKey();
+          if(lastData)paint(lastData,lastId);return null;}
+        var t=threads[address],it=d&&d.item,
+            items=it&&t&&Array.isArray(t.items)?t.items:null,i;
+        if(items)for(i=0;i<items.length;i++)
+          if(items[i]&&items[i].key===key){items[i].text=it.text;items[i].cut=false;}
+        if(lastData)paint(lastData,lastId);
+        return null;},function(){
+        if(st===403){dropKey();if(lastData)paint(lastData,lastId);}
+        return null;});
+    },function(){});});
+/* ---------- the composer: send from the page (task 13)
+   The send box under the selected agent's thread, the mockup's composer ported:
+   a note (the agent reads it and keeps going) and an Ask (the agent is asked to
+   answer with its reply tool, and the page polls its thread every second until
+   the answer arrives). The box is one kept node -- built by DOM calls, parked in
+   the slot threadHtml leaves -- so the 2.5 s poll rewrites the page around it
+   while the draft, the caret and the focus stay exactly where the user left
+   them. When the agent has an open question, its option buttons turn the box
+   into an answer box; a note is the default submit, Ask never is. */
+var COMPOSER=null, cMode="note", cQ=null, pendingAsk={};
+var cBusy=0,pollChain={};   /* a send in flight, and the one ask chain per address */
+/* the send box for one agent, built by DOM calls (every word a textContent, the
+   user's own typing always kept as data) and parked in the keep-alive slot: the
+   same address keeps its node -- draft and all -- across every poll; another
+   address builds a new one, and the old node leaves with its draft (switching
+   agents starts empty). */
+function composerNode(address,name){
+  if(COMPOSER&&COMPOSER.getAttribute("data-addr")===address)return COMPOSER;
+  var f=document.createElement("form");
+  f.className="m-composer";f.noValidate=true;
+  f.setAttribute("data-addr",address);
+  COMPOSER=f;keepAlive("composer",f);
+  cMode="note";cQ=null;
+  var lab=document.createElement("label");
+  lab.className="sr-only";lab.textContent="Message to "+name;lab.htmlFor="m-msg";
+  var ta=document.createElement("textarea");
+  ta.id="m-msg";ta.maxLength=8000;
+  ta.setAttribute("data-fk","compose:text");
+  ta.addEventListener("input",function(){
+    f._cnt.textContent=ta.value.length+" / 8000";composerEnable(f);});
+  ta.addEventListener("keydown",function(e){
+    if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){       // the box's one submit key:
+      e.preventDefault();                              // note mode sends the note,
+      /* NOT f.requestSubmit: its submitter must be enabled, and the buttons are
+         disabled while the box is empty or a send is in flight -- a disabled
+         submitter throws instead of submitting. The in-flight chord is stopped
+         by sendFromComposer's own guard; an empty one the server refuses. */
+      sendFromComposer(cMode==="answer"?"answer":"note");}});   // answer sends the answer
+  var bar=document.createElement("div");bar.className="m-bar";
+  var cnt=document.createElement("span");cnt.className="m-count";
+  cnt.textContent="0 / 8000";
+  var btns=document.createElement("div");btns.className="m-btns";
+  bar.appendChild(cnt);bar.appendChild(btns);
+  var err=document.createElement("div");err.className="m-err";
+  err.setAttribute("role","alert");
+  f.appendChild(lab);f.appendChild(ta);f.appendChild(bar);f.appendChild(err);
+  f.addEventListener("submit",function(e){
+    e.preventDefault();
+    var k=(e.submitter&&e.submitter.getAttribute("data-k"))||"note";
+    sendFromComposer(k);});
+  f._nm=String(name);f._ta=ta;f._cnt=cnt;f._btns=btns;f._err=err;
+  setComposerMode("note");
+  return f;}
+/* note <-> answer, in place: only the mode line, the placeholder and the buttons
+   are rebuilt -- the textarea element itself, and its value unless a draft is
+   handed in, ride through untouched, so the user's words never move under them. */
+function setComposerMode(mode,q,draft){
+  if(!COMPOSER)return;
+  var f=COMPOSER,mk,m,x;
+  cMode=mode==="answer"?"answer":"note";
+  cQ=cMode==="answer"?String(q==null?"":q):null;
+  if(f._mode){f.removeChild(f._mode);f._mode=null;}
+  if(cMode==="answer"){
+    m=document.createElement("div");m.className="m-mode";
+    m.textContent="Answering the question above.";
+    x=document.createElement("button");
+    x.type="button";x.textContent="Cancel";
+    x.setAttribute("data-fk","compose:cancel");
+    // Cancel is the way out that costs nothing: note mode again, draft kept
+    x.addEventListener("click",function(){setComposerMode("note");});
+    m.appendChild(x);
+    f.insertBefore(m,f.firstChild);f._mode=m;}
+  f._ta.placeholder=cMode==="answer"?
+    "Your answer to "+f._nm:
+    "Write to "+f._nm+". A note steers it; Ask waits for its reply.";
+  if(draft!=null)f._ta.value=String(draft);
+  while(f._btns.firstChild)f._btns.removeChild(f._btns.firstChild);
+  f._note=null;f._ask=null;f._ans=null;
+  mk=function(label,cls,k,fk){
+    var b=document.createElement("button");
+    b.type="submit";b.className=cls;b.textContent=label;
+    b.setAttribute("data-k",k);b.setAttribute("data-fk",fk);
+    f._btns.appendChild(b);return b;};
+  if(cMode==="answer"){
+    f._ans=mk("Send answer","m-btn primary","answer","compose:answer");}
+  else{
+    f._note=mk("Send note","m-btn","note","compose:note");
+    f._ask=mk("Ask","m-btn primary","ask","compose:ask");}
+  f._cnt.textContent=f._ta.value.length+" / 8000";
+  composerEnable(f);}
+/* the buttons answer only to real words and to nothing already in flight */
+function composerEnable(f){
+  var off=f._ta.value.trim()===""||!!cBusy;
+  if(f._note)f._note.disabled=off;
+  if(f._ask)f._ask.disabled=off;
+  if(f._ans)f._ans.disabled=off;}
+/* one POST and the truth of it: 200 clears the box, sends the words flying and
+   asks for the thread again (an Ask also starts its one-second listen); anything
+   else keeps every typed word and shows the viewer's own reason in the error line
+   -- through textContent, because those words are data, not markup. A 403 has
+   already retired the key inside postJson; the next paint shows the read-only
+   line. Whichever way the send lands, BOTH boxes answer again when the user
+   switched agents mid-flight: the one that sent, and the one now on the page --
+   it was built disabled with cBusy up, and only this completion frees it. */
+function sendFromComposer(kind){
+  var f=COMPOSER;
+  if(!f||cBusy)return;
+  var address=f.getAttribute("data-addr"),text=f._ta.value,
+      path=kind==="answer"?"/api/answer":"/api/send",
+      body=kind==="answer"?{address:address,q:cQ,text:text}
+                          :{address:address,kind:kind,text:text},
+      wasIn=f.contains(document.activeElement);   // the caret inside THIS box at
+                                          // the send: the 200 rebuild gives it back
+  cBusy=1;composerEnable(f);
+  postJson(path,body).then(function(r){
+    cBusy=0;
+    var st=r.status,data=r.data,errEl=f.querySelector?f.querySelector(".m-err"):null;
+    if(st===200&&data&&data.ok===true){
+      f._ta.value="";
+      if(errEl)errEl.textContent="";
+      if(COMPOSER===f){
+        setComposerMode("note");
+        // the rebuild dropped the focus to the body: back to the textarea the
+        // user was typing in (the same preventScroll call the options make)
+        if(wasIn)f._ta.focus({preventScroll:true});}
+      flyFromMail(address,text);
+      fetchThread(address);
+      if(kind==="ask"&&data.id!=null){pendingAsk[address]=data.id;pollAsk(address);}
+      composerEnable(f);
+      if(COMPOSER&&COMPOSER!==f)composerEnable(COMPOSER);
+      return;}
+    if(errEl)errEl.textContent=(data&&data.error)||("Could not send (HTTP "+st+").");
+    composerEnable(f);
+    if(COMPOSER&&COMPOSER!==f)composerEnable(COMPOSER);},function(){
+    cBusy=0;
+    var errEl=f.querySelector?f.querySelector(".m-err"):null;
+    if(errEl)errEl.textContent="Could not reach the viewer.";
+    composerEnable(f);
+    if(COMPOSER&&COMPOSER!==f)composerEnable(COMPOSER);});}
+/* the Ask's listen: while this address has a pending ask, fetch its thread once a
+   second (one setTimeout chain per address at most) until the item ask:<id>
+   reports answered or ended, or the agent is no longer the selected one. The wait
+   line under the ask carries the ten-minute verdict (the thread's own mss timer,
+   "no reply yet, still listening"); the chain simply keeps listening while the
+   page stays open. When the answer lands: the bubble over the robot and one word
+   to the screen reader, once. */
+function pollAsk(address){
+  if(!pendingAsk[address]||pollChain[address])return;
+  pollChain[address]=1;
+  setTimeout(function(){
+    pollChain[address]=0;
+    if(!pendingAsk[address]||sel!==address)return;
+    fetchThread(address);
+    var id=pendingAsk[address],t=threads[address],
+        items=(t&&Array.isArray(t.items))?t.items:[],i,m,it=null,rp=null;
+    for(i=0;i<items.length;i++){m=items[i];if(!m)continue;
+      if(m.key==="ask:"+id)it=m;else if(m.key==="reply:"+id)rp=m;}
+    if(!it||(it.reply!=="answered"&&it.reply!=="ended")){pollAsk(address);return;}
+    delete pendingAsk[address];
+    if(it.reply==="answered"){
+      var nm=t.name==null?address:String(t.name),
+          txt=rp&&rp.text!=null?String(rp.text):"";
+      say(address,nm,txt);
+      srSay(nm+" replied.");}},1000);}
+/* the question's option buttons (and Write my own answer) turn the box into an
+   answer box: an option's own words become the draft, the empty one starts a
+   blank answer; then the caret goes to the end of the line being typed. */
+function optionClick(e){
+  var b=e.target&&e.target.closest?e.target.closest("button.m-opt"):null;
+  if(!b)return;
+  var w=e.target.closest("[data-thread]");
+  if(!w||!COMPOSER)return;
+  if(COMPOSER.getAttribute("data-addr")!==w.getAttribute("data-thread"))return;
+  var opt=b.getAttribute("data-opt");
+  setComposerMode("answer",b.getAttribute("data-q"),opt==null?"":opt);
+  var ta=COMPOSER._ta;
+  if(ta){ta.focus({preventScroll:true});
+    var L=ta.value.length;ta.setSelectionRange(L,L);}}
+document.addEventListener("click",optionClick);
 var app=document.getElementById("app"),lastOk=0;
 var failSince=0,fails=0;  /* since when the viewer has not answered, and how many times
                              in a row: the first miss may be one slow poll, the second
@@ -1039,18 +2257,54 @@ function titleFor(r){var o=outcome(r),att=Array.isArray(r.attention)?r.attention
    focus -- a run card, a finished row, a hide button, a phase header, a feed button,
    the pause button, anything -- is found again by that key after the swap */
 function focusKey(){var a=document.activeElement;if(!a||!a.getAttribute)return null;
-  return a.hasAttribute("data-fk")?{attr:"data-fk",v:a.getAttribute("data-fk")}:null;}
+  if(!a.hasAttribute("data-fk"))return null;
+  var k={attr:"data-fk",v:a.getAttribute("data-fk")};
+  /* the composer's caret is part of the focus: a typing cursor that lands back at
+     position 0 after every poll is the page stealing the user's place in the box */
+  if(a.tagName==="TEXTAREA"){k.s0=a.selectionStart;k.s1=a.selectionEnd;}
+  return k;}
 function refocus(k){if(!k)return;var bs=app.querySelectorAll("[data-fk]");
-  for(var i=0;i<bs.length;i++){if(bs[i].getAttribute("data-fk")===k.v){bs[i].focus({preventScroll:true});return;}}}
+  for(var i=0;i<bs.length;i++){if(bs[i].getAttribute("data-fk")===k.v){
+    bs[i].focus({preventScroll:true});
+    if(typeof k.s0==="number"&&typeof k.s1==="number"&&bs[i].setSelectionRange)
+      bs[i].setSelectionRange(k.s0,k.s1);
+    return;}}}
+function pad2(n){return (n<10?"0":"")+n;}
 /* The 1 s ticker fills every live duration -- the numbers are never baked into the
    HTML (which would rebuild the page every poll just to move a clock). While the
    viewer is not answering the clocks freeze with everything else: the page says it
-   is what the viewer LAST showed, and a clock moving past that sentence is a lie. */
+   is what the viewer LAST showed, and a clock moving past that sentence is a lie.
+   The mss format is an ask waiting for its reply: minutes and seconds (M:SS), and
+   once ten minutes have gone by the wait stops counting -- the whole line becomes
+   its own answer, "no reply yet, still listening". */
 function tickAll(){if(!app||failSince)return;var els=app.querySelectorAll(".tick"),now=Date.now()/1000;
   for(var i=0;i<els.length;i++){var el=els[i],s=parseFloat(el.getAttribute("data-since"));
-    if(!isFinite(s))continue;var t=dur(now-s);
-    var txt=el.getAttribute("data-fmt")==="ago"?t+" ago":t;
+    if(!isFinite(s))continue;var fmt=el.getAttribute("data-fmt");
+    if(fmt==="mss"){var secs=Math.max(0,Math.round(now-s));
+      if(secs>=600){var par=el.parentNode;
+        if(par)par.textContent="no reply yet, still listening";
+        continue;}
+      var mss=Math.floor(secs/60)+":"+pad2(secs%60);
+      if(el.textContent!==mss)el.textContent=mss;continue;}
+    var t=dur(now-s);
+    var txt=fmt==="ago"?t+" ago":t;
     if(el.textContent!==txt)el.textContent=txt;}}
+/* The thread keeps its reading place across the poll: an .m-thread that was at the
+   bottom (or is new, so its newest message should show) is scrolled to the bottom
+   again after the swap; one the reader had scrolled up in keeps its scrollTop. */
+var threadScroll={};
+function saveThreadScroll(){var ws=app.querySelectorAll(".m-wrap[data-thread]");
+  for(var i=0;i<ws.length;i++){var a=ws[i].getAttribute("data-thread"),
+      th=ws[i].querySelector?ws[i].querySelector(".m-thread"):null;
+    if(!a||!th)continue;
+    threadScroll[a]={top:th.scrollTop,
+      bottom:th.scrollTop+th.clientHeight>=th.scrollHeight-4};}}
+function restoreThreadScroll(){var ws=app.querySelectorAll(".m-wrap[data-thread]");
+  for(var i=0;i<ws.length;i++){var a=ws[i].getAttribute("data-thread"),
+      th=ws[i].querySelector?ws[i].querySelector(".m-thread"):null,s;
+    if(!a||!th)continue;s=threadScroll[a];
+    if(!s||s.bottom)th.scrollTop=th.scrollHeight;
+    else th.scrollTop=s.top;}}
 /* The poll rewrites as little as it can. Every top-level piece of the page carries a
    data-sec key (the hero, each wave section, the feed, the run lists); the same HTML
    as last poll swaps nothing at all -- robots keep looping, selections and the crew
@@ -1078,6 +2332,7 @@ function sameOrder(a,b){if(!a||!b||a.list.length!==b.list.length)return false;
 function swap(html){if(!app||html===lastHtml)return;
   var secs=null;try{secs=splitSecs(html);}catch(e){secs=null;}
   var crew=app.querySelector(".crew"),sc=crew?crew.scrollLeft:0;
+  saveThreadScroll();          // where the reader left each thread
   var part=!!secs&&sameOrder(secs,lastSecs);
   if(part)for(var i=0;i<secs.list.length;i++){var s=secs.list[i];
     if(lastSecs.map[s.k]===s.html)continue;
@@ -1088,9 +2343,10 @@ function swap(html){if(!app||html===lastHtml)return;
   if(!part)app.innerHTML=html;
   lastHtml=html;lastSecs=secs;
   var c2=app.querySelector(".crew");if(c2)c2.scrollLeft=sc;
-  tickAll();}
+  restoreThreadScroll();   // same place again -- or the bottom, for a thread that was there
+  tickAll();fillSlots();}   // and the live nodes go back into the slots the swap rebuilt
 function render(){
-  var id=location.hash.slice(1);
+  var id=parseHash(location.hash).id;   // the key part of the hash is not the id
   var url=id?"/api/run/"+encodeURIComponent(id):"/api/runs";
   fetch(url,{cache:"no-store"}).then(function(res){
     if(res.status===404) return {missing:true};
@@ -1100,14 +2356,14 @@ function render(){
     failSince=0;fails=0;htmlClass("offline",false);
     lastOk=Date.now();
     checkPageVersion(d);
-    var fk=focusKey();
-    if(id){ if(d.missing) swap(topbar(0)+'<div data-sec="back"><a class="back" href="#" data-fk="back">← All runs</a></div><div data-sec="gone"><p class="note">This run is no longer on the page. Finished runs leave after a while.</p></div>');
-      else { swap(topbar(outcome(d)==="running")+detail(d)); document.title=titleFor(d); }
-      srCheck(d); }
-    else { var runs=Array.isArray(d)?d:(d&&d.runs); var live=runs.filter(function(r){return outcome(r)==="running";}).length;
-      swap(topbar(live)+overview(runs));
-      document.title=(live?live+" running, ":"")+"qwen watch"; }
-    refocus(fk);
+    lastData=d;lastId=id;   /* the answer stays put: a repaint later paints from here */
+    paint(d,id);
+    // the check asked once, at load: a tab still holding a key that never proved
+    // itself (a refused Origin keeps it, a lost network proved nothing) is asked
+    // again on a good poll -- no oftener than 15 s and never on a standing check
+    if(KEY&&!KEY_OK&&!keyChecking&&Date.now()-keyCheckAt>15000)checkKey();
+    if(sel)fetchThread(sel);   // the selected agent's thread rides every successful poll
+    fetchFlights();            // and the messages that moved since the tab woke animate once
   }).catch(function(){
     if(!failSince){failSince=Date.now()/1000;srSay("Lost the viewer.");}
     fails++;
@@ -1117,7 +2373,32 @@ function render(){
     else { var t=app.querySelector('[data-sec="top"]'); if(t) t.outerHTML=topbar(0)+(fails>=2?offlineHtml(failSince):""); }
   });
 }
-window.addEventListener("hashchange",function(){window.scrollTo(0,0);render();});
+/* The build half of the poll: given a fetched answer, paint the page. render() owns
+   everything about the CONNECTION (fetch, the 404, the bookkeeping below it); paint
+   owns only the HTML -- so a later repaint (a thread that arrived, the office) can
+   call paint(lastData,lastId) without ever touching what the viewer is said to be. */
+function paint(d,id){
+  var fk=focusKey();
+  /* the send box is built -- kept node or fresh one -- while the HTML about to be
+     swapped already holds its slot (threadHtml leaves it when the agent can send):
+     fillSlots, swap's last act, grafts the node into whatever slot the swap left */
+  if(sel&&KEY_OK&&threads[sel]&&threads[sel].can_send)
+    composerNode(sel,String(threads[sel].name==null?sel:threads[sel].name));
+  if(id){ if(d.missing) swap(topbar(0)+'<div data-sec="back"><a class="back" href="#" data-fk="back">← All runs</a></div><div data-sec="gone"><p class="note">This run is no longer on the page. Finished runs leave after a while.</p></div>');
+    else { swap(topbar(outcome(d)==="running")+detail(d)); document.title=titleFor(d); }
+    srCheck(d); }
+  else { var runs=Array.isArray(d)?d:(d&&d.runs); var live=runs.filter(function(r){return outcome(r)==="running";}).length;
+    swap(topbar(live)+overview(runs));
+    document.title=(live?live+" running, ":"")+"qwen watch"; }
+  refocus(fk);
+  officeRooms=officeModel(id?[d]:(d.runs||[]),OFFICE_MEM,Date.now()/1000);
+  officeUpdate(officeRooms);   // the scene follows the rooms; it is never rebuilt by the swap
+}
+window.addEventListener("hashchange",function(){window.scrollTo(0,0);
+  takeKeyFromHash();render();});   // a fresh send link in the bar is taken before the redraw
+// a send link hands the tab its key once, before the first render; the stored one
+// answers for every later load of the same tab
+takeKeyFromHash();
 // the stored pause choice takes effect before the first frame, not after a moving one
 applyStill();
 render(); setInterval(render,2500); setInterval(tickAll,1000);
