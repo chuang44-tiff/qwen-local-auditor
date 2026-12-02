@@ -524,6 +524,8 @@ STEERING  (send a note to a RUNNING local agent; it arrives as a plain user
       --answer ADDRESS ID
                        Print the reply to an earlier --ask (works after the
                        run ended).
+      --answer-question ADDRESS qN
+                       Answer an agent's ask_main question; only the first answer goes (exit 13 when someone answered first).
       --next-ask ID    Wait for the oldest ask of the until-done loop ID and
                        claim it: prints the claimed ask's path and exits 0 (the
                        ask's text is never printed). --wait SECONDS (1..3600,
@@ -1354,6 +1356,7 @@ while [ $# -gt 0 ]; do
     --notes)              MSG_MODE=notes;  MSG_ARGS=("${@:2}"); shift $# ;;
     --ask)                MSG_MODE=ask;    MSG_ARGS=("${@:2}"); shift $# ;;
     --answer)             MSG_MODE=answer; MSG_ARGS=("${@:2}"); shift $# ;;
+    --answer-question)    MSG_MODE=answer-question; MSG_ARGS=("${@:2}"); shift $# ;;
     # The asks CLI (spec 10.2): the same verbatim takeover for --next-ask/
     # --amend; the grammar is lib/asks.py's to enforce, so the launcher parses
     # nothing after the sub-command here either.
@@ -1778,7 +1781,8 @@ fi
 # (spec 4.4). lib/notes.py owns the --send/--notes/--ask/--answer grammar and every
 # exit code (K9, and 11.2 for the ask): 0 queued (or delivered, with --wait; the
 # reply printed, for --ask/--answer), 2 usage, 3 unavailable, and 10/11/12 for
-# the --wait outcomes (10 no answer yet, 11 the agent ended without answering);
+# the --wait outcomes (10 no answer yet, 11 the agent ended without answering),
+# and 13 already answered (--answer-question: the other side got there first);
 # lib/asks.py owns --next-ask/--amend (spec 10.2):
 # 0 claimed/queued, 2 usage, 3 unavailable, 10 no ask yet, 11 run ended. They are
 # this run's exit codes, passed through untouched.

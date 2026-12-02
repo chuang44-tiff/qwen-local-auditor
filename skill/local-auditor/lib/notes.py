@@ -41,12 +41,14 @@ is written. `take_pending(inbox, reason)` is the supervisor's between-rounds dra
 Text limits: non-empty after strip, at most 8,000 Unicode characters and 32 KiB UTF-8.
 
 CLI (spec 4.4/K9 and 11.2; qwen-agent.sh dispatches `--send`/`--notes`/`--ask`/
-`--answer` here before preflight):
+`--answer`/`--answer-question` here before preflight):
 
   python lib/notes.py send ADDRESS [--wait SECONDS] [-f FILE | -f -] [--] TEXT
   python lib/notes.py notes ADDRESS
   python lib/notes.py ask ADDRESS [--wait SECONDS] [-f FILE | -f -] [--] TEXT
   python lib/notes.py answer ADDRESS NOTE_ID [--wait SECONDS]
+  python lib/notes.py answer-question ADDRESS qN [--wait SECONDS]
+      [-f FILE | -f -] [--] TEXT
 
 `send` prints the note id on stdout and exits 0; exit 2 is usage (bad grammar, empty
 or oversized text, bad option combination), exit 3 is unavailable (no such run, run or
@@ -73,6 +75,20 @@ a reply later -- even after the run ended (resolve with require_running=False: n
 running, pid or closed checks): an id with neither an inbox note (in `delivered/`,
 `new/` or `undelivered/`) nor a reply is `no such ask: <id>` and 3; a reply prints as
 above and exits 0; no reply waits like --ask (closed 11, wait over 10).
+
+`answer-question ADDRESS qN ...` (11.3) answers the agent's open ask_main question qN.
+Every main-session note -- --send, --ask, answer-question -- goes through the ONE
+function queue_main_note, which also enforces first-answer-wins on the marker under
+RUN/asks/answered/<q> (lib/asks.py): the first answer queues its note and flips the
+marker to sent; a second answerer is refused with `already answered by <main|you> at
+HH:MM` and exit 13 (EXIT_ANSWERED); a q the asker never admitted -- or a run with no
+asks layout at all, a single-shot agent -- is `no open question <q> for <address>`
+and 3; a malformed q is 2. A plain --send/--ask to an asker with open questions takes
+the oldest one's marker too (that first note IS the answer); losing that race is not
+an error, just a plain note. `via="page"` marks a note the watch page sent: the
+queued log line carries `"via": "page"` -- never the note body, the agent reads the
+same text either way -- and `notes` prints those rows with `(page)` before the
+preview.
 """
 import contextlib
 import json
@@ -111,6 +127,7 @@ SENDER = "main"                        # phase 1: every note comes from the main
 
 EXIT_OK, EXIT_USAGE, EXIT_UNAVAILABLE = 0, 2, 3
 EXIT_STILL_QUEUED, EXIT_UNDELIVERED, EXIT_DEFERRED = 10, 11, 12
+EXIT_ANSWERED = 13                   # --answer-question: the other side answered first
 
 ASK_WAIT_DEFAULT = 600                       # --ask with no --wait: ten minutes
 ASK_POLL = 1                                 # seconds between read_reply polls (4.3)
@@ -247,13 +264,17 @@ def append_log(inbox, rec):
     append_jsonl(os.path.join(inbox, LOG_FILE), rec)
 
 
-def log_note(inbox, note_id, to_addr, sender, state, reason=None, text_len=None):
-    """One log line: {"t","id","to","from","state","reason"?,"len"}. The text is never
-    here; `len` is len(text) in Unicode characters."""
+def log_note(inbox, note_id, to_addr, sender, state, reason=None, text_len=None,
+             via=None):
+    """One log line: {"t","id","to","from","state","reason"?,"len","via"?}. The text
+    is never here; `len` is len(text) in Unicode characters. `via` ("page" for a
+    watch-page send, 11.3) rides only the line this function writes."""
     rec = {"t": _now_t(), "id": note_id, "to": to_addr, "from": sender,
            "state": state, "len": int(text_len or 0)}
     if reason:
         rec["reason"] = str(reason)
+    if via is not None:
+        rec["via"] = str(via)
     if rec["state"] not in STATES:
         raise NotesError("unknown note state %r" % state, EXIT_USAGE)
     append_log(inbox, rec)
@@ -524,11 +545,13 @@ def is_closed(inbox):
 
 
 def queue_note(inbox, to_addr, text, sender=SENDER, reply_to=None, hop=None,
-               kind="note", role=None, paths=None):
+               kind="note", role=None, paths=None, via=None):
     """Queue one note: validate the text, write new/<id>.json.tmp with O_EXCL|O_NOFOLLOW
     and os.replace it into place, log `queued`. Returns the id. Refused (NotesError 3)
     when the inbox has no `new/` (its owner never made one) or is closed. The body
-    carries its `kind`; `role` and `paths` ride only on a share (spec 12.1)."""
+    carries its `kind`; `role` and `paths` ride only on a share (spec 12.1). `via`
+    marks the sender on the queued log line only (11.3, the watch page's sends) --
+    the note BODY never gets one: what the agent reads must not change."""
     new_dir = os.path.join(inbox, NEW)
     _reject_link(inbox, "inbox")
     _reject_link(new_dir, "inbox folder")
@@ -557,7 +580,7 @@ def queue_note(inbox, to_addr, text, sender=SENDER, reply_to=None, hop=None,
     finally:
         os.close(fd)
     os.replace(tmp, final)
-    log_note(inbox, note_id, to_addr, sender, "queued", text_len=len(text))
+    log_note(inbox, note_id, to_addr, sender, "queued", text_len=len(text), via=via)
     return note_id
 
 
@@ -897,6 +920,8 @@ USAGE_NOTES = "usage: qwen-agent --notes ADDRESS"
 USAGE_ASK = ("usage: qwen-agent --ask ADDRESS [--wait SECONDS] "
              "[-f FILE | -f -] [--] TEXT")
 USAGE_ANSWER = "usage: qwen-agent --answer ADDRESS NOTE_ID [--wait SECONDS]"
+USAGE_ANSWER_QUESTION = ("usage: qwen-agent --answer-question ADDRESS qN "
+                         "[--wait SECONDS] [-f FILE | -f -] [--] TEXT")
 
 
 def _read_text_source(spec):
@@ -1052,13 +1077,12 @@ def cmd_send(argv):
     address, wait, text = _parse_send(argv)
     if not valid_address(address):
         raise NotesError("malformed address: %r" % address, EXIT_USAGE)
-    inbox, pointer, _unit = resolve_address(address, require_running=True)
-    note_id = queue_note(inbox, address, text)
-    print(note_id)
+    res = queue_main_note(address, text)
+    print(res["id"])
     sys.stdout.flush()
     if wait is None:
         return EXIT_OK
-    return _wait_for_note(inbox, pointer, note_id, wait)
+    return _wait_for_note(res["inbox"], res["pointer"], res["id"], wait)
 
 
 def cmd_notes(argv):
@@ -1070,13 +1094,18 @@ def cmd_notes(argv):
     if not order:
         print("no notes")
         return EXIT_OK
+    page_ids = {rec["id"] for rec in read_log(inbox) if rec.get("via") == "page"}
     for note_id in order:
         rec = states[note_id]
         state = rec.get("state") if rec.get("state") in STATES else "undelivered"
         reason = rec.get("reason")
         stamp = fmt_clock(rec.get("t") or time.time())
         label = "%s: %s" % (state, reason) if reason else state
-        print("%s  %s  %s  %s" % (stamp, label, note_id, preview(note_text(inbox, note_id))))
+        row = preview(note_text(inbox, note_id))
+        if note_id in page_ids:
+            print("%s  %s  %s  (page) %s" % (stamp, label, note_id, row))
+        else:
+            print("%s  %s  %s  %s" % (stamp, label, note_id, row))
     return EXIT_OK
 
 
@@ -1089,11 +1118,90 @@ def _msgdir():
     return msgdir
 
 
+def _asks():
+    """The asks module, imported on first use: lib/asks.py imports this module at
+    its top, so a module-level import would be a cycle -- the twin of _msgdir()."""
+    from lib import asks
+    return asks
+
+
+def _answered_msg(marker):
+    """The refusal for a taken answer marker (11.3): who got there first and when.
+    A marker held by the watch page reads `answered by you` -- you, the human on
+    that screen, are who the CLI's caller lost the race to."""
+    return "already answered by %s at %s" % (
+        "you" if marker["by"] == "page" else "main",
+        time.strftime("%H:%M", time.localtime(marker["t"])))
+
+
+def queue_main_note(address, text, kind="note", via=None, answer_q=None):
+    """The ONE door a main-session note goes through (11.3): resolve the address to
+    a running inbox, take the answer marker of the asker's open ask_main question
+    while queuing, and queue the note. A pointer whose run folder holds an asks
+    folder (until-done, swarm/research, team) can have open questions; every other
+    run (a single-shot agent) gets no marker logic at all. With `answer_q` the note
+    MUST answer that question: a malformed q is usage 2, a q nobody admitted (or a
+    run with no asks) is 3, a marker someone holds already is EXIT_ANSWERED 13
+    (`already answered by <main|you> at HH:MM`), and losing the take race is 13
+    too. Without it the note answers the asker's oldest open question if its marker
+    can be taken -- a lost race is not an error, just a plain note. `by` is "page"
+    for a note the watch page sent (`via="page"`, which rides the queued log line
+    only), else "main". A queue failure releases the taken marker: a note that
+    never landed answers nothing. Returns {"id","inbox","pointer","unit",
+    "answered"} -- `answered` the q taken, or None."""
+    validate_text(text)                              # a bad text never touches a marker
+    inbox, pointer, unit = resolve_address(address, require_running=True)
+    asks = _asks()
+    run_dir = None
+    if pointer.get("kind") in asks.ASKS_KINDS:
+        run_path = pointer.get("run_path")
+        if isinstance(run_path, str) and run_path \
+                and os.path.isdir(os.path.join(run_path, "asks")):
+            run_dir = run_path                       # no asks folder: no marker logic
+    by = "page" if via == "page" else "main"
+    taken = None
+    if answer_q is not None:
+        if not isinstance(answer_q, str) or not asks.Q_RE.fullmatch(answer_q):
+            raise NotesError("bad question id: %r" % answer_q, EXIT_USAGE)
+        if run_dir is None:
+            raise NotesError("no open question %s for %s" % (answer_q, address),
+                             EXIT_UNAVAILABLE)
+        marker = asks.read_marker(run_dir, answer_q)
+        if marker is not None:
+            raise NotesError(_answered_msg(marker), EXIT_ANSWERED)
+        if answer_q not in asks.open_questions(run_dir, address):
+            raise NotesError("no open question %s for %s" % (answer_q, address),
+                             EXIT_UNAVAILABLE)
+        if not asks.take_marker(run_dir, answer_q, by):
+            marker = asks.read_marker(run_dir, answer_q)
+            raise NotesError(_answered_msg(marker) if marker is not None
+                             else "already answered", EXIT_ANSWERED)
+        taken = answer_q
+    elif run_dir is not None:
+        open_ = asks.open_questions(run_dir, address)
+        if open_ and asks.take_marker(run_dir, open_[0], by):
+            taken = open_[0]                         # lost the race: a plain note
+    try:
+        note_id = queue_note(inbox, address, text, kind=kind, via=via)
+    except BaseException:
+        if taken is not None:
+            asks.release_marker(run_dir, taken)      # never raises (11.3)
+        raise
+    if taken is not None:
+        # the note went out; a marker left "claimed" goes stale on its own
+        with contextlib.suppress(Exception):
+            asks.finish_marker(run_dir, taken, note_id)
+    return {"id": note_id, "inbox": inbox, "pointer": pointer, "unit": unit,
+            "answered": taken}
+
+
 def msg_dir_for(pointer, unit):
     """The agent's message dir from its registry pointer (spec 4.1/11.2): the
     single-shot's `<watch_dir>/<id>.msg` beside its pointer and inbox, the
     until-done loop's `RUN/msg` (one per loop, shared by its rounds), a swarm or
-    research unit's `RUN/msg/units/<unit>`. resolve_address has already vouched
+    research unit's `RUN/msg/units/<unit>`, a team agent's
+    `RUN/agents/<unit>/msg` beside its inbox (lib/team/relay.py: the until-done
+    helpers built both under one agent dir). resolve_address has already vouched
     for the pointer's kind and run_path; only the agent kind's own id is checked."""
     kind = pointer.get("kind")
     if kind == "agent":
@@ -1103,6 +1211,8 @@ def msg_dir_for(pointer, unit):
         return _msgdir().single_msgdir(watch.watch_dir(), run_id)
     if kind == "until-done":
         return _msgdir().loop_msgdir(pointer.get("run_path"))
+    if kind == "team":
+        return os.path.join(pointer.get("run_path"), "agents", unit, "msg")
     return _msgdir().unit_msgdir(pointer.get("run_path"), unit)
 
 
@@ -1173,12 +1283,11 @@ def cmd_ask(argv):
     address, wait, text = _parse_send(argv, allow_trailing_wait=True)
     if not valid_address(address):
         raise NotesError("malformed address: %r" % address, EXIT_USAGE)
-    inbox, pointer, unit = resolve_address(address, require_running=True)
-    note_id = queue_note(inbox, address, text, kind="ask")
-    print("asked %s" % note_id)
+    res = queue_main_note(address, text, kind="ask")
+    print("asked %s" % res["id"])
     sys.stdout.flush()
-    return _wait_for_reply(msg_dir_for(pointer, unit), inbox, address, note_id,
-                           ASK_WAIT_DEFAULT if wait is None else wait)
+    return _wait_for_reply(msg_dir_for(res["pointer"], res["unit"]), res["inbox"],
+                           address, res["id"], ASK_WAIT_DEFAULT if wait is None else wait)
 
 
 def _parse_answer(argv):
@@ -1238,6 +1347,27 @@ def cmd_answer(argv):
     return _wait_for_reply(msg_dir, inbox, address, note_id, wait)
 
 
+def cmd_answer_question(argv):
+    """The `--answer-question` mode (11.3): queue the answer to the agent's open
+    ask_main question argv[1], first answer wins. The ADDRESS qN head is ours; the
+    rest is send's grammar verbatim (_parse_send on [ADDRESS] + the tail, so
+    --wait/-f/-- behave exactly as they do for --send). queue_main_note refuses a
+    malformed q with 2, an unadmitted q (or a run with no asks) with 3, and a
+    question the page (or an earlier call) already took with EXIT_ANSWERED 13."""
+    if len(argv) < 2 or not isinstance(argv[1], str) \
+            or not _asks().Q_RE.fullmatch(argv[1]):
+        raise NotesError(USAGE_ANSWER_QUESTION, EXIT_USAGE)
+    address, wait, text = _parse_send([argv[0]] + argv[2:])
+    if not valid_address(address):
+        raise NotesError("malformed address: %r" % address, EXIT_USAGE)
+    res = queue_main_note(address, text, kind="note", answer_q=argv[1])
+    print(res["id"])
+    sys.stdout.flush()
+    if wait is None:
+        return EXIT_OK
+    return _wait_for_note(res["inbox"], res["pointer"], res["id"], wait)
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if os.name == "nt":                        # bash reads our lines: never a \r (K8)
@@ -1252,9 +1382,12 @@ def main(argv=None):
         handler = cmd_ask
     elif argv and argv[0] in ("answer", "--answer"):
         handler = cmd_answer
+    elif argv and argv[0] in ("answer-question", "--answer-question"):
+        handler = cmd_answer_question
     else:
-        sys.stderr.write("%s\n%s\n%s\n%s\n"
-                         % (USAGE_SEND, USAGE_NOTES, USAGE_ASK, USAGE_ANSWER))
+        sys.stderr.write("%s\n%s\n%s\n%s\n%s\n"
+                         % (USAGE_SEND, USAGE_NOTES, USAGE_ASK, USAGE_ANSWER,
+                            USAGE_ANSWER_QUESTION))
         return EXIT_USAGE
     try:
         return handler(argv[1:])

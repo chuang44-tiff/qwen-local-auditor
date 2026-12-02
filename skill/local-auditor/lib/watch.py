@@ -106,16 +106,24 @@ until-done loop's between-rounds `step` is likewise fixed words: the step's name
 stamp, and the checklist's SIZE while testing -- never what a check printed. The
 viewer never reads round-*.json or round-*.prompt.md, transcripts or prompt bodies
 (filenames may be counted); report.md is read for its `stop:` line only, and only over the
-first 20 lines.
+first 20 lines. The keyless answers (/api/runs, /api/run/<id>) carry only TEXT-FREE message
+flags: each running entry's `msg` names, per agent, whether it has an inbox, its open
+ask_main question id and the ids of the page's asks it answered -- never a word of the
+messages themselves. Message text (notes, asks, replies, findings, questions) is served
+only by the key-gated /api/thread/<address> and /api/flights (the messages that moved in
+the last two minutes, cut to 60 characters), to a page that holds the send key.
 """
 import argparse
+import collections
 import contextlib
 import copy
 import hashlib
+import hmac
 import json
 import math
 import os
 import re
+import secrets
 import shutil
 import signal
 import socketserver
@@ -157,6 +165,15 @@ ACTIVITY_SMALL = ("state", "cls", "tool", "target", "since", "ctx", "win")
 MOODS_SHOW = 16                             # units one overview poll folds moods for
 MOOD_KEYS = ("state", "cls", "since")       # the mood the crew robots pose on
 MOOD_TARGET = 120                           # characters of a mood entry's target
+KEY_FILE = "send-key"                       # the one secret that lets a page POST:
+                                            # <watch_dir>/send-key, 32 hex chars, written
+                                            # by `watch.py url --send` / at server start
+KEY_HEADER = "X-Qwen-Watch-Key"             # the header that carries it on every POST
+KEY_RE = re.compile(r"^[0-9a-f]{32}$")      # the key's whole shape: 32 lower-case hex
+POST_MAX = 65536                            # bytes one POST body may carry
+RATE_MAX = 30                               # POSTs per RATE_WINDOW before the 429
+RATE_WINDOW = 60.0                          # the sliding window they count in
+PAGE_ACTIONS_FILE = "page-actions.jsonl"    # the file a later task appends page posts to
 ACT_CACHE_MAX = 2048                        # activity files remembered at once -- a
                                             # 200-unit swarm needs one per unit, and an
                                             # evicted entry only costs a re-read from 0
@@ -299,6 +316,121 @@ def url(run_id=None):
     with no id (host/port per watch_host/watch_port, the FIRST address of the list)."""
     return "http://%s:%d%s" % (watch_host(), watch_port(),
                                ("/#" + run_id) if run_id else "/")
+
+
+# ---------------------------------------------------------------- the send key
+
+def key_path():
+    """<watch_dir>/send-key: the one secret that lets the page POST. It rides in the
+    send link's FRAGMENT (#key=...), so only a tab opened from the link itself -- and
+    the page script that reads its own fragment -- can ever hold it."""
+    return os.path.join(watch_dir(), KEY_FILE)
+
+
+def send_key(create=False):
+    """The run's send key: the stripped text of key_path(), when it is 32 lower-case
+    hex characters; None when there is none (no file, a file that does not read, junk
+    in it, or the file is a SYMLINK -- never read, so nobody can park a link at /etc
+    and have the viewer hand its bytes back as a key). With create (the `url --send`
+    and the server's start), no valid key yet means make one: watch_dir() first, then
+    the key written EXCLUSIVE and 0600 (O_EXCL: a lost race against another creating
+    process is that process's key, which is what we then read and return)."""
+    path = key_path()
+    if not os.path.islink(path):                    # a symlink is never read, and the
+        try:                                        # check alone would race: opening
+            fd = os.open(path, os.O_RDONLY          # the file O_NOFOLLOW makes the
+                         | getattr(os, "O_NOFOLLOW", 0)
+                         | getattr(os, "O_BINARY", 0))
+            with os.fdopen(fd, "rb") as fh:
+                raw = fh.read().strip()             # link that appeared one microsecond
+                                                    # ago is an ELOOP error, never a
+                                                    # read of somebody else's file
+        except OSError:
+            raw = None                              # absent, unreadable or a link
+        if raw is not None:
+            key = raw.decode("utf-8", "replace")
+            return key if KEY_RE.fullmatch(key) else None
+    if not create:
+        return None
+    os.makedirs(watch_dir(), exist_ok=True)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW                    # a parked symlink is an error, never
+    if hasattr(os, "O_BINARY"):                   # our key: we create, they lose
+        flags |= os.O_BINARY
+    try:
+        fd = os.open(path, flags, 0o600)
+    except OSError:                               # we created nothing: the race-winner
+        return send_key(create=False)             # (FileExistsError) reads as the key,
+                                                  # and a parked symlink -- O_NOFOLLOW's
+                                                  # ELOOP, or the EEXIST the O_EXCL
+                                                  # rule gives for a link -- reads as
+                                                  # None, never as its target's bytes
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(secrets.token_hex(16).encode("ascii"))
+    except OSError:                               # the half-written attempt is not a key;
+        with contextlib.suppress(OSError):        # a later call tries again clean
+            os.unlink(path)
+        return None
+    return send_key(create=False)
+
+
+def rotate_key():
+    """A brand-new key over the old one: written to a per-pid temp file BESIDE the key
+    (0600 from the open, same dir so the replace is atomic) and os.replace'd over
+    key_path() -- every old send link dies on that one rename, half-written or not,
+    and the file is never momentarily missing. Returns the new key."""
+    os.makedirs(watch_dir(), exist_ok=True)
+    key = secrets.token_hex(16)
+    tmp = os.path.join(watch_dir(), "%s.%d.tmp" % (KEY_FILE, os.getpid()))
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(key.encode("ascii"))
+        os.replace(tmp, key_path())
+    except BaseException:                         # a failed rotation leaves the OLD key
+        with contextlib.suppress(OSError):        # in place and no corpse beside it
+            os.unlink(tmp)
+        raise
+    return key
+
+
+def key_ok(value):
+    """Does `value` match the key file AS IT READS NOW (the file is read on every call:
+    a rotation lands without a restart)? Only ever True for a string that IS the key's
+    exact shape and equals the file's key -- compared with hmac.compare_digest, so no
+    timing side channel. A missing file answers False to everything: read-only page."""
+    if not isinstance(value, str) or not KEY_RE.fullmatch(value):
+        return False
+    current = send_key()
+    if current is None:
+        return False
+    return hmac.compare_digest(value, current)
+
+
+def send_url(run_id=None):
+    """The SEND link: url() with the key in the fragment -- http://HOST:PORT/#key=<K>,
+    or http://HOST:PORT/#<id>&key=<K> -- the fragment never reaching a server log or a
+    Referer. Creates the key when this is the first send link of the watch dir."""
+    key = send_key(create=True)
+    base = url(run_id)                    # http://HOST:PORT/ or http://HOST:PORT/#<id>
+    return "%s&key=%s" % (base, key) if run_id else "%s#key=%s" % (base, key)
+
+
+def page_actions_path():
+    """<watch_dir>/page-actions.jsonl: where a later task will append what the page
+    posts. Only the path here -- nothing reads or writes it yet."""
+    return os.path.join(watch_dir(), PAGE_ACTIONS_FILE)
+
+
+def _msg():
+    """lib/watch_msg.py, imported on first use: this module stays stdlib-only at load."""
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    from lib import watch_msg
+    return watch_msg
 
 
 def _read_json(path):
@@ -1864,6 +1996,14 @@ def run_detail(run_id, now):
             if folded is not None:
                 unit["activity"] = (folded if unit["state"] == "running"
                                     else _finished_activity(folded))
+    if st["state"] == "running":
+        # the same text-free message flags the overview's cards carry (11.3, task 7),
+        # beside the activity the page just read; a reader that cannot read leaves
+        # no `msg` key at all
+        try:
+            st["msg"] = _msg().run_flags(st)
+        except Exception:
+            pass
     return st
 
 
@@ -1991,6 +2131,17 @@ def list_runs(now):
         entry = claude_counts.get(st["id"])
         if entry:
             st["claude"] = dict(entry)
+        if st["state"] == "running":
+            # the office scene's text-free message flags (11.3, task 7): per agent
+            # the page shows, whether it has an inbox, its open ask_main question
+            # and the ids of the page's asks it answered -- never any message text
+            # (that rides only the key-gated routes). Only running runs pay, at
+            # most MOODS_SHOW agents each, every read through watch_msg's cached
+            # jsonl reads; a reader that cannot read leaves no `msg` key at all.
+            try:
+                st["msg"] = _msg().run_flags(st)
+            except Exception:
+                pass
         runs.append(st)
     runs.sort(key=lambda st: st.get("start") if isinstance(st.get("start"),
                                                             (int, float)) else 0,
@@ -2049,11 +2200,14 @@ def page_version():
 
 class _Handler(BaseHTTPRequestHandler):
     """The viewer's routes: GET /health, /api/runs (the runs list wrapped, with the
-    page's version beside it), /api/run/<id> (the run plus the same `"page"`) and /
-    (the page itself, its placeholder replaced at serve time); any other path is 404,
-    and so is every method we declare except GET (a verb the stdlib does not know is
-    its own 501). Quiet by default: a watcher that shouts at every request is a
-    watcher the user closes."""
+    page's version beside it -- running entries carry only text-free message flags),
+    /api/run/<id> (the run plus the same `"page"`), /api/thread/<address> (one
+    agent's message thread) and /api/flights (the messages that moved in the last
+    two minutes) -- both text-bearing, so both answer only to the send key -- and /
+    (the page itself, its placeholder replaced at serve time); any other path is
+    404, and so is every method we declare except GET (a
+    verb the stdlib does not know is its own 501). Quiet by default: a watcher that
+    shouts at every request is a watcher the user closes."""
     # Both /api answers also carry a `claude` field: the usage ledger folded for the
     # page's Claude blocks (the top-level summary rides along for API compatibility;
     # the page stopped rendering it) -- folded in _json below, the one place an
@@ -2111,6 +2265,39 @@ class _Handler(BaseHTTPRequestHandler):
                 self._json(st)
         elif path == "/":
             self._page()
+        elif path.startswith("/api/thread/"):
+            # one agent's message thread (11.3, task 6): the items carry message
+            # TEXT, so this read route rides the SEND key -- without it the page
+            # is read-only, exactly as a POST without it is refused
+            if not self._key_ok():
+                self._post_json(403, {"ok": False, "error": "read-only"})
+                return
+            address = urllib.parse.unquote(path[len("/api/thread/"):])
+            full = urllib.parse.parse_qs(
+                urllib.parse.urlsplit(self.path).query).get("full", [None])[0]
+            try:
+                obj = _msg().thread(address, time.time(), full=full)
+            except LookupError:
+                self._missing()
+            except Exception:
+                self._post_json(500, {"ok": False,
+                                      "error": "the viewer could not read the thread"})
+            else:
+                obj["page"] = page_version()
+                self._json(obj)
+        elif path == "/api/flights":
+            # the office scene's envelopes (11.3, task 7): every message that moved
+            # in the last two minutes -- the bubbles carry text, so this read route
+            # rides the SEND key exactly as the thread's does
+            if not self._key_ok():
+                self._post_json(403, {"ok": False, "error": "read-only"})
+                return
+            try:
+                self._json({"flights": _msg().flights(time.time()),
+                            "page": page_version()})
+            except Exception:
+                self._post_json(500, {"ok": False,
+                                      "error": "the viewer could not read messages"})
         else:
             self._missing()
 
@@ -2126,8 +2313,98 @@ class _Handler(BaseHTTPRequestHandler):
     def do_HEAD(self):
         self._missing()
 
+    def _read_post(self):
+        """The gate every page action runs through, in the order it runs: rate,
+        Origin, key, content type, length, body. None means an answer was already
+        sent -- the caller writes nothing more. The key check reads the file again,
+        so a rotated key bites without a restart; the 413 never touches the body."""
+        now = time.time()
+        times = getattr(self.server, "post_times", None)
+        if times is not None:
+            lock = getattr(self.server, "post_lock", None)
+            if lock is not None:
+                with lock:
+                    while times and now - times[0] > RATE_WINDOW:
+                        times.popleft()
+                    if len(times) >= RATE_MAX:
+                        rate_limited = True
+                    else:
+                        times.append(now)
+                        rate_limited = False
+            else:
+                rate_limited = len(times) >= RATE_MAX
+            if rate_limited:
+                self._post_json(429, {"ok": False, "error": "too many requests"})
+                return None
+        origin = self.headers.get("Origin")
+        if origin is not None:
+            host = self.headers.get("Host")
+            parts = urllib.parse.urlsplit(origin)
+            if (origin.lower() == "null" or not host or parts.scheme != "http"
+                    or parts.netloc.lower() != host.lower()):
+                self._post_json(403, {"ok": False, "error": "origin"})
+                return None
+        if not self._key_ok():
+            self._post_json(403, {"ok": False, "error": "read-only"})
+            return None
+        ctype = (self.headers.get("Content-Type") or "")
+        if ctype.split(";", 1)[0].strip().lower() != "application/json":
+            self._post_json(415, {"ok": False,
+                                  "error": "content type must be application/json"})
+            return None
+        raw_len = self.headers.get("Content-Length")
+        if raw_len is None:
+            self._post_json(411, {"ok": False, "error": "length required"})
+            return None
+        try:
+            length = int(raw_len.strip())
+        except (TypeError, ValueError):
+            self._post_json(400, {"ok": False, "error": "bad length"})
+            return None
+        if length < 0:
+            self._post_json(400, {"ok": False, "error": "bad length"})
+            return None
+        if length > POST_MAX:
+            self._post_json(413, {"ok": False, "error": "body too large"})
+            return None
+        try:
+            body = self.rfile.read(length)
+            obj = json.loads(body.decode("utf-8"))
+        except (OSError, ValueError, UnicodeDecodeError):
+            self._post_json(400, {"ok": False, "error": "body must be a JSON object"})
+            return None
+        if not isinstance(obj, dict):
+            self._post_json(400, {"ok": False, "error": "body must be a JSON object"})
+            return None
+        return obj
+
+    def _post_json(self, code, obj):
+        """A POST answer: the JSON of `obj` under `code`, the same quiet write _send
+        does. The key never rides in any of them -- an error names its kind only."""
+        self._send(code, json.dumps(obj).encode("utf-8"), "application/json")
+
+    def _key_ok(self):
+        """The request's send key, checked against the key file AS IT READS NOW."""
+        return key_ok(self.headers.get(KEY_HEADER))
+
     def do_POST(self):
-        self._missing()
+        self.server.last_request = time.time()
+        path = urllib.parse.urlsplit(self.path).path
+        body = self._read_post()                # the gate: every POST answer except
+        if body is None:                        # 404/429 is its doing, in its order
+            return
+        if path == "/api/auth":
+            self._post_json(200, {"ok": True})  # the page's cheap "is my key still
+            return                              # good?" -- this task answers that only
+        elif path in ("/api/send", "/api/answer"):
+            try:
+                fn = _msg().send if path == "/api/send" else _msg().answer
+                code, obj = fn(body)
+            except Exception:
+                code, obj = 500, {"ok": False, "error": "the viewer could not send"}
+            self._post_json(code, obj)
+        else:
+            self._missing()
 
     def do_PUT(self):
         self._missing()
@@ -2163,6 +2440,10 @@ def make_server(host, port, idle_exit=1800):
     httpd = _ViewerServer((host, int(port)), _Handler)
     httpd.daemon_threads = True
     httpd.last_request = time.time()
+    # the POST gate's sliding window: the stamps of the recent POSTs, and the lock that
+    # keeps concurrent handler threads folding and appending them as one line
+    httpd.post_times = collections.deque()
+    httpd.post_lock = threading.Lock()
     return httpd
 
 
@@ -2222,6 +2503,9 @@ def serve(host, port, idle_exit=0):
     first = servers[0]
     page_version()      # the page's version is computed once, at server start: the
     # served page and every later API answer carry this one, restart or no restart
+    with contextlib.suppress(OSError):
+        send_key(create=True)   # the viewer's page may POST the moment it loads, so
+        # the key must exist before the first request, not after the first send link
     _record_server(first.server_address[0], first.server_address[1])
     # port 0: record the port we ACTUALLY got
     for extra in servers[1:]:
@@ -2318,8 +2602,10 @@ def dismiss(run_id):
 def main(argv=None):
     """python lib/watch.py serve [--host H] [--port P]   (defaults: every address in
     QWEN_WATCH_HOST -- a comma list -- on 127.0.0.1:8790, env or config);
-    python lib/watch.py url [<id>]  prints http://HOST:PORT/#<id> (the first address);
+    python lib/watch.py url [<id>]  prints http://HOST:PORT/#<id> (the first address),
+    and --send the SEND link with the key in it, http://HOST:PORT/#<id>&key=<K>;
     python lib/watch.py stop  ends the running viewer;
+    python lib/watch.py key --rotate  retires every send link printed so far;
     python lib/watch.py dismiss <id>  removes a finished run's pointer now."""
     ap = argparse.ArgumentParser(prog="watch.py",
                                  description="the qwen-agent watch page viewer")
@@ -2332,7 +2618,13 @@ def main(argv=None):
                          help="default QWEN_WATCH_PORT or 8790")
     p_url = sub.add_parser("url", help="print the page's url")
     p_url.add_argument("id", nargs="?", default=None)
+    p_url.add_argument("--send", action="store_true",
+                       help="print the SEND link: the url with the key in its fragment"
+                            " (http://HOST:PORT/#<id>&key=<K>), creating the key if new")
     sub.add_parser("stop", help="stop the running viewer")
+    p_key = sub.add_parser("key", help="the send key (--rotate retires every send"
+                                       " link printed so far)")
+    p_key.add_argument("--rotate", action="store_true")
     p_dismiss = sub.add_parser("dismiss", help="remove a finished run's pointer now")
     p_dismiss.add_argument("id")
     o = ap.parse_args(argv)
@@ -2344,6 +2636,15 @@ def main(argv=None):
         # likewise: the pointer file is all `dismiss` touches, and a junk
         # QWEN_WATCH_PORT must not keep a finished card from being cleared
         return dismiss(o.id)
+    if o.cmd == "key":
+        # the key file is all `key` touches, and a junk QWEN_WATCH_PORT must not keep
+        # a send key from being rotated -- like `stop`, it reads no host or port
+        if not o.rotate:
+            sys.stderr.write("usage: watch.py key --rotate\n")
+            return 2
+        rotate_key()
+        print("watch: send key rotated; old send links no longer work")
+        return 0
     if o.cmd == "serve":
         # --host/--port belong to this subcommand only (they are undefined on the
         # others' Namespaces); the bare defaults are the QWEN_WATCH_HOST list (every
@@ -2351,6 +2652,9 @@ def main(argv=None):
         host = o.host or ",".join(_host_list())
         port = o.port if o.port is not None else watch_port()
         return serve(host, port)
+    if o.cmd == "url" and o.send:
+        print(send_url(o.id))                     # the SEND link (host/port as `url`)
+        return 0
     print(url(o.id))
     return 0
 

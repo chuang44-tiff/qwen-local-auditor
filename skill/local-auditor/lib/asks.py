@@ -21,6 +21,11 @@ Run-folder layout (spec 4.1 and 11.3)::
     <RUN>/asks/log.jsonl        the asks event log, one JSON line per event
     <RUN>/asks/questions.json   {"admitted": N}: the run's question counter
     <RUN>/asks/.admit.lock      admission's O_EXCL lock (transient, 30 s stale)
+    <RUN>/asks/answered/.takeover.lock
+                                the stale-marker takeover's flock (never deleted;
+                                the kernel frees it when the holder exits)
+    <RUN>/asks/answered/<q>     {"state","by","t","note"}: the answer marker,
+                                taken by exclusive create -- first answer wins
     <RUN>/amend/pending.md      the amendment --amend queued for the loop
     <RUN>/amend/.applying.md    the amendment mid-claim by apply_pending (transient)
     <RUN>/amend/applied/        amendments the loop applied
@@ -28,6 +33,8 @@ Run-folder layout (spec 4.1 and 11.3)::
     <RUN>/amend/unapplied.md    a pending.md left over when the run ended
     <RUN>/amend/meta.json       {"has_test_cmd": <bool>}
     <RUN>/asks/.ended           the supervisor's end-of-run sentinel
+    <RUN>/asks/page-seen        {"t": N}: --next-ask's cursor into the page-actions log
+    <RUN>/asks/.page-seen.lock  that cursor's O_EXCL lock (transient, 10 s stale)
 
 The sender CLI (spec 10.2): ``python lib/asks.py next-ask ID [--wait SECONDS]
 [--release]`` stamps the lease and polls once a second -- the claimed ask's
@@ -41,6 +48,12 @@ parse error (an empty checklist is one), an over-AMEND_MAX body, a wrong grammar
 or a test item in a run with no test command; 3 for an ended run, a closed inbox
 or a missing amend folder. The ask's text is never printed. qwen-agent.sh
 dispatches --next-ask/--amend here and exports QWEN_ASK_LEASE for the dispatch.
+Before every return after the run resolved -- the ``--release`` one excepted --
+``--next-ask`` first tells the main session what the user did on the watch page:
+one short ``page: ...`` line per action of lib/watch.py's page-actions.jsonl
+naming that run since the last such telling, on STDERR (asks/page-seen is the
+cursor, asks/.page-seen.lock the lock: one line is told exactly once); stdout
+stays exactly the claimed path.
 --next-ask (and --release) resolve their run through ``resolve_asks_run``: an
 until-done loop or a swarm/research run; --amend keeps ``resolve_until_done``
 (until-done only). Admission (``admit_question``, the relays' side, spec
@@ -126,6 +139,7 @@ REASONS = ("noop", "parse_error", "test_without_cmd", "symlink", "uid",
 
 ASKS_DIR = "asks"
 AMEND_DIR = "amend"
+ANSWERED_DIR = "answered"      # the folder under RUN/asks/ holding the answer markers
 NEW, CLAIMED = "new", "claimed"
 APPLIED, REJECTED = "applied", "rejected"
 LEASE_FILE = "lease.json"
@@ -145,6 +159,24 @@ ADMIT_LOCK_GIVEUP = 35.0        # seconds, then the lock is refused (AsksError)
 ASK_MAIN_MAX_DEFAULT = 5        # QWEN_ASK_MAIN_MAX default: questions per run
 ASK_MAIN_MAX_BOUND = 20         # ... and its clamp, 0..20
 _STATE_MAX = 4096               # a questions.json we will even read
+
+PAGE_SEEN_FILE = "page-seen"        # {"t": N}: --next-ask's page-actions cursor
+PAGE_SEEN_LOCK = ".page-seen.lock"  # that cursor's O_EXCL lock (transient)
+PAGE_SEEN_STALE = 10.0          # seconds before a .page-seen.lock is taken over
+_PAGE_SEEN_MAX = 4096           # a page-seen we will even read
+PAGE_ACTIONS = ("note", "ask", "answer")   # what the watch page records it did
+
+# The "first answer wins" marker (11.3): RUN/asks/answered/q<N> is taken by an
+# exclusive create, so the CLI and the watch page race for it exactly once.
+MARKER_STALE = 60.0             # seconds a claimed marker stays valid unwritten
+Q_RE = re.compile(r"^q[1-9][0-9]*$")   # a marker's question name, q<N>
+MARKER_BY = ("page", "main")    # the only two who may hold an answer marker
+_MARKER_STATES = ("claimed", "sent")   # the marker's own two states
+_MARKER_MAX = 4096              # the marker bytes we will even read
+_MARKER_BIRTH = 2.0             # seconds an EMPTY marker counts as being born
+TAKEOVER_LOCK_FILE = ".takeover.lock"  # answered/'s takeover flock (never deleted)
+TAKEOVER_LOCK_POLL = 0.02       # seconds between the takeover lock's tries
+TAKEOVER_LOCK_GIVEUP = 2.0      # seconds, then the takeover is refused (False)
 
 POLL = 1                 # seconds between --next-ask's polls of the ask queue
 WAIT_MIN, WAIT_MAX = 1, 3600    # --wait SECONDS bounds, like notes' --wait
@@ -509,11 +541,19 @@ def claim_oldest(run_dir):
     rename is os.replace asks/new/<name> into asks/claimed/, and the claimed path
     comes back absolute (a relative run_dir still yields an openable one). A head
     that vanished (the race against another claimer) moves on to the next
-    candidate; None when nothing can be claimed."""
+    candidate; a question head whose answer marker is live is skipped the same
+    way (popped, its file left in new/ untouched -- an answered question is
+    never handed out again); None when nothing can be claimed."""
     new_dir = os.path.join(run_dir, ASKS_DIR, NEW)
     claimed_dir = os.path.join(run_dir, ASKS_DIR, CLAIMED)
     rounds, questions = _ask_queues(new_dir)
     while rounds or questions:
+        if questions:
+            head_q = "%s%d" % (QUESTION_PREFIX, questions[0])
+            if read_marker(run_dir, head_q) is not None:
+                questions.pop(0)                    # already answered: never
+                continue                            # handed out again -- the
+                                                    # file stays in new/ alone
         if rounds and questions:
             r_ns = _head_mtime_ns(new_dir, "%d.md" % rounds[0])
             q_ns = _head_mtime_ns(new_dir,
@@ -631,7 +671,7 @@ def question_text(*, q, title, run_id, asker_address, question, options) -> str:
         quoted.extend("> " + line for line in _strip_controls(chunk).split("\n"))
     answer = [
         "## How to answer",
-        "qwen-agent --send %s -f - <<'EOF'" % asker_address,
+        "qwen-agent --answer-question %s q%s -f - <<'EOF'" % (asker_address, q),
         "your answer, on the lines before the EOF",
         "EOF",
         "Not answering is fine: the agent was told to decide for itself and"
@@ -811,6 +851,276 @@ def drop_question(run_dir, asker_address, msg_dir, rec, reason) -> None:
     question_dropped logging and open-question clearing as a refused admission,
     with no lock and no checks -- whoever calls it has already decided."""
     _log_drop(run_dir, asker_address, msg_dir, rec, reason)
+
+
+# ------------------------------------------------- the answer marker (11.3)
+def marker_path(run_dir, q) -> str:
+    """The answer marker's path: RUN/asks/answered/<q>. `q` is the bare
+    question name (q1, q12, ... -- Q_RE's grammar, no .md); anything else is a
+    programming error and raises ValueError before a path is ever built."""
+    if not isinstance(q, str) or not Q_RE.fullmatch(q):
+        raise ValueError("not a question name: %r" % (q,))
+    return os.path.join(run_dir, ASKS_DIR, ANSWERED_DIR, q)
+
+
+def _read_marker_raw(run_dir, q):
+    """The marker dict exactly as it sits on disk -- or None when it is absent,
+    refused by safe_read, unparsable or malformed (state outside claimed/sent,
+    `by` outside MARKER_BY, `t` not a number). NO staleness rule: this is the
+    raw read finish_marker needs to keep the `by` of a claimed marker that may
+    already have gone stale."""
+    path = marker_path(run_dir, q)
+    if not os.path.lexists(path):
+        return None
+    try:
+        data = safe_read(path, _MARKER_MAX)
+    except (AsksError, OSError):                    # never raises on a refusal
+        return None
+    try:
+        rec = json.loads(data.decode("utf-8", "replace"))
+    except (ValueError, RecursionError):     # deep nesting crashes the pure-Python
+        return None                          # parser: a crash is "not JSON" too
+    if not isinstance(rec, dict):
+        return None
+    if rec.get("state") not in _MARKER_STATES:
+        return None
+    if rec.get("by") not in MARKER_BY:
+        return None
+    t = rec.get("t")
+    if isinstance(t, bool) or not isinstance(t, (int, float)):
+        return None
+    return rec
+
+
+def read_marker(run_dir, q) -> dict | None:
+    """The live answer marker for question `q`, or None -- and None means the
+    marker answers to nobody: absent, refused (symlink, foreign uid, oversize),
+    unparsable, malformed, or a claimed marker older than MARKER_STALE seconds
+    (the holder died before its note landed; a crash must not mute a question
+    forever). A sent marker never goes stale: whoever sent the answer did send
+    it."""
+    rec = _read_marker_raw(run_dir, q)
+    if rec is None:
+        return None
+    if rec["state"] == "claimed" and time.time() - rec["t"] > MARKER_STALE:
+        return None
+    return rec
+
+
+def _create_marker(path, by):
+    """The exclusive create that IS the race: O_CREAT|O_EXCL at 0600, then the
+    claimed body in one write. FileExistsError means somebody holds it. The
+    body is built BEFORE the open: every microsecond between the create and
+    the write is a window in which the loser of the race can find the marker
+    empty and mistake the live winner's birth for a corpse."""
+    body = json.dumps({"state": "claimed", "by": by,
+                       "t": _now_t(), "note": None}).encode("utf-8")
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                 | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0),
+                 FILE_MODE)
+    try:
+        os.write(fd, body)
+    finally:
+        os.close(fd)
+
+
+def _try_lock(fd):
+    """Take an exclusive OS lock on fd without blocking; False if another
+    holder has it (lib/testrun.py's pair, copied rather than imported: the
+    kernel releases the lock when the holder exits, however it exits, so a
+    dead taker never needs stealing and the lock file is never deleted)."""
+    if os.name == "posix":
+        import fcntl
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except (BlockingIOError, PermissionError):
+            return False
+        return True
+    import msvcrt
+    try:
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+    except OSError:
+        return False
+    return True
+
+
+def _unlock(fd):
+    if os.name == "posix":
+        import fcntl
+        fcntl.flock(fd, fcntl.LOCK_UN)
+    else:
+        import msvcrt
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+
+
+def _take_takeover_lock(run_dir):
+    """Hold answered/.takeover.lock for one marker takeover: open it
+    (O_CREAT, O_NOFOLLOW where the platform has it -- the folder's own link
+    refusal already guards the path) and try the non-blocking flock every
+    TAKEOVER_LOCK_POLL seconds until TAKEOVER_LOCK_GIVEUP. The held fd comes
+    back, or None when the lock cannot be opened or held; the file is NEVER
+    unlinked -- deleting a locked lock file would let the next taker lock a
+    fresh inode alongside the holder."""
+    lock = os.path.join(run_dir, ASKS_DIR, ANSWERED_DIR, TAKEOVER_LOCK_FILE)
+    try:
+        fd = os.open(lock, os.O_RDWR | os.O_CREAT
+                     | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0),
+                     FILE_MODE)
+    except OSError:
+        return None
+    deadline = time.time() + TAKEOVER_LOCK_GIVEUP
+    while not _try_lock(fd):
+        if time.time() >= deadline:
+            os.close(fd)
+            return None
+        time.sleep(TAKEOVER_LOCK_POLL)
+    return fd
+
+
+def _drop_takeover_lock(fd):
+    with contextlib.suppress(OSError):
+        _unlock(fd)
+    os.close(fd)
+
+
+def take_marker(run_dir, q, by) -> bool:
+    """Take the answer marker for question `q` (spec 11.3, "first answer
+    wins"): whoever holds it answered -- the CLI and the watch page race here
+    and exactly one of them sends. True when the exclusive create landed; False
+    when a LIVE marker already holds (the other side answered), when the asks
+    folder or the answered folder is a symlink (refused, not walked), or on any
+    other failure. The fast path (the exclusive create landing first) touches
+    no lock. A stale or broken marker is unlinked and the create retried
+    ONCE -- under an exclusive flock on answered/.takeover.lock (never
+    deleted; the kernel frees a dead holder's), because a takeover is a race
+    of its own: two takers that both find the same corpse must not both win,
+    and inside the lock the marker is RE-READ first (a live one now simply
+    means False; a lost race against a second taker then also means False).
+    One marker is not a corpse however: an EMPTY file younger than
+    _MARKER_BIRTH seconds is the exclusive winner still between its create and
+    its write -- taking it over would let two takers both answer, so we lose
+    the race instead (a genuinely dead taker's empty marker is taken over one
+    instant later; every other broken shape -- unparsable, oversize, stale --
+    is non-empty and takes over immediately)."""
+    if by not in MARKER_BY:
+        raise ValueError("'by' must be one of %s (got %r)" % (MARKER_BY, by))
+    path = marker_path(run_dir, q)
+    asks_dir = os.path.join(run_dir, ASKS_DIR)
+    answered_dir = os.path.join(asks_dir, ANSWERED_DIR)
+    if _is_link(asks_dir) or _is_link(answered_dir):
+        return False
+    try:
+        os.makedirs(answered_dir, mode=DIR_MODE, exist_ok=True)
+    except OSError:
+        return False
+    _chmod_dir(answered_dir)
+    try:
+        _create_marker(path, by)
+        return True
+    except FileExistsError:
+        pass                                        # a takeover candidate
+    except OSError:
+        return False
+    fd = _take_takeover_lock(run_dir)               # one taker of the corpse
+    if fd is None:                                  # at a time -- or none, if
+        return False                                # the lock cannot be held
+    try:
+        if read_marker(run_dir, q) is not None:
+            return False                            # live (again): the other holds it
+        try:                                        # born this instant? a live
+            info = os.lstat(path)                   # taker's, not a corpse's
+            if info.st_size == 0 and time.time() - info.st_mtime < _MARKER_BIRTH:
+                return False
+        except OSError:
+            pass                                    # gone: the takeover below
+        with contextlib.suppress(OSError):          # stale or broken: take over
+            os.unlink(path)
+        try:
+            _create_marker(path, by)                # ... once, never in a loop
+            return True
+        except (FileExistsError, OSError):
+            return False
+    finally:
+        _drop_takeover_lock(fd)
+
+
+def finish_marker(run_dir, q, note_id) -> None:
+    """Flip the marker to sent once the answer went out: the same body with
+    state "sent", the t re-stamped, and the note id the answer carries. The
+    `by` of the raw marker is kept even when the claimed marker already went
+    stale (it is still the one who sent); a missing or malformed one says
+    "main"."""
+    rec = _read_marker_raw(run_dir, q)
+    by = rec["by"] if rec is not None else "main"
+    safe_write(marker_path(run_dir, q),
+               json.dumps({"state": "sent", "by": by,
+                           "t": _now_t(), "note": note_id}).encode("utf-8"))
+
+
+def release_marker(run_dir, q) -> None:
+    """Give the marker back when the answer did not actually go out (a dead
+    note dir, a refused send): the next taker may claim the question again.
+    Never raises -- housekeeping is never the sender's problem."""
+    with contextlib.suppress(OSError, ValueError):
+        os.unlink(marker_path(run_dir, q))
+
+
+def admitted_questions(run_dir) -> list[dict]:
+    """Every question_admitted line of asks/log.jsonl, in file (= admission)
+    order: the {"q", "asker", "id", "t"} of each line that parses to a dict
+    with that ev, a Q_RE `q` and a str `asker`; every other line -- junk, a
+    drop, a malformed field -- simply is not an admission. A missing log, a
+    symlinked asks/ folder or a symlinked log reads as no admissions at all
+    (the same refusal the log's writer keeps), and this never raises."""
+    asks_dir = os.path.join(run_dir, ASKS_DIR)
+    log = os.path.join(asks_dir, LOG_FILE)
+    if _is_link(asks_dir) or _is_link(log):
+        return []
+    try:
+        with open(log, "rb") as fh:
+            data = fh.read()
+    except OSError:
+        return []
+    out = []
+    for line in data.split(b"\n"):
+        if not line.strip():
+            continue
+        try:
+            rec = json.loads(line.decode("utf-8", "replace"))
+        except (ValueError, RecursionError):  # see _read_marker_raw
+            continue
+        if not isinstance(rec, dict) or rec.get("ev") != "question_admitted":
+            continue
+        q = rec.get("q")
+        if not isinstance(q, str) or not Q_RE.fullmatch(q):
+            continue
+        asker = rec.get("asker")
+        if not isinstance(asker, str):
+            continue
+        out.append({"q": q, "asker": asker, "id": rec.get("id"),
+                    "t": rec.get("t")})
+    return out
+
+
+def open_questions(run_dir, address) -> list[str]:
+    """The questions `address` asked that nobody has answered yet: its admitted
+    questions (admission order) minus every q whose marker reads live -- the
+    list --next-ask's answer must not hand out a question the page (or the CLI)
+    already took. Duplicates of one q (a log with a repeated admission) come
+    back once."""
+    out = []
+    seen = set()
+    for rec in admitted_questions(run_dir):
+        if rec["asker"] != address:
+            continue
+        q = rec["q"]
+        if q in seen or read_marker(run_dir, q) is not None:
+            continue
+        seen.add(q)
+        out.append(q)
+    return out
 
 
 # ------------------------------------------------- applying an amendment (4.5, 9)
@@ -1051,6 +1361,140 @@ def run_ended(run_dir: str, pointer: dict) -> bool:
     return not pid_alive(rec.get("pid"))
 
 
+# ------------------------------------------------------ the page's actions told
+def page_line(rec) -> str:
+    """One spoken line for one audit record (no message text rides in it):
+    ``page: note to <address> at HH:MM (<len> chars)``, ``page: ask <id> to
+    ...``, ``page: answer <q> to ...`` -- HH:MM is the record's own local time,
+    and len == 1 still says "chars" (keep it simple)."""
+    clock = time.strftime("%H:%M", time.localtime(rec["t"]))
+    tail = " at %s (%s chars)" % (clock, rec["len"])
+    if rec["action"] == "note":
+        return "page: note to %s%s" % (rec["address"], tail)
+    if rec["action"] == "ask":
+        return "page: ask %s to %s%s" % (rec["id"], rec["address"], tail)
+    return "page: answer %s to %s%s" % (rec["q"], rec["address"], tail)
+
+
+def _take_page_seen_lock(run_dir) -> bool:
+    """Take asks/.page-seen.lock the way a tell that must never fail takes a
+    lock: O_CREAT|O_EXCL (O_NOFOLLOW where the platform has it) at FILE_MODE.
+    A lock whose mtime is over PAGE_SEEN_STALE seconds old is unlinked and the
+    open tried once more (the crashed teller's lock is nobody's); any other
+    failure -- a held lock, a missing folder, a planted link, an unlinkable
+    planted directory -- answers False: nothing is told this time. A symlinked
+    asks/ folder is refused outright (the _acquire_admit_lock rule: O_NOFOLLOW
+    guards the FINAL component only, and an O_CREAT open would otherwise land
+    the lock inside the planted directory link)."""
+    asks_dir = os.path.join(run_dir, ASKS_DIR)
+    if _is_link(asks_dir):
+        return False
+    lock = os.path.join(asks_dir, PAGE_SEEN_LOCK)
+    for attempt in (0, 1):
+        try:
+            fd = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                         | getattr(os, "O_NOFOLLOW", 0), FILE_MODE)
+        except FileExistsError:
+            if attempt:
+                return False
+            try:
+                stale = (time.time() - os.lstat(lock).st_mtime) > PAGE_SEEN_STALE
+            except OSError:
+                return False               # no mtime to judge: [] this time
+            if not stale:
+                return False
+            with contextlib.suppress(OSError):
+                os.unlink(lock)            # not removable: the retry then fails
+            continue
+        except OSError:
+            return False
+        os.close(fd)
+        return True
+    return False
+
+
+def _page_seen_cursor(run_dir) -> float:
+    """The last t already told: asks/page-seen, {"t": <float>}, safe_read at
+    _PAGE_SEEN_MAX -- absent, unreadable or not a number reads as 0.0 (all of
+    them are still to tell)."""
+    try:
+        raw = safe_read(os.path.join(run_dir, ASKS_DIR, PAGE_SEEN_FILE),
+                        _PAGE_SEEN_MAX)
+    except AsksError:
+        return 0.0
+    try:
+        rec = json.loads(raw.decode("utf-8", "replace"))
+    except (ValueError, RecursionError):        # see admitted_questions
+        return 0.0
+    if not isinstance(rec, dict):
+        return 0.0
+    t = rec.get("t")
+    if not isinstance(t, (int, float)):
+        return 0.0
+    return float(t)
+
+
+def page_lines(run_dir, run_id) -> list[str]:
+    """What the user did on the watch page for THIS run since the last telling,
+    as spoken lines (page_line) in file order: under the .page-seen.lock, read
+    the cursor, then lib/watch.py's page-actions.jsonl (absent or a symlink ->
+    no lines); keep the dict lines whose address (the part before any "/") is
+    run_id, whose action is one of PAGE_ACTIONS and whose t is a number above
+    the cursor. When any is kept, the cursor moves to the LAST kept t before
+    the lines come back -- one line is told exactly once. A lock we cannot take
+    answers [] (the cursor stays for the lock's owner); the lock always goes."""
+    if not _take_page_seen_lock(run_dir):
+        return []
+    try:
+        cursor = _page_seen_cursor(run_dir)
+        from lib import watch                   # the audit log's owner (no cycle:
+        path = watch.page_actions_path()        # notes already brings watch in)
+        if _is_link(path):
+            return []
+        try:
+            with open(path, "rb") as fh:
+                data = fh.read()
+        except OSError:
+            return []
+        kept = []
+        for line in data.split(b"\n"):
+            if not line.strip():
+                continue
+            try:
+                rec = json.loads(line.decode("utf-8", "replace"))
+            except (ValueError, RecursionError):  # see admitted_questions
+                continue
+            if not isinstance(rec, dict):
+                continue
+            address = rec.get("address")
+            if not isinstance(address, str) or address.split("/")[0] != run_id:
+                continue
+            if rec.get("action") not in PAGE_ACTIONS:
+                continue
+            t = rec.get("t")
+            if not isinstance(t, (int, float)) or t <= cursor:
+                continue
+            kept.append(rec)
+        if not kept:
+            return []
+        safe_write(os.path.join(run_dir, ASKS_DIR, PAGE_SEEN_FILE),
+                   json.dumps({"t": kept[-1]["t"]}).encode("utf-8"))
+        return [page_line(rec) for rec in kept]
+    finally:
+        with contextlib.suppress(OSError):
+            os.unlink(os.path.join(run_dir, ASKS_DIR, PAGE_SEEN_LOCK))
+
+
+def _print_page_lines(run_dir, run_id) -> None:
+    """Tell the main session what the page did (spec: one line per action on
+    STDERR, before the command's own verdict; stdout stays the claimed path).
+    The tell never breaks the CLI: any failure at all is silence."""
+    with contextlib.suppress(Exception):
+        for line in page_lines(run_dir, run_id):
+            sys.stderr.write(line + "\n")
+        sys.stderr.flush()
+
+
 # ----------------------------------------------------------------- the CLI (10.2)
 USAGE_NEXT_ASK = "usage: qwen-agent --next-ask ID [--wait SECONDS] [--release]"
 USAGE_AMEND = "usage: qwen-agent --amend ID -f FILE|-f -"
@@ -1139,13 +1583,17 @@ def cmd_next_ask(argv) -> int:
     (3) the lease vanished under us (someone ran --release): `no ask yet`, 10;
     (4) the wait over: refresh, `no ask yet`, 10. The lease is refreshed every
     REFRESH seconds while waiting -- REFRESH is read at call time. The ask's
-    text is never printed: the answerer opens the path the claim returns."""
+    text is never printed: the answerer opens the path the claim returns.
+    Before every return after the run resolved -- the --release one excepted --
+    the page actions told to STDERR by _print_page_lines come first (the
+    claimed path is printed AFTER that tell); stdout stays exactly that path."""
     run_id, wait, release = _parse_next_ask(argv)
     run_dir, pointer = resolve_asks_run(run_id)
     if release:
         delete_lease(run_dir)              # any pid's, even after the run ended
         return 0
     if run_ended(run_dir, pointer):
+        _print_page_lines(run_dir, run_id)
         sys.stderr.write("run ended\n")
         return EXIT_RUN_ENDED
     write_lease(run_dir, os.getpid())
@@ -1156,10 +1604,12 @@ def cmd_next_ask(argv) -> int:
         while True:
             if run_ended(run_dir, pointer):
                 delete_lease(run_dir, only_pid=os.getpid())
+                _print_page_lines(run_dir, run_id)
                 sys.stderr.write("run ended\n")
                 return EXIT_RUN_ENDED
             path = claim_oldest(run_dir)
             if path is not None:
+                _print_page_lines(run_dir, run_id)   # before the path goes out
                 print(path)
                 sys.stdout.flush()
                 stem = os.path.basename(path)[:-len(".md")]
@@ -1172,11 +1622,13 @@ def cmd_next_ask(argv) -> int:
                 write_lease(run_dir, os.getpid())
                 return 0
             if not os.path.lexists(_lease_path(run_dir)):
+                _print_page_lines(run_dir, run_id)
                 sys.stderr.write("no ask yet\n")   # --release by another caller
                 return EXIT_NO_ASK
             now = time.time()
             if now >= deadline:
                 write_lease(run_dir, os.getpid())  # a waiter still owns the lease
+                _print_page_lines(run_dir, run_id)
                 sys.stderr.write("no ask yet\n")
                 return EXIT_NO_ASK
             if now - last_refresh >= REFRESH:      # read at call time, not before

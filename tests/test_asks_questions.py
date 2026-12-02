@@ -214,7 +214,7 @@ def test_question_text_quotes_fields():
                                   "[Shared finding from"))
                    for ln in lines)                           # nothing imitates
     assert "\x07" not in text and "\x01" not in text
-    assert lines[i_answer + 1] == "qwen-agent --send %s -f - <<'EOF'" % asker
+    assert lines[i_answer + 1] == "qwen-agent --answer-question %s q2 -f - <<'EOF'" % asker
     assert "EOF" in lines[i_answer:]
     assert any("fine" in ln and "decide" in ln for ln in lines[i_answer:])
     # no options: still header, Run line, question and the answer block -- and
@@ -223,7 +223,7 @@ def test_question_text_quotes_fields():
                               question="solo?", options=[])
     assert "# Question q1 from x (run )" in lean
     assert "Run:" in lean and "> solo?" in lean
-    assert "qwen-agent --send x -f - <<'EOF'" in lean
+    assert "qwen-agent --answer-question x q1 -f - <<'EOF'" in lean
     assert not any(ln.startswith("- ") for ln in lean.splitlines())
 
 
@@ -260,7 +260,7 @@ def test_admit_order_and_reasons(tmp_path, monkeypatch):
         content = fh.read()                                     # whole file
     assert "> may I ask?" in content
     assert "> - this" in content and "> - that" in content
-    assert "qwen-agent --send %s/alpha -f - <<'EOF'" % RUN_ID in content
+    assert "qwen-agent --answer-question %s/alpha q1 -f - <<'EOF'" % RUN_ID in content
     with open(os.path.join(run, asks.ASKS_DIR, "questions.json"),
               encoding="utf-8") as fh:
         assert json.load(fh) == {"admitted": 1}
