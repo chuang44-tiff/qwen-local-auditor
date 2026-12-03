@@ -285,11 +285,14 @@ def test_note_text_agent_sees_is_main_header(ask_run):
 # ---------------------------------------------------------------- the HTTP routes
 
 
-def test_routes_through_http_with_key(ask_run):
+def test_routes_through_http_with_key(ask_run, monkeypatch):
     """The real viewer, gated the way tests/test_watch_send.py gates it: with the
     send key the routes answer, without it the POST gate answers 403 and nothing
     is queued; /api/answer rides the same first-answer-wins marker the module
-    tests drove in-process."""
+    tests drove in-process. QWEN_WATCH_KEY=always keeps this on the KEY path:
+    a loopback request under the default `local` would ride the localhost rule
+    and the keyless POST would answer 200, not the 403 under test."""
+    monkeypatch.setenv("QWEN_WATCH_KEY", "always")
     addr, inbox, _run = ask_run
     key = watch.send_key(create=True)
     httpd = watch.make_server("127.0.0.1", 0)

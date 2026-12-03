@@ -312,10 +312,12 @@ def test_flights_window_and_cut(tmp_path):
     assert fresh[0]["text"] == "x" * 60
 
 
-def test_flights_route_key_gated(tmp_path):
+def test_flights_route_key_gated(tmp_path, monkeypatch):
     """The real viewer on port 0: without the send key /api/flights answers 403
     `read-only` (the POST gate's own refusal); with it, 200 JSON carrying the
-    flights list and the page version."""
+    flights list and the page version. QWEN_WATCH_KEY=always pins this to the KEY
+    path -- under the default `local` the loopback rule answers keyless."""
+    monkeypatch.setenv("QWEN_WATCH_KEY", "always")
     cache = tmp_path / "cache"
     run = tmp_path / "run"
     run.mkdir()
@@ -338,11 +340,15 @@ def test_flights_route_key_gated(tmp_path):
         stop_server(httpd, thread)
 
 
-def test_keyless_routes_carry_no_message_text(tmp_path):
+def test_keyless_routes_carry_no_message_text(tmp_path, monkeypatch):
     """SENTINEL-p3-a91c in a note, an ask reply, a finding and a question: the
     keyless /api/runs and /api/run/<id> answers never breathe it (their msg
     flags are ids and booleans), while the key-gated /api/thread/<address>
-    answers with it -- every one of the four places the text lives."""
+    answers with it -- every one of the four places the text lives.
+    QWEN_WATCH_KEY=always is what makes /api/flights and /api/thread KEY-gated
+    here: under the default `local` the loopback path reads them keyless, and
+    this test's whole point is the no-key-without-a-key answer."""
+    monkeypatch.setenv("QWEN_WATCH_KEY", "always")
     sentinel = "SENTINEL-p3-a91c"
     cache = tmp_path / "cache"
     sw = swarm_run(tmp_path)

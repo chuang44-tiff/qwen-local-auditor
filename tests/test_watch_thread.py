@@ -432,7 +432,10 @@ def test_jsonl_cache_clears_at_its_cap():
 def test_thread_route_key_gated_and_404(tmp_path, monkeypatch):
     """The real viewer on port 0: without the send key the thread route answers
     403 `read-only` (the POST gate's own refusal); with it, 200 JSON carrying the
-    items and the page version; an unknown run is 404; ?full= rides HTTP too."""
+    items and the page version; an unknown run is 404; ?full= rides HTTP too.
+    QWEN_WATCH_KEY=always pins this to the KEY path -- under the default `local`
+    the loopback connection and Host would ride the localhost rule keyless."""
+    monkeypatch.setenv("QWEN_WATCH_KEY", "always")
     addr, inbox = live_agent(tmp_path / "cache")
     text = "the page must be able to read this"
     nid = notes.queue_note(str(inbox), addr, text)

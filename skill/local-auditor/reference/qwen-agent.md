@@ -817,5 +817,8 @@ the run ended (unknown id exits 3). `qwen-agent --answer-question ADDRESS qN TEX
 agent's open question `qN`; only the first answer goes, and it exits 13 when someone (the watch
 page, or another helper) answered first. Agents can ask you too: `qwen-agent --next-ask ID` claims
 their questions and `--amend ID -f FILE` sends a corrected task file ([`ask-main.md`](ask-main.md)).
+`qwen-agent --watch-passcode` prints the watch page's passcode (making one when there is none)
+and exits 0: localhost pages need none, but the page asks a viewer on a routable address to type
+it once per browser ([`configuration.md`](configuration.md)).
 The channel map, the share caps and the confinement of swarm Bash units are in
 [`messaging.md`](messaging.md).

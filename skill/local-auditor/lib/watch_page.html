@@ -431,6 +431,14 @@ p.offline{background:var(--warn-bg);color:var(--ink);box-shadow:inset 3px 0 var(
 .m-readonly{margin-top:10px;font-size:14px;color:var(--muted);background:var(--sunk);
   border-radius:10px;padding:10px 12px}
 .m-readonly code{font-size:13px}
+/* the passcode form in the thread's read-only line: one small row -- the typed
+   groups are letters and digits a human reads off a screen, so a mono-ish wide
+   box -- and the Unlock button in the page's own m-btn shape */
+.m-pass{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.m-pass input{border:1px solid var(--line);border-radius:9px;padding:6px 10px;
+  background:var(--paper);color:var(--ink);font:inherit;font-size:14px;
+  letter-spacing:1px;width:16ch}
+.m-pass input:focus-visible{outline:2px solid var(--run);outline-offset:0}
 /* the row's own door into the thread: a button beside the row's facts, never inside
    the name link (a control inside a link is invalid and untouchable) */
 .m-open{border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12px;
@@ -1805,56 +1813,102 @@ function flyFromMail(address,text){
 /* ---------- the send key and the thread (task 11)
    A send link (a #key=K, or #<run id>&key=K, suffix on the viewer's address)
    hands this tab its key:
-   the page keeps it in sessionStorage for the session, wipes it out of the address
-   bar (the URL is shared and remembered, the key is not), and asks /api/auth once
-   whether it answers. With a key, the selected agent's thread opens: notes and asks
-   with their delivery states, the agent's replies, the findings it shared and
-   received, and its questions; without one the thread is a read-only line. The
-   composer -- the send box itself -- comes in the next task, and threadHtml
-   already leaves its slot where the box will sit. */
-var KEY_HEADER="X-Qwen-Watch-Key",KEY_STORE="qwen-watch-key",KEY=null,KEY_OK=false;
+   the page keeps it in localStorage (an old tab's sessionStorage still answers),
+   wipes it out of the address bar (the URL is shared and remembered, the key is
+   not), and asks /api/auth whether it answers -- at load ALWAYS, key held or not:
+   a viewer on the loopback says yes to a keyless page (the body's `local` names
+   that path), so a page there needs no passcode at all. With a key, the selected
+   agent's thread opens: notes and asks with their delivery states, the agent's
+   replies, the findings it shared and received, and its questions; without one
+   the thread asks for the PASSCODE -- three groups of four, `k7m2-9qxp-4tfh`,
+   which the Claude session that started the run prints with
+   `qwen-agent --watch-passcode` and hands to whoever it tells. The composer --
+   the send box itself -- hangs under the thread once KEY_OK says the key answers. */
+var KEY_HEADER="X-Qwen-Watch-Key",KEY_STORE="qwen-watch-key",KEY=null,KEY_OK=false,
+    AUTH_LOCAL=false;
 var threads={},threadBusy={};
 /* the key's one re-check at a time: whether a check stands right now, and when
    the last one started -- a good poll asks again no oftener than 15 s after
    that (a refused Origin keeps the key but proves nothing, so the retry is
-   what brings the thread back once the page is served from its own origin) */
-var keyChecking=false,keyCheckAt=0;
+   what brings the thread back once the page is served from its own origin).
+   passAsked marks the standing check as the page's OWN Unlock press -- its
+   read-only 403 is the typed passcode's, not some rotation's -- and passBad
+   is that refusal's line under the input. */
+var keyChecking=false,keyCheckAt=0,passAsked=false,passBad=false;
+/* a key's two shapes in the page's one place: the old 32-hex form and the
+   passcode's three groups of four, both read lower-cased (a passcode off a
+   screen is never trusted to case). The hash parse and the stored read test
+   against this, and the server's KEY_RE is its twin. */
+var KEYSHAPE=/^([0-9a-f]{32}|[2-9a-hjkmnp-z]{4}(-[2-9a-hjkmnp-z]{4}){2})$/;
+function keyShape(k){return KEYSHAPE.test(String(k==null?"":k).toLowerCase());}
 /* the address bar's two facts: the run to show and, once, the key. A part key=K
-   whose K is 32 hex digits is the key (one that only looks like it is ignored);
-   the first part that is no key part at all is the run id, "" when there is none. */
+   whose K -- lower-cased first, a passcode read off a screen is never trusted to
+   case -- is 32 hex digits (the old form, which an install keeps until it
+   rotates) or the passcode's three groups of four is the key (one that only
+   looks like it is ignored); the first part that is no key part at all is the
+   run id, "" when there is none. */
 function parseHash(h){var p={id:"",key:null},seen=false,s=String(h==null?"":h);
   if(s.charAt(0)==="#")s=s.slice(1);
   var parts=s.split("&");
   for(var i=0;i<parts.length;i++){var q=parts[i];
-    if(q.indexOf("key=")===0){
-      if(p.key===null&&/^[0-9a-f]{32}$/.test(q.slice(4)))p.key=q.slice(4);
+    if(q.indexOf("key=")===0){var k=q.slice(4).toLowerCase();
+      if(p.key===null&&KEYSHAPE.test(k))p.key=k;
     }else if(!seen){p.id=q;seen=true;}}
   return p;}
 /* take the key from the hash once -- at load and on every hashchange -- and hide
-   it again: the tab remembers it, the address bar forgets it (the run id stays). */
+   it again: the tab remembers it, the address bar forgets it (the run id stays).
+   The check runs EITHER way -- that is how a keyless localhost tab learns from
+   /api/auth that it was never a read-only page to begin with. */
 function takeKeyFromHash(){
   var p=parseHash(location.hash);
   if(p.key){
     KEY=p.key;
-    try{sessionStorage.setItem("qwen-watch-key",p.key);}catch(e){}
+    try{localStorage.setItem(KEY_STORE,p.key);}catch(e){}
     if(typeof history!=="undefined"&&history.replaceState)
       history.replaceState(null,"",location.pathname+(p.id?"#"+p.id:""));
     checkKey();
   }else{
-    try{KEY=sessionStorage.getItem(KEY_STORE);}catch(e){KEY=null;}
-    if(KEY)checkKey();}}
+    try{KEY=localStorage.getItem(KEY_STORE);}catch(e){KEY=null;}
+    if(!KEY){try{KEY=sessionStorage.getItem(KEY_STORE);}catch(e){KEY=null;}}
+    /* a stored value that is no key shape (a hand-set item, a typed non-Latin1
+       string -- bytes a fetch header could not even carry) is no key: drop it
+       and its stores, and let the keyless check answer for the tab */
+    if(KEY&&!keyShape(KEY))dropKey();
+    checkKey();}}
 /* one cheap POST says whether the key still answers; either way the page repaints
    from the answer it already holds -- the thread's read-only line hangs on this.
    The 403's verdict belongs to postJson alone (the body says whether the key or
    only the Origin was refused), so the check itself retires nothing; its two
-   flags say whether a check stands and when it started, for the poll's retry. */
+   flags say whether a check stands and when it started, for the poll's retry.
+   The 200 brings the body's `local` too: the localhost path never needed a
+   passcode, so the thread's form has nothing left to ask. A read-only 403 to a
+   standing Unlock press is the typed passcode's own refusal -- its line goes
+   under the input, and the form stays for another try. */
 function checkKey(){keyChecking=true;keyCheckAt=Date.now();
   postJson("/api/auth",{}).then(function(r){keyChecking=false;
-  if(r.status===200)KEY_OK=true;
-  if(lastData)paint(lastData,lastId);},function(){keyChecking=false;});}
+  if(r.status===200){KEY_OK=true;AUTH_LOCAL=!!(r.data&&r.data.local);
+    passAsked=false;passBad=false;}
+  else if(passAsked){passAsked=false;
+    if(r.status===403&&r.data&&r.data.error==="read-only")passBad=true;}
+  if(lastData)paint(lastData,lastId);},
+    function(){keyChecking=false;passAsked=false;});}
+/* the passcode the viewer types: the key, folded (trimmed, lower-cased -- the
+   server folds a passcode's case and spaces, so the page folds first and the
+   value it keeps is the one that matches) and kept. It rides the same header a
+   send link's key rode. localStorage is its home, the tab's own memory the
+   fallback, and a browser that refuses both still sends it for as long as the
+   tab lives. checkKey decides whether it worked. */
+function unlockPasscode(v){
+  var k=String(v==null?"":v).trim().toLowerCase();
+  if(!k)return;
+  KEY=k;passBad=false;passAsked=true;
+  try{localStorage.setItem(KEY_STORE,k);}
+  catch(e){try{sessionStorage.setItem(KEY_STORE,k);}catch(e2){}}
+  checkKey();}
 /* the key is dead (the viewer says so on any call): forget it everywhere. */
 function dropKey(){KEY=null;KEY_OK=false;
-  try{sessionStorage.removeItem("qwen-watch-key");}catch(e){}}
+  try{localStorage.removeItem(KEY_STORE);}catch(e){}
+  try{sessionStorage.removeItem(KEY_STORE);}catch(e){}}
 /* the one POST path: JSON out, the key in its header, nothing cached; a 403 is
    READ before it is believed -- the body's own word decides whether the key
    dies: "origin" blames the page, not the key (the tab keeps it and the poll
@@ -1979,8 +2033,16 @@ function threadHtml(address,name){
       '<div class="m-head"><h3>Messages with '+esc(name)+"</h3>";
   if(!KEY_OK)
     return h+"<span></span></div>"+
-      '<div class="m-readonly">Read-only. To message agents, open the send link '+
-      "printed by <code>watch.py url --send</code>.</div></div>";
+      '<div class="m-readonly"><div>Sending needs the passcode. Ask the Claude'+
+      " session that started the run for it"+
+      " (<code>qwen-agent --watch-passcode</code>).</div>"+
+      '<form class="m-pass" data-pass><input type="text" name="pass"'+
+      ' placeholder="passcode" autocomplete="off" spellcheck="false"'+
+      ' aria-label="passcode" data-fk="pass">'+
+      '<button type="submit" class="m-btn" data-fk="unlock" data-unlock>'+
+      "Unlock</button></form>"+
+      (passBad?'<div class="m-err" role="alert">That passcode did not work.</div>':"")+
+      "</div></div>";
   if(!t)
     return h+"<span>Loading messages…</span></div>"+
       '<div class="m-thread" role="log" aria-label="Messages with '+esc(name)+
@@ -1999,6 +2061,16 @@ function threadHtml(address,name){
       "</div>")+
     "</div>";
   return h;}
+/* the passcode form's one delegated submit: the poll repaints the thread under
+   the form, so the handler stands on the document (the m-full click's own idiom)
+   and reads the live input at press time. It is the only submit on the page
+   that is not the composer's; anything else is left exactly as it was. */
+document.addEventListener("submit",function(e){
+  var f=e.target&&e.target.closest?e.target.closest("form[data-pass]"):null;
+  if(!f)return;
+  e.preventDefault();
+  var i=f.querySelector?f.querySelector("input[name=\"pass\"]"):null;
+  unlockPasscode(i?i.value:"");});
 /* the name a desk address spells: run/name is the unit; a solo run's bare id is
    its coder (loop) or its agent (single shot) -- the mirror of deskAddress. */
 function addrName(r,address){return address===r.id?

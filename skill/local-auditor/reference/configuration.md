@@ -261,8 +261,8 @@ Details: [`messaging.md`](messaging.md), [`ask-main.md`](ask-main.md).
 
 ### Watch page (every command)
 
-Each run prints `watch: <url>` on stderr, which links to a live page of that run. The `watch:`
-link is read-only; a separate send link lets you message agents.
+Each run prints `watch: <url>` on stderr, which links to a live page of that run. Open it on
+localhost and you can message agents from it as-is: no key, no passcode, nothing to run first.
 The page shows:
 - each agent's role, state and time used;
 - the tool the agent is on, with a trimmed input;
@@ -277,13 +277,18 @@ serves every run and keeps running between runs. `python lib/watch.py stop` ends
 
 #### Messaging agents from the page
 
-`python lib/watch.py url --send [ID]` prints the send link. It carries a secret key in the part
-after `#`, which the browser never sends to the server; the page keeps it for the tab and removes
-it from the address bar. Treat the link like a password. `python lib/watch.py key --rotate` makes
-a new key; old send links stop working at once. The key lives in `send-key` in the watch folder
-(mode 0600).
+On localhost the page sends out of the box: click an agent, type, send. The key -- a
+PASSCODE, three groups of four like `k7m2-9qxp-4tfh` -- is only for a viewer bound to a
+routable address (`QWEN_WATCH_HOST`): there the page asks the viewer to type it once per
+browser. Ask the Claude session that started the run for it: `qwen-agent --watch-passcode`
+prints it (making one when there is none). The passcode lives in `send-key` in the watch
+folder (mode 0600); `python lib/watch.py key --rotate` replaces it, and every old copy of it
+dies at once. The send link still works too -- `python lib/watch.py url --send
+[ID]` prints it with the passcode in the part after `#`, which the browser never sends to
+the server; the page keeps it for the tab, removes it from the address bar, and treats it
+as the typed passcode's equal.
 
-With the send link, clicking an agent (in the office at the top of the page, or its row's Messages
+Clicking an agent (in the office at the top of the page, or its row's Messages
 button) opens its thread: notes and asks you or the main session sent, with their delivery state;
 the agent's replies; shared findings sent and received; and its questions to the main session.
 Below it: **Send note** (the agent reads it at its next model call and keeps going) and **Ask**
@@ -292,18 +297,21 @@ question shows its options; picking one or writing your own answer sends it as t
 the first answer to a question goes: if the main session answered first, the page says
 `already answered by main at HH:MM`.
 
-Without the key the page stays read-only: the office and the flags show, but no message text, no
-thread and no send box.
+Until a passcode is proven (or the page is on localhost) it stays read-only: the office and the
+flags show, but no message text, no thread and no send box. A wrong passcode costs only the
+form's "That passcode did not work." line -- type it again and the tab remembers.
 
 A note from the page is an ordinary note from main: the agent cannot tell it from
 `qwen-agent --send`. `qwen-agent --notes ADDRESS` marks it `(page)`, and every page action adds
 one line (time, action, address, note id, length; never the text) to `page-actions.jsonl` in the
 watch folder.
 
-Safety: a POST needs the key in the `X-Qwen-Watch-Key` header, a same-host `Origin` when the
-browser sends one, a JSON body up to 64 KiB, and the viewer accepts at most 30 POSTs a minute.
-If `QWEN_WATCH_HOST` binds a routable address, anyone who has the send link can message your
-agents.
+Safety: the keyless path holds only when the connection's own address AND the `Host` header are
+both loopback -- a page that resolves your name to 127.0.0.1 names its own domain in `Host` and
+is refused -- and `QWEN_WATCH_KEY=always` closes even that. A POST elsewhere needs the passcode
+in the `X-Qwen-Watch-Key` header, a same-host `Origin` when the browser sends one, a JSON body up
+to 64 KiB, and the viewer accepts at most 30 POSTs a minute. If `QWEN_WATCH_HOST` binds a routable
+address, anyone who has the passcode can message your agents.
 
 A finished agent keeps its thread to read but has no send box; an agent started with
 `QWEN_STREAM=0` has neither.
@@ -324,6 +332,7 @@ reads or needs it.
 | `QWEN_WATCH` | `1` | `0` switches the page off: no registration, no activity hook, no viewer |
 | `QWEN_WATCH_HOST` | `127.0.0.1` | the address the viewer binds. It can be a comma-separated list, all served on one port, and the link names the first. Set a routable address only if the page should be reachable from another machine, e.g. a VPN address |
 | `QWEN_WATCH_PORT` | `8790` | the viewer's port |
+| `QWEN_WATCH_KEY` | `local` | `local`: a page reached over the loopback whose `Host` names the loopback needs no passcode at all. `always` — or any other value — makes every viewer take the passcode again |
 | `QWEN_WATCH_NOSERVE` | | `1` registers runs but never starts a viewer (tests, or a viewer you run yourself) |
 
 ## Troubleshooting

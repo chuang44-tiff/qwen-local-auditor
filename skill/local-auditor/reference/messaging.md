@@ -27,9 +27,9 @@ Exits: 0 the answer was printed · 10 no answer yet (the wait ran out; it may co
 (`--ask --wait 300 ADDRESS TEXT`, `--ask ADDRESS TEXT --wait 300`). `qwen-agent --answer ADDRESS
 NOTE_ID` fetches the answer later by the ask's id, also after the run ended; an unknown id exits 3.
 
-**From the watch page** -- with the send link (`python lib/watch.py url --send`) the same notes,
-asks and question answers go from the page, and a note from there is the same main note;
-`configuration.md` ("Messaging agents from the page") has the details.
+**From the watch page** -- the same notes, asks and question answers go from the page: free on localhost,
+a routable viewer types the passcode once per browser (`qwen-agent --watch-passcode` prints it; the send
+link `python lib/watch.py url --send` carries it); its notes are main notes; `configuration.md` has details.
 
 **Agent asks the main session** -- until-done rounds and swarm units get the `ask_main` tool (a unit
 fenced to the web or a browser gets none: its context holds fetched page text). A question becomes

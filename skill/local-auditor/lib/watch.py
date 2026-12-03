@@ -8,9 +8,10 @@ A launcher registers a run before starting it and finishes it on the way out:
 
 Pointers live in `$XDG_CACHE_HOME/qwen-agent/watch/<id>.json` (one per run, `run_id_for`
 makes the id stable across a resume). `serve()` runs a small HTTP server on
-127.0.0.1:8790 (QWEN_WATCH_HOST/QWEN_WATCH_PORT, environment first, then the config
-file -- a config line in the `NAME="${NAME:-default}"` form reads as its default) that
-answers /health for the liveness probe, /api/runs (`{"runs": [...], "page": version}`)
+127.0.0.1:8790 (QWEN_WATCH_HOST/QWEN_WATCH_PORT/QWEN_WATCH_KEY, environment first,
+then the config file -- a config line in the `NAME="${NAME:-default}"` form reads as
+its default) that answers /health for the liveness probe, /api/runs
+(`{"runs": [...], "page": version}`)
 and /api/run/<id> (the run plus its `"page"`) for the page, and / for
 lib/watch_page.html itself -- served with its `__PAGE_VERSION__` placeholder replaced
 by the page's version, the first 12 hex digits of the sha256 of the file's bytes
@@ -111,7 +112,13 @@ flags: each running entry's `msg` names, per agent, whether it has an inbox, its
 ask_main question id and the ids of the page's asks it answered -- never a word of the
 messages themselves. Message text (notes, asks, replies, findings, questions) is served
 only by the key-gated /api/thread/<address> and /api/flights (the messages that moved in
-the last two minutes, cut to 60 characters), to a page that holds the send key.
+the last two minutes, cut to 60 characters), to a page that holds the send key -- or to
+ONE that needs none: a request whose own local address is loopback AND whose Host header
+names the loopback (`_local_ok`) rides the gate keyless while QWEN_WATCH_KEY reads
+`local`, the default; `always`, or any other value, puts the key back everywhere. The
+key is a human-typable PASSCODE (`k7m2-9qxp-4tfh`, `secrets.choice` over a no-0/1/i/l/o
+alphabet): `watch.py key` prints it, `--rotate` replaces it, and the page asks a viewer
+to type it when /api/auth says it is needed.
 """
 import argparse
 import collections
@@ -119,6 +126,7 @@ import contextlib
 import copy
 import hashlib
 import hmac
+import ipaddress
 import json
 import math
 import os
@@ -165,11 +173,20 @@ ACTIVITY_SMALL = ("state", "cls", "tool", "target", "since", "ctx", "win")
 MOODS_SHOW = 16                             # units one overview poll folds moods for
 MOOD_KEYS = ("state", "cls", "since")       # the mood the crew robots pose on
 MOOD_TARGET = 120                           # characters of a mood entry's target
-KEY_FILE = "send-key"                       # the one secret that lets a page POST:
-                                            # <watch_dir>/send-key, 32 hex chars, written
-                                            # by `watch.py url --send` / at server start
+KEY_FILE = "send-key"                       # the one secret that lets a NON-localhost
+                                            # page POST: <watch_dir>/send-key, a
+                                            # passcode (`k7m2-9qxp-4tfh`, or an old
+                                            # 32-hex key kept until it rotates), written
+                                            # by `watch.py key` / `url --send` / at
+                                            # server start
 KEY_HEADER = "X-Qwen-Watch-Key"             # the header that carries it on every POST
-KEY_RE = re.compile(r"^[0-9a-f]{32}$")      # the key's whole shape: 32 lower-case hex
+PASSCODE_RE = re.compile(r"^[2-9a-hjkmnp-z]{4}(?:-[2-9a-hjkmnp-z]{4}){2}$")
+KEY_RE = re.compile(r"^[0-9a-f]{32}$"       # a key is EITHER the old 32 lower-case hex
+                     r"|^[2-9a-hjkmnp-z]{4}(?:-[2-9a-hjkmnp-z]{4}){2}$")
+                                            # form (an install keeps working on it until
+                                            # it rotates) OR the human-typable passcode
+PASSCODE_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz"
+                                            # 31 marks: no 0/1/i/l/o to squint at
 POST_MAX = 65536                            # bytes one POST body may carry
 DRAIN_TIMEOUT = 2.0                         # s an early refusal waits for the small
                                             # body it drains before it answers
@@ -252,6 +269,41 @@ def watch_port():
     return int(_setting("QWEN_WATCH_PORT", str(DEFAULT_PORT)))
 
 
+def _ip_loopback(addr):
+    """Is the address TEXT `addr` a loopback IP? An IPv4-mapped IPv6 (::ffff:127.0.0.1)
+    counts by its MAPPED address, which is_loopback would not see on its own; anything
+    that does not parse as an IP -- a name, junk -- is not: fail closed."""
+    try:
+        ip = ipaddress.ip_address(addr)
+    except ValueError:
+        return False
+    mapped = getattr(ip, "ipv4_mapped", None)         # only IPv6Address has one
+    return (mapped if mapped is not None else ip).is_loopback
+
+
+def _host_is_loopback(host_header):
+    """Does a request's Host header name the loopback itself? Its hostname part -- the
+    port after the last `:` stripped, `[::1]:8790`'s brackets stripped -- is loopback
+    when it is exactly `localhost` or parses as a loopback IP. No header, an empty one,
+    or a hostname is NOT (the rule that turns a DNS-rebinding site away: its Host names
+    its own domain, however the address got there)."""
+    if not host_header:
+        return False
+    name = host_header.strip()
+    if " " in name or "," in name:                  # a folded or duplicated Host
+        return False                                # header names SEVERAL hosts:
+                                                    # the loopback half of a "Host:
+                                                    # 127.0.0.1:8790, evil.example"
+                                                    # pair must not open the keyless
+                                                    # path, and no single authority
+                                                    # ever holds a space or a comma
+    if name.startswith("["):                        # a bracketed IPv6, [::1]:8790
+        name = name[1:].split("]", 1)[0]
+    else:
+        name = name.rsplit(":", 1)[0] if ":" in name else name
+    return name == "localhost" or _ip_loopback(name)
+
+
 def run_id_for(path=None):
     """The run's 12-hex-char id: stable over one run_path (a resume reuses the run --
     the path form mixes in nothing but the realpath, so it stays recomputable), random
@@ -329,14 +381,25 @@ def key_path():
     return os.path.join(watch_dir(), KEY_FILE)
 
 
+def _passcode():
+    """A fresh passcode: three groups of four from PASSCODE_ALPHABET joined by `-`
+    (`k7m2-9qxp-4tfh`), one secrets.choice per character -- 12 characters over a
+    31-mark alphabet, about 60 bits. It is meant to be read aloud and TYPED: the
+    alphabet drops 0/1/i/l/o, the pairs nobody tells apart at a glance."""
+    return "-".join("".join(secrets.choice(PASSCODE_ALPHABET) for _ in range(4))
+                    for _ in range(3))
+
+
 def send_key(create=False):
-    """The run's send key: the stripped text of key_path(), when it is 32 lower-case
-    hex characters; None when there is none (no file, a file that does not read, junk
-    in it, or the file is a SYMLINK -- never read, so nobody can park a link at /etc
-    and have the viewer hand its bytes back as a key). With create (the `url --send`
-    and the server's start), no valid key yet means make one: watch_dir() first, then
-    the key written EXCLUSIVE and 0600 (O_EXCL: a lost race against another creating
-    process is that process's key, which is what we then read and return)."""
+    """The run's send key: the stripped text of key_path(), when it is a passcode
+    (three groups of four, `k7m2-9qxp-4tfh`) or an old 32-lower-case-hex key an
+    install still holds; None when there is none (no file, a file that does not
+    read, junk in it, or the file is a SYMLINK -- never read, so nobody can park a
+    link at /etc and have the viewer hand its bytes back as a key). With create (the
+    `url --send`, the bare `key`, the page's passcode ask and the server's start),
+    no valid key yet means make one (a PASSCODE): watch_dir() first, then the key
+    written EXCLUSIVE and 0600 (O_EXCL: a lost race against another creating process
+    is that process's key, which is what we then read and return)."""
     path = key_path()
     if not os.path.islink(path):                    # a symlink is never read, and the
         try:                                        # check alone would race: opening
@@ -370,7 +433,7 @@ def send_key(create=False):
                                                   # None, never as its target's bytes
     try:
         with os.fdopen(fd, "wb") as fh:
-            fh.write(secrets.token_hex(16).encode("ascii"))
+            fh.write(_passcode().encode("ascii"))
     except OSError:                               # the half-written attempt is not a key;
         with contextlib.suppress(OSError):        # a later call tries again clean
             os.unlink(path)
@@ -379,12 +442,12 @@ def send_key(create=False):
 
 
 def rotate_key():
-    """A brand-new key over the old one: written to a per-pid temp file BESIDE the key
-    (0600 from the open, same dir so the replace is atomic) and os.replace'd over
-    key_path() -- every old send link dies on that one rename, half-written or not,
-    and the file is never momentarily missing. Returns the new key."""
+    """A brand-new passcode over the old key: written to a per-pid temp file BESIDE
+    the key (0600 from the open, same dir so the replace is atomic) and os.replace'd
+    over key_path() -- every old send link dies on that one rename, half-written or
+    not, and the file is never momentarily missing. Returns the new key."""
     os.makedirs(watch_dir(), exist_ok=True)
-    key = secrets.token_hex(16)
+    key = _passcode()
     tmp = os.path.join(watch_dir(), "%s.%d.tmp" % (KEY_FILE, os.getpid()))
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
@@ -400,11 +463,20 @@ def rotate_key():
 
 def key_ok(value):
     """Does `value` match the key file AS IT READS NOW (the file is read on every call:
-    a rotation lands without a restart)? Only ever True for a string that IS the key's
-    exact shape and equals the file's key -- compared with hmac.compare_digest, so no
-    timing side channel. A missing file answers False to everything: read-only page."""
-    if not isinstance(value, str) or not KEY_RE.fullmatch(value):
+    a rotation lands without a restart)? Only ever True for a string that IS a key's
+    shape and equals the file's key -- compared with hmac.compare_digest, so no timing
+    side channel. A missing file answers False to everything: read-only page. A passcode
+    is what a HUMAN types, so its shape is read before its bytes are matched: stripped,
+    lower-cased and with any run of spaces dropped -- `K7M2-9QXP-4TFH` and
+    ` k7m2-9qxp-4tfh ` are the key they show. The old hex form is never folded: a key
+    that arrived as machine-made bytes is matched as they are."""
+    if not isinstance(value, str):
         return False
+    if not KEY_RE.fullmatch(value):
+        folded = value.strip().lower().replace(" ", "")
+        if not PASSCODE_RE.fullmatch(folded):
+            return False
+        value = folded
     current = send_key()
     if current is None:
         return False
@@ -2418,9 +2490,25 @@ class _Handler(BaseHTTPRequestHandler):
         does. The key never rides in any of them -- an error names its kind only."""
         self._send(code, json.dumps(obj).encode("utf-8"), "application/json")
 
+    def _local_ok(self):
+        """May THIS request go keyless? Only when QWEN_WATCH_KEY reads `local` (any
+        other value, junk included, fails closed to `always`), the connection's OWN
+        local address is a loopback IP (the socket really came in through lo), and the
+        Host header names the loopback too -- the pair that a DNS-rebinding page cannot
+        produce, because its Host names its own domain."""
+        if _setting("QWEN_WATCH_KEY", "local") != "local":
+            return False
+        try:
+            own = self.connection.getsockname()[0]
+        except (OSError, IndexError, TypeError):
+            return False                            # no local address: not loopback
+        return _ip_loopback(own) and _host_is_loopback(self.headers.get("Host"))
+
     def _key_ok(self):
-        """The request's send key, checked against the key file AS IT READS NOW."""
-        return key_ok(self.headers.get(KEY_HEADER))
+        """The gate every key-guarded read and POST runs through: the localhost rule
+        first, then the request's send key checked against the key file AS IT READS
+        NOW."""
+        return self._local_ok() or key_ok(self.headers.get(KEY_HEADER))
 
     def do_POST(self):
         self.server.last_request = time.time()
@@ -2429,8 +2517,11 @@ class _Handler(BaseHTTPRequestHandler):
         if body is None:                        # 404/429 is its doing, in its order
             return
         if path == "/api/auth":
-            self._post_json(200, {"ok": True})  # the page's cheap "is my key still
-            return                              # good?" -- this task answers that only
+            # the page's cheap "can I send?" probe: `local` says whether a passcode is
+            # in play at all -- true on the localhost path, false for a viewer bound
+            # to a routable address (where the gate above already took the key)
+            self._post_json(200, {"ok": True, "local": self._local_ok()})
+            return
         elif path in ("/api/send", "/api/answer"):
             try:
                 fn = _msg().send if path == "/api/send" else _msg().answer
@@ -2640,7 +2731,8 @@ def main(argv=None):
     python lib/watch.py url [<id>]  prints http://HOST:PORT/#<id> (the first address),
     and --send the SEND link with the key in it, http://HOST:PORT/#<id>&key=<K>;
     python lib/watch.py stop  ends the running viewer;
-    python lib/watch.py key --rotate  retires every send link printed so far;
+    python lib/watch.py key  prints the passcode (making one when there is none), and
+    --rotate retires every send link printed so far and prints the new passcode;
     python lib/watch.py dismiss <id>  removes a finished run's pointer now."""
     ap = argparse.ArgumentParser(prog="watch.py",
                                  description="the qwen-agent watch page viewer")
@@ -2657,8 +2749,10 @@ def main(argv=None):
                        help="print the SEND link: the url with the key in its fragment"
                             " (http://HOST:PORT/#<id>&key=<K>), creating the key if new")
     sub.add_parser("stop", help="stop the running viewer")
-    p_key = sub.add_parser("key", help="the send key (--rotate retires every send"
-                                       " link printed so far)")
+    p_key = sub.add_parser("key", help="the send passcode (bare: print it, making one"
+                                       " when there is none; --rotate retires every"
+                                       " send link printed so far and prints the new"
+                                       " passcode)")
     p_key.add_argument("--rotate", action="store_true")
     p_dismiss = sub.add_parser("dismiss", help="remove a finished run's pointer now")
     p_dismiss.add_argument("id")
@@ -2673,12 +2767,26 @@ def main(argv=None):
         return dismiss(o.id)
     if o.cmd == "key":
         # the key file is all `key` touches, and a junk QWEN_WATCH_PORT must not keep
-        # a send key from being rotated -- like `stop`, it reads no host or port
+        # a passcode from being read or rotated -- like `stop`, it reads no host or port
         if not o.rotate:
-            sys.stderr.write("usage: watch.py key --rotate\n")
-            return 2
-        rotate_key()
+            # the Claude session's answer when the page asks for the passcode: the
+            # passcode alone on stdout (created on the spot when there is none), so a
+            # launcher can hand it over verbatim. A file that exists but does not READ
+            # as a key -- the 0-byte corpse of an interrupted create, hand-written
+            # junk -- is "none": rotate_key's atomic replace is the one overwrite the
+            # key rules allow, so the command heals instead of wedging on it.
+            key = send_key(create=True)
+            if key is None:
+                with contextlib.suppress(OSError):
+                    key = rotate_key()
+            if key is None:
+                sys.stderr.write("watch: the passcode could not be written\n")
+                return 1
+            print(key)
+            return 0
+        new = rotate_key()
         print("watch: send key rotated; old send links no longer work")
+        print("watch: new passcode %s" % new)
         return 0
     if o.cmd == "serve":
         # --host/--port belong to this subcommand only (they are undefined on the

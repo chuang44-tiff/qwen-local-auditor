@@ -539,6 +539,9 @@ STEERING  (send a note to a RUNNING local agent; it arrives as a plain user
                        a parse error (an empty checklist is one; a test item
                        needs a run that has a test command), 3 when the run is
                        not there to take it.
+      --watch-passcode Print the watch page's passcode (making one when there is
+                       none) and exit 0 — the page asks a viewer on a routable
+                       address to type it; extra arguments exit 2.
       (env QWEN_STREAM=0 restores today's launch exactly: no inbox is created
        anywhere and no run streams — a steered agent needs the streamed call.
        An until-done run with QWEN_STREAM=0 makes no asks/ or amend/ layout
@@ -1362,6 +1365,18 @@ while [ $# -gt 0 ]; do
     # nothing after the sub-command here either.
     --next-ask)           MSG_MODE=next-ask; MSG_ARGS=("${@:2}"); shift $# ;;
     --amend)              MSG_MODE=amend;    MSG_ARGS=("${@:2}"); shift $# ;;
+    # The watch passcode (task 16): the page asks a viewer on a routable address
+    # to type it, and this is how the Claude session hands it out -- one shot, so
+    # no other argument rides along, and watch.py's code is this run's code.
+    --watch-passcode)     [ $# -eq 1 ] || { die "--watch-passcode takes no arguments"; exit $QA_USAGE; }
+                          if ! resolve_py; then
+                            die "no working Python 3.8+ found (tried \$QWEN_PYTHON, python3, python): $QA_SELF --watch-passcode"
+                            die "prints the watch passcode through lib/watch.py. Set QWEN_PYTHON, or put one in $QA_CONFIG."
+                            exit $QA_HARNESS
+                          fi
+                          MSYS2_ARG_CONV_EXCL='*' PYTHONPATH="$(native_path "$SKILL_DIR")" \
+                            "$QA_PY" "$(native_path "$SKILL_DIR/lib/watch.py")" key
+                          exit $? ;;
     -e|--effort)          need_arg "$1" $(($#-1)); EFFORT="$2"; shift 2 ;;
     -m|--model)           need_arg "$1" $(($#-1)); MODEL="$2"; shift 2 ;;
     -b|--base)            need_arg "$1" $(($#-1)); BASE="$2"; shift 2 ;;

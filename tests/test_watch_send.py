@@ -12,6 +12,7 @@ ever starts a server through register().
 import http.client
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -36,10 +37,13 @@ def _watch_home(tmp_path, monkeypatch):
     switch, the owner pid and the run-id stamp into os.environ (register writes them
     directly), so they go -- before the test AND after it: a delenv of a variable
     that was not set records nothing to restore, so what THIS test's register()
-    wrote would otherwise leak into the next test file."""
+    wrote would otherwise leak into the next test file. QWEN_WATCH_KEY goes too:
+    a developer's own `always` must not decide what the localhost tests see (the
+    tests that want it set it themselves, as the gate's key path)."""
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
     monkeypatch.setenv("QWEN_CONFIG", str(tmp_path / "no-such-config"))
-    names = ("QWEN_WATCH_CHILD", "QWEN_WATCH_PARENT", "QWEN_WATCH_ID")
+    names = ("QWEN_WATCH_CHILD", "QWEN_WATCH_PARENT", "QWEN_WATCH_ID",
+             "QWEN_WATCH_KEY")
     for name in names:
         monkeypatch.delenv(name, raising=False)
     yield
@@ -55,6 +59,23 @@ def post(base, path, body=b"{}", headers=None):
     hdrs = dict(headers or {})
     hdrs.setdefault("Content-Type", "application/json")
     req = urllib.request.Request(base + path, data=body, headers=hdrs, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            raw, status = resp.read(), resp.status
+    except urllib.error.HTTPError as e:
+        raw, status = e.read(), e.code
+    try:
+        return status, json.loads(raw.decode("utf-8"))
+    except ValueError:
+        return status, None
+
+
+def get(base, path, headers=None):
+    """One GET to the live viewer: the same (status, parsed json) as post() --
+    an explicit Host rides through (urllib adds its own only when none is given),
+    which is how the tests name the Host the gate reads."""
+    req = urllib.request.Request(base + path, headers=dict(headers or {}),
+                                 method="GET")
     try:
         with urllib.request.urlopen(req, timeout=5) as resp:
             raw, status = resp.read(), resp.status
@@ -102,13 +123,53 @@ def test_rotate_key_changes_it_and_old_key_fails():
     assert watch.key_ok(new) is True
 
 
+PASSCODE_SHAPE = r"[2-9a-hjkmnp-z]{4}(-[2-9a-hjkmnp-z]{4}){2}"
+
+
+def test_passcode_shape_and_normalized_match():
+    """The key is a PASSCODE a human reads off a screen and types: three groups of
+    four from the no-0/1/i/l/o alphabet, its shape checked against the literal (not
+    just the module's own regex). key_ok folds what a typed passcode survives of --
+    case, padding, spaces around the dashes -- onto the key; the OLD 32-hex form
+    keeps validating from the file (never folded) until a rotation replaces it with
+    a passcode, and then it is gone."""
+    key = watch.send_key(create=True)
+    assert re.fullmatch(PASSCODE_SHAPE, key)
+    assert watch.key_ok(key) is True
+    assert watch.key_ok(key.upper()) is True                    # "K7M2-..." as read
+    assert watch.key_ok("  %s  " % key) is True                 # pasted with padding
+    assert watch.key_ok(key.upper().replace("-", " - ")) is True  # typed around dashes
+    with open(watch.key_path(), "w", encoding="utf-8") as fh:
+        fh.write("0123456789abcdef0123456789abcdef")            # the old form still
+    assert watch.send_key() == "0123456789abcdef0123456789abcdef"    # keys an install
+    assert watch.key_ok("0123456789abcdef0123456789abcdef") is True  # that never rotated
+    assert watch.key_ok("0123456789ABCDEF0123456789ABCDEF") is False  # hex: never folded
+    new = watch.rotate_key()
+    assert re.fullmatch(PASSCODE_SHAPE, new)                    # rotation: a passcode
+    assert watch.key_ok(new) is True
+    assert watch.key_ok(new.upper()) is True
+    assert watch.key_ok("0123456789abcdef0123456789abcdef") is False  # the hex one is dead
+
+
 def test_key_ok_rejects_missing_file_and_junk():
+    """Nothing that is not a key's shape and its bytes matches: no file answers False
+    to everything, junk is False, and the passcode alphabet drops 0/1/i/l/o. The old
+    hex form is matched byte-for-byte -- the case-and-space folding is the passcode's
+    alone (test_watch.py's passcode test holds the OTHER direction: what it must take)."""
     assert watch.key_ok("0" * 32) is False           # no key file: nothing is the key
     key = watch.send_key(create=True)
     assert watch.key_ok(None) is False
     assert watch.key_ok("") is False
-    assert watch.key_ok(key.upper()) is False
     assert watch.key_ok(key + "0") is False
+    assert watch.key_ok("0000-0000-0000") is False   # dash-shaped, but 0 is no mark
+    assert watch.key_ok("iiii-iiii-iiii") is False   # ... nor i, nor 1, nor l, nor o
+    os.makedirs(watch.watch_dir(), exist_ok=True)
+    with open(watch.key_path(), "w", encoding="utf-8") as fh:
+        fh.write("a" * 32)                           # an old hex key still keys, ...
+    assert watch.key_ok("a" * 32) is True
+    assert watch.key_ok("A" * 32) is False           # ... folded NEVER: upper case,
+    assert watch.key_ok(" " + "a" * 32 + " ") is False   # padding and a split are its
+    assert watch.key_ok("a" * 16 + " " + "a" * 16) is False   # bytes, not its shape
 
 
 @posix_only
@@ -178,6 +239,13 @@ def test_early_refusal_drains_the_body(monkeypatch):
     oversize one drains NOTHING, so the refusal never waits on body bytes that
     are not there -- and a claimed body that arrives only in part is waited for
     at most DRAIN_TIMEOUT seconds, never longer."""
+    monkeypatch.setenv("QWEN_WATCH_KEY", "always")   # every case here runs the key
+                                                     # path: under the localhost rule
+                                                     # a keyless loopback POST (Host
+                                                     # is hand-written loopback below)
+                                                     # would pass the gate and the
+                                                     # read-only drain could not be
+                                                     # the answer it drains for
     live = _Live()
     try:
         key = watch.send_key(create=True)
@@ -274,7 +342,9 @@ def test_post_body_edge_cases():
         hdrs = _auth_headers(key)
         big = b"{" + b" " * (watch.POST_MAX - 2) + b"}"
         assert len(big) == watch.POST_MAX
-        assert post(live.base, "/api/auth", body=big, headers=hdrs) == (200, {"ok": True})
+        assert post(live.base, "/api/auth", body=big, headers=hdrs) == \
+            (200, {"ok": True, "local": True})   # loopback socket, loopback Host:
+                                                 # the `local` the page reads
         over = b"{" + b" " * (watch.POST_MAX - 1) + b"}"
         assert len(over) == watch.POST_MAX + 1
         assert post(live.base, "/api/auth", body=over, headers=hdrs) == \
@@ -298,10 +368,12 @@ def test_post_rate_window_prunes_old_stamps(monkeypatch):
         key = watch.send_key(create=True)
         hdrs = _auth_headers(key)
         for _ in range(3):
-            assert post(live.base, "/api/auth", headers=hdrs) == (200, {"ok": True})
+            assert post(live.base, "/api/auth", headers=hdrs) == \
+                (200, {"ok": True, "local": True})
         assert post(live.base, "/api/auth", headers=hdrs)[0] == 429
         time.sleep(0.25)
-        assert post(live.base, "/api/auth", headers=hdrs) == (200, {"ok": True})
+        assert post(live.base, "/api/auth", headers=hdrs) == \
+            (200, {"ok": True, "local": True})
     finally:
         live.httpd.shutdown()
         live.httpd.server_close()
@@ -319,16 +391,40 @@ def test_url_send_fragment_forms(monkeypatch):
 
 
 def test_cli_key_rotate_and_usage(capsys):
+    """`key` with no flag is the page's passcode answer: ONE line, the passcode,
+    nothing else, created on the spot and then stable. `--rotate` keeps its line and
+    adds `watch: new passcode <P>`; `url --send` still carries the key."""
+    assert watch.main(["key"]) == 0
+    out = capsys.readouterr().out
+    assert out == out.strip() + "\n"                 # the passcode alone on stdout
+    assert watch.PASSCODE_RE.fullmatch(out.strip())
+    assert watch.main(["key"]) == 0                  # no re-creating: the same passcode
+    assert capsys.readouterr().out == out
     assert watch.main(["key", "--rotate"]) == 0
-    assert "watch: send key rotated; old send links no longer work\n" == \
-        capsys.readouterr().out
-    assert watch.main(["key"]) == 2
-    capsys.readouterr()
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "watch: send key rotated; old send links no longer work"
+    assert lines[1].startswith("watch: new passcode ")
+    new = lines[1].split()[-1]
+    assert watch.PASSCODE_RE.fullmatch(new)
+    assert new != out.strip()                        # the rotation really replaced it
     assert watch.main(["url", "--send"]) == 0
-    assert "#key=" in capsys.readouterr().out
+    assert "#key=" + new in capsys.readouterr().out  # the send link carries the passcode
+    # a key file that does not READ as a key -- the 0-byte corpse of an
+    # interrupted create, hand-written junk -- is "there is none": `key` writes
+    # over it and prints a real passcode instead of wedging on a refusal
+    with open(watch.key_path(), "w", encoding="utf-8") as fh:
+        fh.write("hunter2\n")
+    assert watch.main(["key"]) == 0
+    out2 = capsys.readouterr().out
+    assert out2 == out2.strip() + "\n" and watch.PASSCODE_RE.fullmatch(out2.strip())
+    assert watch.send_key() == out2.strip()          # the file now holds what printed
 
 
-def test_post_without_key_is_403():
+def test_post_without_key_is_403(monkeypatch):
+    """The key PATH keeps its whole refusal: with QWEN_WATCH_KEY=always the localhost
+    exemption is off, so a keyless loopback POST -- and a well-shaped wrong key --
+    both answer the read-only 403 exactly as they ever did."""
+    monkeypatch.setenv("QWEN_WATCH_KEY", "always")
     live = _Live()
     try:
         watch.send_key(create=True)
@@ -344,14 +440,149 @@ def test_post_without_key_is_403():
         live.httpd.server_close()
 
 
+def test_localhost_needs_no_key():
+    """The whole point of the default QWEN_WATCH_KEY=local: open the page on
+    127.0.0.1 and TYPE -- no key file even has to exist. A request whose own local
+    address is loopback and whose Host names the loopback rides the gate keyless:
+    /api/auth answers 200 `{"ok": true, "local": true}` (the `local` tells the page
+    no passcode is in play) and the thread read is not the read-only 403."""
+    live = _Live()
+    try:
+        assert watch.send_key() is None              # not a key file in the watch dir
+        status, obj = post(live.base, "/api/auth",
+                           headers={"Content-Type": "application/json"})
+        assert status == 200
+        assert obj == {"ok": True, "local": True}
+        status, obj = get(live.base, "/api/thread/deadbeefdead")
+        assert status != 403                         # the unknown run's 404 -- never
+    finally:                                         # the keyless page's read-only
+        live.httpd.shutdown()
+        live.httpd.server_close()
+
+
+def test_foreign_host_header_needs_the_key():
+    """The Host half of the localhost rule is what turns a DNS-rebinding page away:
+    it really does connect through the loopback (the socket is local), but its Host
+    names its own domain -- `evil.example:PORT` -- so the keyless path is closed and
+    both key-guarded routes answer the read-only 403 with no key in the headers."""
+    live = _Live()
+    try:
+        watch.send_key(create=True)
+        evil = "evil.example:%d" % live.httpd.server_address[1]
+        status, obj = post(live.base, "/api/auth",
+                           headers={"Content-Type": "application/json",
+                                    "Host": evil})
+        assert status == 403
+        assert obj == {"ok": False, "error": "read-only"}
+        status, obj = get(live.base, "/api/thread/deadbeefdead",
+                          headers={"Host": evil})
+        assert status == 403
+        assert obj == {"ok": False, "error": "read-only"}
+        # the folded-header smuggle: one Host line naming BOTH the loopback and the
+        # evil domain rides no keyless path -- a single authority holds no comma
+        status, obj = post(live.base, "/api/auth",
+                           headers={"Content-Type": "application/json",
+                                    "Host": "127.0.0.1:%d, evil.example"
+                                            % live.httpd.server_address[1]})
+        assert status == 403
+        assert obj == {"ok": False, "error": "read-only"}
+    finally:
+        live.httpd.shutdown()
+        live.httpd.server_close()
+
+
+def test_watch_key_always_requires_the_key(monkeypatch):
+    """QWEN_WATCH_KEY=always closes the localhost path: the same loopback socket and
+    loopback Host now needs the key, and /api/auth's 200 says `"local": false` so the
+    page knows to ask for the passcode. Any other value than `local` reads the same
+    way -- fail closed."""
+    monkeypatch.setenv("QWEN_WATCH_KEY", "always")
+    live = _Live()
+    try:
+        key = watch.send_key(create=True)
+        status, obj = post(live.base, "/api/auth",
+                           headers={"Content-Type": "application/json"})
+        assert status == 403
+        assert obj == {"ok": False, "error": "read-only"}
+        status, obj = post(live.base, "/api/auth", headers=_auth_headers(key))
+        assert status == 200
+        assert obj == {"ok": True, "local": False}
+    finally:
+        live.httpd.shutdown()
+        live.httpd.server_close()
+    monkeypatch.setenv("QWEN_WATCH_KEY", "not-local")    # junk reads as `always` too
+    live = _Live()
+    try:
+        status, obj = post(live.base, "/api/auth",
+                           headers={"Content-Type": "application/json"})
+        assert status == 403
+        assert obj == {"ok": False, "error": "read-only"}
+    finally:
+        live.httpd.shutdown()
+        live.httpd.server_close()
+
+
+def test_cross_origin_post_still_refused_on_localhost():
+    """The localhost rule sits BEHIND the Origin wall: a page at evil.example cannot
+    POST into the loopback viewer just because the socket came in through lo -- the
+    Origin check runs first and answers `origin`, keyless request or not."""
+    live = _Live()
+    try:
+        watch.send_key(create=True)
+        status, obj = post(live.base, "/api/auth",
+                           headers={"Content-Type": "application/json",
+                                    "Origin": "http://evil.example"})
+        assert status == 403
+        assert obj == {"ok": False, "error": "origin"}
+    finally:
+        live.httpd.shutdown()
+        live.httpd.server_close()
+
+
+def test_localhost_rule_edge_forms():
+    """The two halves of the localhost rule read on their own: the address side
+    takes an IPv4-mapped IPv6 by its MAPPED address and everything that is not an
+    IP as no; the Host side takes the hostname before the port, honors [::1]'s
+    brackets, `localhost` exactly (case matters -- a rebinding site does not get
+    to pick its own spelling) and nothing else -- and no header is no."""
+    assert watch._ip_loopback("127.0.0.1") is True
+    assert watch._ip_loopback("::1") is True
+    assert watch._ip_loopback("::ffff:127.0.0.1") is True     # mapped: by its v4
+    assert watch._ip_loopback("127.1.2.3") is True            # all of 127/8
+    assert watch._ip_loopback("192.0.2.1") is False            # TEST-NET, not loopback
+    assert watch._ip_loopback("::") is False                  # unspecified: no
+    assert watch._ip_loopback("localhost") is False           # a name is no IP
+    assert watch._ip_loopback("") is False
+    assert watch._ip_loopback(None) is False                  # junk: no, not a raise
+    assert watch._host_is_loopback("localhost") is True
+    assert watch._host_is_loopback("localhost:8790") is True
+    assert watch._host_is_loopback("127.0.0.1:8790") is True
+    assert watch._host_is_loopback("[::1]:8790") is True
+    assert watch._host_is_loopback("[::ffff:127.0.0.1]:8790") is True
+    assert watch._host_is_loopback("[::1]") is True            # bracketed, no port
+    assert watch._host_is_loopback("evil.example:8790") is False
+    assert watch._host_is_loopback("127.0.0.2") is True        # all of 127/8 is
+    assert watch._host_is_loopback("[127.0.0.2]") is True      # loopback by name,
+    assert watch._host_is_loopback("0.0.0.0") is False         # brackets optional
+    assert watch._host_is_loopback("LOCALHOST") is False       # exactly `localhost`
+    assert watch._host_is_loopback("localhost.evil.example") is False
+    assert watch._host_is_loopback("evil.example:8790, localhost") is False  # duped
+    assert watch._host_is_loopback("127.0.0.1:8790, evil.example") is False  # folded
+    assert watch._host_is_loopback("[::1]:8790, evil.example") is False      # two Host
+    assert watch._host_is_loopback("localhost localhost") is False           # headers,
+    assert watch._host_is_loopback("localhost\t") is True                    # tabs folded
+    assert watch._host_is_loopback("") is False
+    assert watch._host_is_loopback(None) is False              # missing Host: no
+
+
 def test_post_auth_ok_with_key():
     live = _Live()
     try:
         key = watch.send_key(create=True)
         status, obj = post(live.base, "/api/auth", headers=_auth_headers(key))
         assert status == 200
-        assert obj == {"ok": True}
-    finally:
+        assert obj == {"ok": True, "local": True}  # the key answered AND the page is
+    finally:                                       # on the keyless localhost path
         live.httpd.shutdown()
         live.httpd.server_close()
 
@@ -362,14 +593,15 @@ def test_post_origin_must_match_host():
         key = watch.send_key(create=True)
         port = live.httpd.server_address[1]
         good = dict(_auth_headers(key), Origin="http://127.0.0.1:%d" % port)
-        assert post(live.base, "/api/auth", headers=good) == (200, {"ok": True})
+        assert post(live.base, "/api/auth", headers=good) == \
+            (200, {"ok": True, "local": True})
         evil = dict(_auth_headers(key), Origin="http://evil.example")
         assert post(live.base, "/api/auth", headers=evil) == \
             (403, {"ok": False, "error": "origin"})
         nulled = dict(_auth_headers(key), Origin="null")
         assert post(live.base, "/api/auth", headers=nulled)[0] == 403
         assert post(live.base, "/api/auth", headers=_auth_headers(key)) == \
-            (200, {"ok": True})                      # no Origin at all is allowed
+            (200, {"ok": True, "local": True})        # no Origin at all is allowed
     finally:
         live.httpd.shutdown()
         live.httpd.server_close()
@@ -390,7 +622,7 @@ def test_post_content_type_and_length():
                            headers=dict(hdrs, **{"Content-Type":
                                                  "application/json; charset=utf-8"}))
         assert status == 200
-        assert obj == {"ok": True}
+        assert obj == {"ok": True, "local": True}
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
         try:
             conn.putrequest("POST", "/api/auth")     # no Content-Length at all: the
@@ -431,7 +663,7 @@ def test_post_rate_limit_429(monkeypatch):
         key = watch.send_key(create=True)
         for _ in range(3):
             assert post(live.base, "/api/auth", headers=_auth_headers(key)) == \
-                (200, {"ok": True})
+                (200, {"ok": True, "local": True})
         status, obj = post(live.base, "/api/auth", headers=_auth_headers(key))
         assert status == 429
         assert obj == {"ok": False, "error": "too many requests"}

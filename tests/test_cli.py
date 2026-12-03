@@ -558,6 +558,25 @@ def test_dry_run_never_prints_secrets(tmp_path, fake):
     assert "<redacted>" in r.stdout
 
 
+def test_watch_passcode_prints_the_passcode(tmp_path):
+    """`--watch-passcode` is the Claude session's answer when the page asks for
+    it: ONE line, the passcode, exit 0 -- and it is the watch dir's own key file,
+    created on the spot and stable across calls. Extra arguments exit 2."""
+    env = {"XDG_CACHE_HOME": posix(tmp_path / "cache")}
+    r = run(tmp_path, ["--watch-passcode"], extra=env)
+    assert r.returncode == 0, r.stderr
+    out = r.stdout.splitlines()
+    assert len(out) == 1, r.stdout
+    assert re.fullmatch(r"[2-9a-hjkmnp-z]{4}(-[2-9a-hjkmnp-z]{4}){2}", out[0]), out
+    key_file = tmp_path / "cache" / "qwen-agent" / "watch" / "send-key"
+    assert key_file.read_text(encoding="utf-8").strip() == out[0]
+    r = run(tmp_path, ["--watch-passcode"], extra=env)
+    assert r.returncode == 0 and r.stdout.splitlines() == out   # the SAME passcode
+    r = run(tmp_path, ["--watch-passcode", "extra"], extra=env)
+    assert r.returncode == 2
+    assert "--watch-passcode" in r.stderr                       # and it says which
+
+
 def test_list_roles_reads_the_role_dir(tmp_path):
     roles = tmp_path / "roles"
     roles.mkdir()

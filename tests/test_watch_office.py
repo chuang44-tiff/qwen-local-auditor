@@ -578,14 +578,16 @@ def test_render_reads_run_id_without_key():
 
 def test_key_taken_before_first_render():
     """A send link is taken from the address bar once, before the first paint:
-    the key moves into sessionStorage (wrapped), the URL is rewritten without it
+    the key moves into localStorage (wrapped), the URL is rewritten without it
     (only when the browser can replaceState, checked through typeof history),
-    and none of this happens after the first render."""
+    and none of this happens after the first render. Either way the load then
+    ASKS /api/auth -- that is the keyless localhost page's own check."""
     text = page_text()
     assert text.index("takeKeyFromHash();") < text.index("render(); setInterval(render,2500);")
     fn = _page_fn("takeKeyFromHash")
-    for need in ("replaceState", "qwen-watch-key", "typeof history"):
+    for need in ("replaceState", "KEY_STORE", "typeof history", "localStorage"):
         assert need in fn, need
+    assert fn.count("checkKey()") == 2               # both branches: held or keyless
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
@@ -628,10 +630,12 @@ def test_row_messages_button_outside_link():
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
 def test_read_only_and_why_copy():
-    """No key, no send: the thread's place under the head is one read-only
-    sentence pointing at watch.py url --send, and no composer slot. With a key
-    but no send left, the thread says why: finished, or messaging off -- and
-    neither box holds the composer's slot. Before the first answer: Loading."""
+    """No proven key, no send: the thread's place under the head is the passcode
+    form -- the ask naming qwen-agent --watch-passcode, the input and the Unlock
+    button -- and no composer slot (the refusal line joins only after a try was
+    refused). With a key but no send left, the thread says why: finished, or
+    messaging off -- and neither box holds the composer's slot. Before the first
+    answer: Loading."""
     for h in (
         _page_html('threadHtml("ab12cd34ef56","coder")'),      # KEY_OK starts false
         _page_html('KEY_OK=true;threadHtml("ab12cd34ef56","coder")'),   # nothing back yet
@@ -643,8 +647,14 @@ def test_read_only_and_why_copy():
         # close the enclosing run card or thread section over in the DOM
         assert h.count("<div") == h.count("</div>")
     h = _page_html('threadHtml("ab12cd34ef56","coder")')
-    assert "Read-only. To message agents, open the send link printed by" in h
-    assert "watch.py url --send" in h
+    for need in ("Sending needs the passcode",
+                 "Ask the Claude session that started the run for it",
+                 "qwen-agent --watch-passcode",
+                 '<input type="text" name="pass"', 'placeholder="passcode"',
+                 'autocomplete="off"', 'spellcheck="false"',
+                 '<button type="submit"', "Unlock</button>"):
+        assert need in h, need
+    assert "That passcode did not work" not in h     # only after a try was refused
     assert 'data-slot="composer"' not in h
     h = _page_html('KEY_OK=true;threadHtml("ab12cd34ef56","coder")')
     assert "Loading messages…" in h                      # nothing back yet
@@ -680,15 +690,73 @@ def test_mss_tick_and_no_reply_label():
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
 def test_the_key_lives_in_the_tab_and_dies_when_the_viewer_refuses_it():
-    """A send link hands the tab its key: KEY and sessionStorage agree, and the
-    hash's key part is no longer the page's business; dropKey -- what a 403
-    triggers -- forgets it in both places at once."""
+    """A send link hands the tab its key: KEY and localStorage agree (an old
+    tab's sessionStorage still answers for it), and the hash's key part is no
+    longer the page's business; dropKey -- what a 403 triggers -- forgets it in
+    BOTH stores at once."""
     assert _page_true('(function(){location.hash="#key="+"0".repeat(32);takeKeyFromHash();'
       'var kept=KEY==="0".repeat(32)&&'
-      'sessionStorage.getItem("qwen-watch-key")===KEY;'
+      'localStorage.getItem("qwen-watch-key")===KEY;'
+      'sessionStorage.setItem("qwen-watch-key",KEY);'
       'dropKey();'
       'return kept&&KEY===null&&KEY_OK===false&&'
+      'localStorage.getItem("qwen-watch-key")===null&&'
       'sessionStorage.getItem("qwen-watch-key")===null;})()')
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_passcode_form_unlocks_and_remembers():
+    """The page the viewer answers 403 read-only is not a dead page: the thread
+    shows the passcode FORM -- the ask naming the Claude session, the input, the
+    Unlock button. Submitting folds what was typed (trim, lower case), sets KEY,
+    keeps it in localStorage under qwen-watch-key and re-asks /api/auth with it.
+    A 200 then opens the composer; a read-only 403 to the typed value drops it,
+    keeps the form and says "That passcode did not work." -- and the re-rendered
+    input holds no value."""
+    h = _page_html('threadHtml("ab12cd34ef56","coder")')      # the 403 page's thread
+    assert 'name="pass"' in h and "Unlock" in h               # (KEY_OK never got a 200)
+    # a fetch shaped like a RESOLVED promise all the way through postJson: the
+    # body reaches the check's handler as {status,data} (the mf() stub answers
+    # postJson's own reading only; the check chain needs the value threaded)
+    af = ('function af(st,body){global.fetch=function(p,o){af.calls.push([p,o]);'
+          'return {then:function(onF){var res={status:st,json:function(){return {'
+          'then:function(ok){return ok(body);}};}};var v=onF(res);'
+          'return {then:function(onG){return onG(v);}};}};};af.calls=[];}')
+    assert _page_true('(function(){' + af +
+        'KEY=null;KEY_OK=false;passAsked=false;passBad=false;keyChecking=false;'
+        # a typed passcode: folded, kept, asked for -- and refused
+        'af(403,{ok:false,error:"read-only"});'
+        'unlockPasscode(" K7M2-9QXP-4TFH ");'
+        'if(!(af.calls.length===1&&af.calls[0][0]==="/api/auth"&&'
+        'af.calls[0][1].headers["X-Qwen-Watch-Key"]==="k7m2-9qxp-4tfh"))return false;'
+        'if(!(KEY===null&&passBad===true&&keyChecking===false))return false;'
+        'if(localStorage.getItem("qwen-watch-key")!==null)return false;'  # dropKey's too
+        'var h1=threadHtml("ab12cd34ef56","coder");'
+        'if(!(h1.indexOf("That passcode did not work.")>=0&&'
+        'h1.indexOf("name=\\"pass\\"")>=0&&h1.indexOf("value=")<0))return false;'
+        # the right one this time: folded, kept, asked, 200 -- the composer is there now
+        'af(200,{ok:true,local:false});'
+        'unlockPasscode("k7m2-9qxp-4tfh");'
+        'if(!(KEY_OK===true&&AUTH_LOCAL===false&&passBad===false&&'
+        'localStorage.getItem("qwen-watch-key")==="k7m2-9qxp-4tfh"))return false;'
+        'threads["ab12cd34ef56"]={name:"coder",can_send:true,why:null,'
+        'items:[],total:0};'
+        'var h2=threadHtml("ab12cd34ef56","coder");'
+        'return h2.indexOf("data-slot=\\"composer\\"")>=0&&'
+        'h2.indexOf("That passcode did not work")<0&&'
+        'h2.indexOf("name=\\"pass\\"")<0;})()')
+    # a store poisoned with something that is no key shape -- a typed non-Latin1
+    # string a browser would refuse to even put in a header -- is dropped on read
+    # (and with it the storage), never carried into a fetch that would throw the
+    # load script down; the keyless check still runs
+    assert _page_true('(function(){localStorage.setItem("qwen-watch-key","oöps");'
+      'sessionStorage.setItem("qwen-watch-key","k7m2-9qxp-4tfh");'
+      'KEY=null;KEY_OK=false;keyChecking=false;var asked=0;'
+      'global.fetch=function(){asked++;'
+      'return {then:function(){return this},catch:function(){return this}};};'
+      'location.hash="";takeKeyFromHash();'
+      'return KEY===null&&localStorage.getItem("qwen-watch-key")===null&&'
+      'sessionStorage.getItem("qwen-watch-key")===null&&asked===1;})()')
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
@@ -707,7 +775,8 @@ def test_post_json_carries_the_key_header():
     drops a dead key when the viewer says 403."""
     text = page_text()
     assert 'var KEY_HEADER="X-Qwen-Watch-Key",KEY_STORE="qwen-watch-key",' \
-           'KEY=null,KEY_OK=false;' in text
+           'KEY=null,KEY_OK=false,' in text
+    assert "AUTH_LOCAL=false;" in text           # the /api/auth body's `local`
     pj = _page_fn("postJson")
     assert 'method:"POST"' in pj and '"no-store"' in pj and "KEY_HEADER" in pj
     assert "403" in pj and "dropKey()" in pj
@@ -729,13 +798,16 @@ def test_opening_a_thread_reads_its_replies():
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
 def test_parse_hash_edge_forms():
-    """The key grammar is exact: only 32 LOWERCASE hex digits is a key (31 is not,
-    uppercase is not, an empty value is not), the hash may come with or without
-    its leading #, a part that merely starts with the word key is the run id, and
+    """The key grammar is exact: 32 hex digits or the passcode's three groups of
+    four -- both lower-cased FIRST, so a passcode read off a screen in upper case
+    is the key it shows (31 hex is not, an empty value is not, a passcode-shaped
+    string holding 0/1/i/l/o is not) -- the hash may come with or without its
+    leading #, a part that merely starts with the word key is the run id, and
     when two key parts appear the first real one wins."""
     out = _page_html(
         'JSON.stringify(['
-        'parseHash("#key=ABCDEF0123456789ABCDEF0123456789ABCD"),'   # uppercase: ignored
+        'parseHash("#key=" + "ABCDEF0123456789".repeat(2)),'         # UPPER hex: folds in
+        'parseHash("#key=ABCDEF0123456789ABCDEF0123456789ABCD"),'   # 36 chars: no shape
         'parseHash("#key=' + K32[:-1] + '"),'                        # 31 hex: ignored
         'parseHash("#key="),'                                        # empty: ignored
         'parseHash("key=' + K32 + '"),'                               # no leading #: fine
@@ -743,25 +815,37 @@ def test_parse_hash_edge_forms():
         'parseHash("#key=zz&key=' + K32 + '"),'                      # junk then the real key
         'parseHash("#' + K32 + '&key=zz"),'                          # an id that IS 32 hex
         'parseHash("#&key=' + K32 + '"),'                            # bare &: empty id, real key
+        'parseHash("#key=K7M2-9QXP-4TFH"),'                          # a passcode, upper: folds
+        'parseHash("#key=k7m2-9qxp-4tfh"),'                          # the same, typed right
+        'parseHash("#key=oooo-oooo-oooo"),'                          # the alphabet drops o
+        'parseHash("#key=k7m2-9qxp"),'                                # two groups: not the shape
         'parseHash(null)])')
     assert json.loads(out) == [
-        {"id": "", "key": None},
-        {"id": "", "key": None},
-        {"id": "", "key": None},
+        {"id": "", "key": "abcdef0123456789abcdef0123456789"},       # folded lower
+        {"id": "", "key": None},                                      # 36, 31, empty:
+        {"id": "", "key": None},                                      # all no shape,
+        {"id": "", "key": None},                                      # all ignored
         {"id": "", "key": K32},
         {"id": "keyme", "key": None},
         {"id": "", "key": K32},
         {"id": K32, "key": None},
         {"id": "", "key": K32},
+        {"id": "", "key": "k7m2-9qxp-4tfh"},
+        {"id": "", "key": "k7m2-9qxp-4tfh"},
+        {"id": "", "key": None},
+        {"id": "", "key": None},
         {"id": "", "key": None}]
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
 def test_take_key_survives_a_browser_that_refuses_storage():
-    """A private window takes the link as well as a normal one: the wrapped store
-    throws on the write, the key still becomes the tab's, and a later load with a
-    clean hash falls back to the (unavailable) store without an exception."""
-    assert _page_true('(function(){sessionStorage.setItem=function(){throw new Error("no")};'
+    """A private window takes the link as well as a normal one: both wrapped
+    stores throw on write and on read, the key still becomes the tab's for this
+    load, and a later load with a clean hash walks localStorage to sessionStorage
+    to nothing -- wrapped every step, without an exception."""
+    assert _page_true('(function(){localStorage.setItem=function(){throw new Error("no")};'
+      'localStorage.getItem=function(){throw new Error("no")};'
+      'sessionStorage.setItem=function(){throw new Error("no")};'
       'sessionStorage.getItem=function(){throw new Error("no")};'
       'location.hash="#key=' + K32 + '";takeKeyFromHash();'
       'if(KEY!==' + '"' + K32 + '")return false;'
