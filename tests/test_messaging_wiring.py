@@ -100,7 +100,7 @@ def wait_for(pred, timeout=30, message="condition never became true"):
 
 # The fake claude a test points QWEN_CLAUDE_BIN at: it witnesses every call (argv
 # lines + full environment) into $WITNESS_DIR/call.<n> (a test that reads witnesses
-# exports the dir), then becomes the stream fake for a DRIVEN call (the driver's
+# exports the dir; a hold.<n> file there parks call n until removed), then becomes the stream fake for a DRIVEN call (the driver's
 # stream flags are in its argv) or answers the plain old `claude -p` shape with one
 # result line for an undriven call (QWEN_STREAM=0, --record, no inbox) -- exactly
 # the K1 fork the launcher is supposed to take. $WRAP_RECORDER swaps in the
@@ -116,6 +116,10 @@ if [ -n "${WITNESS_DIR:-}" ]; then
   { for a in "$@"; do printf 'ARG:%s\n' "$a"; done
     env | sed -n 's/^/ENV:/p'
   } > "$WITNESS_DIR/call.$n"
+  # a test may hold call n (create hold.<n> first): it waits here, after its witness is
+  # written, until the file is gone (60 s cap), so the test can reset gates for it
+  i=0
+  while [ -e "$WITNESS_DIR/hold.$n" ] && [ "$i" -lt 1200 ]; do sleep 0.05; i=$((i + 1)); done
 fi
 if [ -n "${WRAP_RECORDER:-}" ]; then
   exec bash "$WRAP_RECORDER" "$@"
@@ -1138,6 +1142,7 @@ def test_review_round_call_two_forwards_a_pending_note(tmp_path, server):   # no
     extra.update(stream_env(markers, gates, lines, gated=True))
     extra["WITNESS_DIR"] = posix(witness)
     env = _base_env(tmp_path, extra)
+    (witness / "hold.2").touch()                       # call 2 waits for fresh gates
     proc = subprocess.Popen([BASH, posix(AGENT), "--warn-denials", "--review-round",
                              "--json", "say hi"], env=env, stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, encoding="utf-8",
@@ -1156,10 +1161,13 @@ def test_review_round_call_two_forwards_a_pending_note(tmp_path, server):   # no
         # would race the poll and park it to a 30 s give-up exit)
         wait_for(lambda: (markers / "m_result1").exists(), timeout=60,
                  message="call 1 never emitted its result")
-        # fresh gates for call 2 (the fake parks only while the file is absent)
+        # fresh gates for call 2 (the fake parks only while the file is absent); call 2
+        # is held in the wrapper until they are gone, or a slow test process could let
+        # it run straight through both gates and end the run before the note is queued
         for g in ("g_tool", "g_result1"):
             with contextlib.suppress(OSError):
                 os.unlink(gates / g)
+        os.unlink(witness / "hold.2")
         wait_for(lambda: (witness / "call.2").exists(), timeout=60,
                  message="the review call never started")
         nid = notes.queue_note(str(inbox), rid, "steer before the review")
