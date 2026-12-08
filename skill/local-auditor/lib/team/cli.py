@@ -46,8 +46,9 @@ _TURN_DEFAULT = 1800              # the launcher's shallow default for a child's
 # Switches the team owns or refuses outright: named in the refusal, exit 2.
 _REFUSED = ("--allow-dirty", "-t", "--toolset", "-w", "--test", "--until-done")
 _INT_OPTS = ("--max-rounds", "--repair-cap", "--budget-tokens", "--seats",
-             "--judge-candidates", "--context-ceiling")
-_DUR_OPTS = ("--wall-time", "--judge-timeout", "--turn-timeout")
+             "--judge-candidates", "--context-ceiling", "--audit-cap", "--stuck-after",
+             "--debug-episodes", "--rescue-cap")
+_DUR_OPTS = ("--wall-time", "--judge-timeout", "--turn-timeout", "--budget-seconds")
 
 _DURATION = re.compile(r"^([0-9]+)([smh]?)$")
 _DURATION_UNIT = {"": 1, "s": 1, "m": 60, "h": 3600}
@@ -84,6 +85,13 @@ class Args:
     turn_timeout: "int | None" = None
     reuse: "bool | None" = None
     context_ceiling: "int | None" = None
+    roles: bool = False
+    rescue: "str | None" = None
+    audit_cap: "int | None" = None
+    stuck_after: "int | None" = None
+    debug_episodes: "int | None" = None
+    budget_seconds: "int | None" = None
+    rescue_cap: "int | None" = None
 
 
 # knob: (loop.Knobs attribute, config variable, kind, low, high); a None bound is a
@@ -97,7 +105,12 @@ _KNOBS = (("max_rounds", "QWEN_TEAM_MAX_ROUNDS", "int", None, None),
           ("judge_candidates", "QWEN_TEAM_JUDGE_CANDIDATES", "int", 1, None),
           ("turn_timeout", "QWEN_TEAM_TURN_TIMEOUT", "dur", None, None),
           ("reuse", "QWEN_TEAM_REUSE", "bool", None, None),
-          ("context_ceiling", "QWEN_TEAM_CONTEXT_CEILING", "int", None, None))
+          ("context_ceiling", "QWEN_TEAM_CONTEXT_CEILING", "int", None, None),
+          ("audit_cap", "QWEN_TEAM_AUDIT_CAP", "int", 0, None),
+          ("stuck_after", "QWEN_TEAM_STUCK_AFTER", "int", 1, None),
+          ("debug_episodes", "QWEN_TEAM_DEBUG_EPISODES", "int", 0, None),
+          ("budget_seconds", "QWEN_TEAM_BUDGET_SECONDS", "dur", None, None),
+          ("rescue_cap", "QWEN_TEAM_RESCUE_CAP", "int", 0, None))
 
 
 def parse_duration(text: str) -> int:
@@ -134,7 +147,7 @@ def resolve_knobs(args, env) -> loop.Knobs:
     (600 when unset). Pure: it reads args and env and nothing else."""
     knobs = loop.Knobs()
     for name, var, kind, low, high in _KNOBS:
-        flag = getattr(args, name)           # args carries every knob field (Args does)
+        flag = getattr(args, name, None)         # args carries every knob field (Args does)
         if flag is not None:
             value, source = flag, "--" + name.replace("_", "-")
         else:
@@ -160,6 +173,8 @@ def resolve_knobs(args, env) -> loop.Knobs:
         if kind != "bool":
             _range_check(source, name, value, low, high)
         setattr(knobs, name, value)
+    knobs.roles = bool(getattr(args, "roles", False))
+    knobs.rescue = getattr(args, "rescue", None) or ""
     raw = env.get("QWEN_TEST_TIMEOUT")
     try:
         knobs.check_timeout = int(raw) if raw else _CHECK_TIMEOUT_DEFAULT
@@ -212,7 +227,11 @@ def parse_args(argv) -> Args:
             except ValueError:
                 raise CliError("%s needs an integer (got %r)" % (tok, raw)) from None
             _range_check(tok, tok[2:], value, *({"--seats": (2, 5),
-                                                 "--judge-candidates": (1, None)}
+                                                 "--judge-candidates": (1, None),
+                                                 "--audit-cap": (0, None),
+                                                 "--stuck-after": (1, None),
+                                                 "--debug-episodes": (0, None),
+                                                 "--rescue-cap": (0, None)}
                                                 .get(tok, (None, None))))
             setattr(args, tok[2:].replace("-", "_"), value)
             i += 2
@@ -230,6 +249,14 @@ def parse_args(argv) -> Args:
             setattr(args, tok[2:].replace("-", "_"), value)
             i += 2
             continue
+        if tok == "--roles":
+            args.roles = True
+            i += 1
+            continue
+        if tok == "--rescue":
+            args.rescue = _value(rest, i, tok)
+            i += 2
+            continue
         if tok == "--reuse":
             raw = _value(rest, i, tok)
             if raw not in ("on", "off"):
@@ -245,8 +272,13 @@ def parse_args(argv) -> Args:
         if positionals:
             raise CliError("--goal drafts a plan from the goal alone: drop the PLAN "
                            "argument (or --goal)")
+        if args.roles or args.rescue is not None:
+            raise CliError("--roles and --rescue build a plan: they do not combine "
+                           "with --goal")
     elif len(positionals) != 1:
         raise CliError("expected exactly one PLAN file: " + USAGE)
+    if args.rescue is not None and not args.roles:
+        raise CliError("--rescue needs --roles: the rescue is a role of the role team")
     if positionals:
         args.plan = positionals[0]
     return args
@@ -261,7 +293,9 @@ def exit_code(outcome: str) -> int:
         return 0
     if outcome.startswith("error"):
         return 8
-    if outcome.startswith("round cap") or outcome in ("budget", "wall time"):
+    if (outcome.startswith(("round cap", "re-cut needed", "reopen cap",
+                            "debug episodes", "budget seconds", "parts stopped"))
+            or outcome in ("budget", "wall time")):
         return 11
     if outcome.startswith("no progress"):
         return 12

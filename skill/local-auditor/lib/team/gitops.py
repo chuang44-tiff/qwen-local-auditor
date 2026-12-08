@@ -73,10 +73,13 @@ class Git:
             env.update(extra)
         return env
 
-    def _spawn(self, cwd, args, extra):
+    def _spawn(self, cwd, args, extra, data=None):
         cmd = ["git", "-c", "core.hooksPath=%s" % self.hooks_dir]
         cmd += [str(a) for a in args]
-        return subprocess.run(cmd, cwd=str(cwd), stdin=subprocess.DEVNULL,
+        if data is None:
+            return subprocess.run(cmd, cwd=str(cwd), stdin=subprocess.DEVNULL,
+                                  capture_output=True, env=self._env(extra))
+        return subprocess.run(cmd, cwd=str(cwd), input=data,
                               capture_output=True, env=self._env(extra))
 
     def _fail(self, cwd, args, p):
@@ -253,9 +256,19 @@ def _identical(full: str, mode: str, data: bytes) -> bool:
 
 def hand_over(git: Git, src_clone: str, dst_clone: str, plan, owner_id: str,
               index_path: str) -> list:
+    """hand_over_from_tree over the owner's working tree as it is now (one
+    tree_of snapshot through index_path). The contract is documented there."""
+    src_clone = str(src_clone)
+    return hand_over_from_tree(git, src_clone, tree_of(git, src_clone, index_path),
+                               dst_clone, plan, owner_id)
+
+
+def hand_over_from_tree(git: Git, src_clone: str, tree_sha: str, dst_clone: str,
+                        plan, owner_id: str) -> list:
     """Bring one part's owned files from its clone into another part's clone, exactly
-    as the owner's working tree holds them. The source is the owner's ONE snapshot
-    tree (tree_of, through index_path): for every leaf the plan gives to owner_id the
+    as the owner's working tree holds them. The source is one tree that lives in
+    src_clone's object store (hand_over passes the owner's tree_of snapshot; the
+    green-commit path passes a tree it saved earlier): for every leaf the plan gives to owner_id the
     blob bytes -- read from the SRC clone, whose object store holds even the owner's
     uncommitted blobs -- and the ls-tree mode are written into dst_clone by hand, the
     same byte-and-mode handling _restore uses (the exec bit from the mode, a
@@ -274,8 +287,7 @@ def hand_over(git: Git, src_clone: str, dst_clone: str, plan, owner_id: str,
     touched: what sits in dst_clone under another part's name is that part's own.
     Returns the sorted list of paths whose bytes or presence in dst_clone changed."""
     src_clone, dst_clone = str(src_clone), str(dst_clone)
-    src_tree = tree_of(git, src_clone, index_path)
-    src_entries = _tree_entries(git, src_clone, src_tree)
+    src_entries = _tree_entries(git, src_clone, tree_sha)
     changed = set()
     # deletions first: a stray symlink squatting on a directory slot must be gone
     # before any write may makedirs through it
@@ -334,7 +346,8 @@ def hand_over(git: Git, src_clone: str, dst_clone: str, plan, owner_id: str,
 
 
 def enforce_ownership(git: Git, clone: str, part, plan, before_tree: str,
-                      after_tree: str, base: str, head_before: str) -> list:
+                      after_tree: str, base: str, head_before: str,
+                      manifest_exempt: bool = False) -> list:
     """What the part changed between the two trees, judged against the plan:
 
     a HEAD it moved on its own is reset --soft back (the work stays in the working
@@ -342,7 +355,8 @@ def enforce_ownership(git: Git, clone: str, part, plan, before_tree: str,
     protected (a tracked test file or test/pytest config, plan.is_protected), is
     restored from the before tree; an owned symlink whose target resolves outside
     the clone is unlinked, never followed. A path that is protected AND unowned is
-    one finding, out_of_scope. Findings come back head_moved first, then one per
+    one finding, out_of_scope. manifest_exempt (roles mode) lets a part edit a
+    dependency manifest its Owns: names as a file. Findings come back head_moved first, then one per
     path in diff order."""
     clone = str(clone)
     findings = []
@@ -361,12 +375,14 @@ def enforce_ownership(git: Git, clone: str, part, plan, before_tree: str,
     before_entries = _tree_entries(git, clone, before_tree)
     after_entries = _tree_entries(git, clone, after_tree)
     base_entries = _tree_entries(git, clone, base)      # tracked_at_base = a key here
+    explicit = (tuple(o for o in part.owns if not o.endswith("/"))
+                if manifest_exempt else ())
     for _status, path in zip(fields[0::2], fields[1::2]):
         owner = _plan_rules.owner_of(plan, path)
         offending = None
         if owner != part.id:
             offending = Finding(path, "out_of_scope")
-        elif _plan_rules.is_protected(path, path in base_entries):
+        elif _plan_rules.is_protected(path, path in base_entries, explicit):
             offending = Finding(path, "protected")
         if offending is not None:
             findings.append(offending)

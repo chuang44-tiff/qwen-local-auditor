@@ -152,11 +152,27 @@ def owner_of(plan: Plan, path: str) -> "str | None":
     return None
 
 
-def is_protected(path: str, tracked_at_base: bool) -> bool:
+DEP_MANIFESTS = ("pyproject.toml", "package.json", "Cargo.toml", "go.mod", "Gemfile",
+                 "build.gradle", "build.gradle.kts", "pom.xml", "requirements.txt")
+LOCKFILES = ("Cargo.lock", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "go.sum",
+             "uv.lock", "poetry.lock", "Gemfile.lock")
+
+
+def is_manifest(path: str) -> bool:
+    """True when path's basename is a dependency manifest (requirements-*.txt included)."""
+    base = path.rsplit("/", 1)[-1]
+    return base in DEP_MANIFESTS or fnmatchcase(base, "requirements-*.txt")
+
+
+def is_protected(path: str, tracked_at_base: bool, explicit_owns=()) -> bool:
     """True when the file at path may not be edited by a build team: test files and
     the pytest/tox configuration, but only among the files that already exist at the
-    base commit -- a part is allowed to ADD a test file, never to rewrite one."""
+    base commit -- a part is allowed to ADD a test file, never to rewrite one.
+    explicit_owns (roles mode) are the file paths a part's Owns: names exactly: a
+    dependency manifest among them is the part's to edit, nothing else is exempt."""
     if not tracked_at_base:
+        return False
+    if path in explicit_owns and is_manifest(path):
         return False
     segments = path.split("/")
     base = segments[-1]

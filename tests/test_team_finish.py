@@ -23,7 +23,7 @@ import pytest
 
 from lib.team import agents, cli, finish, gitops, judge, loop, plan
 from swarm_fixtures import FAKE
-from team_fixtures import fake_env, tiny_repo_with
+from team_fixtures import fake_env, odd_names_supported, tiny_repo_with
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 
@@ -509,7 +509,7 @@ def test_report_has_stop_line_and_no_thinking(tmp_path, monkeypatch):
 
 # the headings the report itself writes; nothing else in it may start with `#`
 _REPORT_HEADINGS = ("# Team run", "## Result", "## Parts", "## Gap list",
-                    "## Hand-overs", "## Judge",
+                    "## Hand-overs", "## Judge", "## Roles",
                     "## Questions to Claude", "## Repairs", "## Tokens",
                     "## Fresh sessions", "## Cleanup errors")
 
@@ -1039,6 +1039,54 @@ def test_partial_setup_failure_reports_none(tmp_path, monkeypatch):
 
 
 @nt_skip
+def test_roles_partial_with_failing_scratch_setup_publishes_setup(tmp_path, monkeypatch):
+    # roles mode: the scratch Setup fails (it works in the part clones): the stacked
+    # code is still published as the -partial, failing ["setup"], checks not run
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_CHANGES, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(roles=True, max_rounds=2, audit_cap=0), tag="p-rsetupfail",
+        plan_txt=plan_text(setup='python3 -c "import os,sys; '
+                                 "sys.exit(0 if os.path.basename(os.getcwd()) "
+                                 "!= 'scratch' else 3)\""))
+    ran = []
+    real = finish.full_checks
+    monkeypatch.setattr(finish, "full_checks",
+                        lambda r, s: (ran.append(1), real(r, s))[1])
+    result, outcome, ref, report = _build_and_finish(run)
+    assert outcome.startswith(("round cap", "no progress", "parts stopped")) and ref == ""
+    assert run.partial_note == "", run.partial_note
+    assert run.partial_ref and run.partial_failing == ["setup"]
+    assert ran == []
+    run_id = os.path.basename(str(root))
+    assert _ref_sha(repo, "refs/heads/qla-team/%s-partial" % run_id)
+
+
+@nt_skip
+def test_roles_part_error_ends_run_as_error_with_partial(tmp_path, monkeypatch):
+    # R1: one part dies on an error, the other finishes green: the run's outcome is
+    # "error api" (exit 8) -- and the finished part's work is still kept as -partial
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _coder_done_at(api_n=1, ui_n=1), "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(roles=True, audit_cap=0), tag="p-roleserr")
+    real = run.coder_turn
+
+    def turn(pid, *a, **k):
+        if pid == "api":
+            raise RuntimeError("boom")
+        return real(pid, *a, **k)
+    run.coder_turn = turn
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "error api" and outcome == "error api" and ref == ""
+    assert cli.exit_code(outcome) == 8
+    assert run.parts["ui"].ready and run.parts["api"].stopped == "error api"
+    assert run.partial_ref, run.partial_note
+    run_id = os.path.basename(str(root))
+    assert _ref_sha(repo, "refs/heads/qla-team/%s-partial" % run_id)
+
+
+@nt_skip
 def test_partial_setup_cannot_dirty_the_marker(tmp_path, monkeypatch):
     # the scratch setup is the one step that runs with no reset between it and the
     # checks: one that clobbers a tracked file, stages everything and even commits
@@ -1507,3 +1555,309 @@ def test_setup_failed_run_keeps_and_reports(tmp_path, monkeypatch):
     text = report.read_text(encoding="utf-8")
     assert "api: not built" not in text                          # api was cloned
     assert "ui: not built" in text                               # ui never was
+
+
+def test_partial_kind_knows_roles_stops():
+    for prefix in ("re-cut needed", "reopen cap", "debug episodes",
+                   "budget seconds", "parts stopped"):
+        assert finish._partial_kind(prefix + " x", prefix + " x"), prefix
+
+
+# ------------------------------------------------------------------ roles: stack finish
+from lib.team import stack                                   # noqa: E402
+
+ROLES = dict(roles=True, audit_cap=0, stuck_after=9)
+
+_CODER_DELETES = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    pid = os.path.basename(cwd.rstrip("/"))
+    if pid == "api":
+        with contextlib.suppress(OSError):
+            os.remove(os.path.join(cwd, "src", "api", "a.py"))
+    _done(cwd, pid)
+    return 0, "wrote " + pid
+'''
+
+
+def _roles_run(tmp_path, monkeypatch, coder=None, **kw):
+    knobs = kw.pop("knobs", None) or loop.Knobs(**ROLES)
+    return _make(tmp_path, monkeypatch, knobs=knobs,
+                 roles={"team-coder": coder or _CODER_DONE, "team-judge": _JUDGE_QUIET},
+                 **kw)
+
+
+def _tip_of(run, root):
+    scratch = finish._make_scratch(run, finish.Manifest(str(root)))
+    return scratch, stack.build(run, scratch)
+
+
+@nt_skip
+def test_stack_one_commit_per_part_in_plan_order(tmp_path, monkeypatch):
+    run, root, repo, fake = _roles_run(tmp_path, monkeypatch)
+    assert run.build() == "ready"
+    scratch, tip = _tip_of(run, root)
+    base = _git(repo, "rev-parse", "HEAD")
+    assert _git(scratch, "log", "--format=%s", "%s..%s" % (base, tip)).splitlines() == [
+        "team: ui", "team: api"]
+    first = _git(scratch, "rev-list", "--reverse", "%s..%s" % (base, tip)).splitlines()[0]
+    assert _git(scratch, "cat-file", "-e", "%s:src/api/done.txt" % first) == ""
+    assert _git(scratch, "ls-tree", "-r", "--name-only", first).count("src/ui/done.txt") == 0
+    assert "src/ui/done.txt" in _git(scratch, "ls-tree", "-r", "--name-only", tip)
+
+
+@nt_skip
+def test_stack_deleted_file_stays_deleted(tmp_path, monkeypatch):
+    run, root, repo, fake = _roles_run(tmp_path, monkeypatch, coder=_CODER_DELETES)
+    assert run.build() == "ready"
+    scratch, tip = _tip_of(run, root)
+    names = _git(scratch, "ls-tree", "-r", "--name-only", tip).splitlines()
+    assert "src/api/a.py" not in names and "src/api/done.txt" in names
+    assert "src/ui/b.py" in names
+
+
+_ODD = ["sp ace.py", "a[1].py", "t\tab.py", "\u00e9.py"]
+
+_CODER_ODD = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    pid = os.path.basename(cwd.rstrip("/"))
+    if pid == "api":
+        for name in %r:
+            try:
+                with open(os.path.join(cwd, "src", "api", name), "w") as fh:
+                    fh.write("odd\\n")
+            except OSError:
+                pass
+    _done(cwd, pid)
+    return 0, "wrote " + pid
+''' % (_ODD,)
+
+
+@nt_skip
+def test_stack_keeps_odd_file_names(tmp_path, monkeypatch):
+    (tmp_path / "probe").mkdir()
+    names = [n for n in _ODD if odd_names_supported(tmp_path / "probe", n.encode())]
+    if not names:
+        pytest.skip("filesystem refuses odd names")
+    run, root, repo, fake = _roles_run(tmp_path, monkeypatch, coder=_CODER_ODD)
+    assert run.build() == "ready"
+    scratch, tip = _tip_of(run, root)
+    got = _git(scratch, "-c", "core.quotePath=false", "ls-tree", "-r", "--name-only",
+               "-z", tip).split("\0")
+    for n in names:
+        assert "src/api/" + n in got, n
+
+
+@nt_skip
+def test_setup_runs_after_reset_to_stack(tmp_path, monkeypatch):
+    setup = ("python3 -c \"import pathlib; pathlib.Path('saw.txt').write_text("
+             "str(pathlib.Path('src/api/done.txt').exists()))\"")
+    run, root, repo, fake = _roles_run(tmp_path, monkeypatch,
+                                       plan_txt=plan_text(setup=setup))
+    assert run.build() == "ready"
+    assert finish.integrate(run, finish.Manifest(str(root))) == "pass"
+    scratch = str(root / "scratch")
+    assert (pathlib.Path(scratch) / "saw.txt").read_text() == "True"
+    assert _git(scratch, "rev-parse", "HEAD") == run.final_sha
+
+
+@nt_skip
+def test_full_checks_on_stack_tip(tmp_path, monkeypatch):
+    both = ('- [ ] both halves -- check: cmd python3 -c "import pathlib,sys; '
+            'sys.exit(0 if pathlib.Path(\'src/api/done.txt\').exists() and '
+            'pathlib.Path(\'src/ui/done.txt\').exists() else 1)"')
+    run, root, repo, fake = _roles_run(tmp_path, monkeypatch,
+                                       plan_txt=plan_text(checklist=[both]))
+    assert run.build() == "ready"
+    seen = []
+    real = finish.full_checks
+
+    def spy(r, wt):
+        seen.append(_git(wt, "rev-parse", "HEAD"))
+        return real(r, wt)
+    monkeypatch.setattr(finish, "full_checks", spy)
+    assert finish.integrate(run, finish.Manifest(str(root))) == "pass"
+    assert seen and set(seen) == {run.final_sha}
+
+
+@nt_skip
+def test_partial_stack_skips_part_without_round(tmp_path, monkeypatch):
+    run, root, repo, fake = _roles_run(tmp_path, monkeypatch)
+    assert run.build() == "ready"
+    ui = run.parts["ui"]
+    ui.round, ui.green_commit, ui.green_owned_tree, ui.last_tree = 0, "", "", ""
+    ui.ready, ui.state = False, "open"
+    scratch, tip = _tip_of(run, root)
+    base = _git(repo, "rev-parse", "HEAD")
+    assert _git(scratch, "log", "--format=%s", "%s..%s" % (base, tip)).splitlines() == [
+        "team: api"]
+    names = _git(scratch, "ls-tree", "-r", "--name-only", tip)
+    assert "src/api/done.txt" in names and "src/ui/done.txt" not in names
+
+
+@nt_skip
+def test_partial_publishes_dash_partial_exit_11(tmp_path, monkeypatch):
+    run, root, repo, fake = _roles_run(
+        tmp_path, monkeypatch, coder=_coder_done_at(api_n=99, ui_n=1),
+        knobs=loop.Knobs(max_rounds=2, **ROLES))
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "parts stopped" and outcome == "parts stopped"
+    assert ref == "" and cli.exit_code(outcome) == 11
+    assert run.partial_ref == "refs/heads/qla-team/%s-partial" % os.path.basename(str(root))
+    assert _git(repo, "rev-parse", run.partial_ref) == run.partial_sha
+    # ui went green; the stopped api contributes its last owned tree (its attempt log)
+    files = _git(repo, "ls-tree", "-r", "--name-only", run.partial_ref)
+    assert "src/ui/done.txt" in files and "src/api/log.txt" in files
+    assert "src/api/done.txt" not in files
+    assert run.parts["api"].commit == ""            # the live tree was never committed
+
+
+@nt_skip
+def test_repair_restacks(tmp_path, monkeypatch):
+    run, root, repo, fake = _roles_run(
+        tmp_path, monkeypatch, coder=_CODER_REPAIR,
+        plan_txt=plan_text(checklist=["- [ ] integration -- check: cmd python3 tools/allcheck.py"]),
+        repo_files={"tools/allcheck.py": ALLCHECK_SRC})
+    assert run.build() == "ready"
+    first_green = run.parts["api"].green_commit
+    for st in run.parts.values():
+        st.pending_syncs = [("ui", "deadbeef")]
+        st.pending_from = {"ui"}
+    cleared = []
+    real_turn = run.coder_turn
+
+    def turn(pid, merged_stat=""):
+        cleared.append((run.parts[pid].pending_syncs, run.parts[pid].pending_from))
+        return real_turn(pid, merged_stat=merged_stat)
+    monkeypatch.setattr(run, "coder_turn", turn)
+    assert finish.integrate(run, finish.Manifest(str(root))) == "pass"
+    assert len(run.repairs) == 1 and run.repairs[0]["part"] == "api"
+    assert cleared == [([], set())]
+    assert run.parts["api"].green_commit not in ("", first_green)
+    scratch = str(root / "scratch")
+    base = _git(repo, "rev-parse", "HEAD")
+    assert _git(scratch, "log", "--format=%s", "%s..%s" % (base, run.final_sha)
+                ).splitlines() == ["team: ui", "team: api"]       # restacked, not appended
+    assert "src/api/fixed.txt" in _git(scratch, "ls-tree", "-r", "--name-only",
+                                       run.final_sha)
+
+
+@nt_skip
+def test_non_roles_integrate_still_merges(tmp_path, monkeypatch):
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch,
+        roles={"team-coder": _CODER_DONE, "team-judge": _JUDGE_QUIET})
+    assert run.build() == "ready"
+    calls = []
+    real = gitops.merge_generation
+    monkeypatch.setattr(gitops, "merge_generation",
+                        lambda *a, **k: calls.append(1) or real(*a, **k))
+    monkeypatch.setattr(stack, "build", lambda *a, **k: pytest.fail("stack used"))
+    assert finish.integrate(run, finish.Manifest(str(root))) == "pass"
+    assert calls == [1]
+
+
+# ---------------------------------------------- roles: a failing Setup is a check
+_CODER_MANIFEST = _HEAD + '''
+def answer_cwd(prompt, resumed, cwd):
+    d = pathlib.Path(os.environ["FAKE_SWARM_DIR"])
+    pid = os.path.basename(cwd.rstrip("/"))
+    call = _calls(d, "coder-calls-" + pid)
+    _done(cwd, pid)
+    if pid == "api":
+        with open(os.path.join(cwd, "src", "api", "requirements.txt"), "w") as fh:
+            fh.write("v%d\\n" % min(call, 2))
+        if call >= 2:
+            open(os.path.join(cwd, "src", "api", "fixed.txt"), "w").write("x\\n")
+        if call >= 3:
+            open(os.path.join(cwd, "src", "api", "fixed2.txt"), "w").write("x\\n")
+    return 0, "worked on " + pid + " round " + str(call)
+'''
+
+# Setup that only ever fails in the scratch clone, never in a part clone
+_SCRATCH_SETUP_FAILS = (
+    'python3 -c "import os,sys; sys.exit(1 if os.path.basename(os.getcwd()) == '
+    '\'scratch\' and '
+    '{cond} else 0)"')
+
+
+@nt_skip
+def test_scratch_setup_failure_repairs_manifest_owner(tmp_path, monkeypatch):
+    setup = _SCRATCH_SETUP_FAILS.format(
+        cond="os.path.exists(\'src/api/requirements.txt\') and "
+             "not os.path.exists(\'src/api/fixed.txt\')")
+    run, root, repo, fake = _roles_run(
+        tmp_path, monkeypatch, coder=_CODER_MANIFEST,
+        plan_txt=plan_text(setup=setup))
+    assert run.build() == "ready"
+    assert finish.integrate(run, finish.Manifest(str(root))) == "pass"
+    assert [(r["part"], r["failing"]) for r in run.repairs] == [("api", ["setup"])]
+
+
+@nt_skip
+def test_post_repair_setup_failure_goes_to_repaired_part(tmp_path, monkeypatch):
+    setup = _SCRATCH_SETUP_FAILS.format(
+        cond="open(\'src/api/requirements.txt\').read() == \'v2\\\\n\' and "
+             "not os.path.exists(\'src/api/fixed2.txt\')")
+    run, root, repo, fake = _roles_run(
+        tmp_path, monkeypatch, coder=_CODER_MANIFEST,
+        plan_txt=plan_text(
+            setup=setup,
+            checklist=["- [ ] integration -- check: cmd python3 tools/allcheck.py"]),
+        repo_files={"tools/allcheck.py": ALLCHECK_SRC})
+    assert run.build() == "ready"
+    assert finish.integrate(run, finish.Manifest(str(root))) == "pass"
+    assert [(r["part"], r["failing"]) for r in run.repairs] == [
+        ("api", ["all.1"]), ("api", ["setup"])]
+
+
+@nt_skip
+def test_scratch_setup_failure_without_owner_publishes_partial(tmp_path, monkeypatch):
+    setup = _SCRATCH_SETUP_FAILS.format(cond="True")
+    run, root, repo, fake = _roles_run(
+        tmp_path, monkeypatch, plan_txt=plan_text(setup=setup),
+        repo_files={"requirements.txt": "x\n"})
+    result, outcome, ref, report = _build_and_finish(run)
+    assert result == "ready"
+    assert outcome == "integration failure maps to no part: setup"
+    assert ref == "" and run.partial_ref.endswith("-partial")
+    assert _git(repo, "rev-parse", run.partial_ref) == run.partial_sha
+
+
+# -------------------------------------------------- non-roles output stays byte-identical
+GOLDEN = pathlib.Path(__file__).resolve().parent / "data" / "team_nonroles_golden"
+_SHA = re.compile(r"\b[0-9a-f]{40}\b")
+
+
+def _normalised(text, tmp_path):
+    """The one thing that varies between runs: the temp dir and the commit ids."""
+    return _SHA.sub("<SHA>", text.replace(str(tmp_path), "<TMP>"))
+
+
+def _golden_check(name, state_path, report_path, tmp_path):
+    got = {"state.json": _normalised(pathlib.Path(state_path).read_text(encoding="utf-8"),
+                                     tmp_path),
+           "report.md": _normalised(pathlib.Path(report_path).read_text(encoding="utf-8"),
+                                    tmp_path)}
+    for fname, text in got.items():
+        path = GOLDEN / ("%s.%s" % (name, fname))
+        if os.environ.get("QLA_WRITE_GOLDEN"):      # regenerate on purpose, never in CI
+            GOLDEN.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        assert text == path.read_text(encoding="utf-8"), fname
+
+
+@nt_skip
+def test_non_roles_state_and_report_unchanged(tmp_path, monkeypatch):
+    # a pass and a round-cap stop, byte for byte against what the build team wrote
+    # before the role team existed (captured on the commit before it was documented)
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch, tag="pass",
+        roles={"team-coder": _coder_done_at(api_n=2, ui_n=1), "team-judge": _JUDGE_QUIET})
+    _r, _o, _ref, report = _build_and_finish(run)
+    _golden_check("pass", root / "state.json", report, tmp_path)
+    run, root, repo, fake = _make(
+        tmp_path, monkeypatch, tag="cap",
+        roles={"team-coder": _CODER_CHANGES, "team-judge": _JUDGE_QUIET},
+        knobs=loop.Knobs(max_rounds=2))
+    _r, _o, _ref, report = _build_and_finish(run)
+    _golden_check("cap", root / "state.json", report, tmp_path)

@@ -140,6 +140,46 @@ starts every turn fresh. Past the `--context-ceiling` (128000 tokens) the turn s
 with a hand-off -- diff stat, last failure, latest diagnosis; a failed resume is retried once
 as a fresh start.
 
+## Role team (`--roles`)
+
+Experimental, opt-in: `qwen-agent --team plan.md --roles` replaces the round-by-round
+build with one scheduler that gives each part one job at a time, up to `--seats`.
+Without `--roles` nothing below applies and every output is as described above.
+
+| role | job |
+|---|---|
+| coder | builds the part's owned paths; its prompt carries the auditor's findings, the debuggers' diagnoses, sync notices and the last failing output |
+| judge | as above: diagnoses a failing part and writes fail-first tests |
+| auditor | read-only review of a part whose checks pass; `signoff` makes it green, `findings` send it back to its coder |
+| debugger 1 and 2 | an episode for a part stuck on the same check: one looks for the bug in the part, one for the cause elsewhere (read-only); the first's candidate tests go through the same fail-first gate |
+| rescue | one optional Claude call for a part still stuck after its episodes (`--rescue MODEL`): guidance for the next round, or a re-cut verdict that stops the part |
+
+A part is `open`, `green-pending-audit`, `green` or `stopped`. A green part pushes its
+owned files to its peers (they arrive in the peer's next turn, or re-check the peer if it
+is green); a peer that breaks on them reopens, within the shared reopen cap
+(2 per part). The knobs `--audit-cap`, `--stuck-after`, `--debug-episodes`,
+`--rescue`, `--rescue-cap` and `--budget-seconds` are in
+[`configuration.md`](configuration.md); `--audit-cap 0` turns the auditor off.
+
+A stop is part-local: a part that errors, runs out of debug episodes or reopens, hits
+the round cap or stalls, or is told to re-cut, stops alone while the rest carry on. The
+run then ends `parts stopped` (exit 11, `-partial` ref) with `stop: ""` in `state.json`;
+each part's own reason is in its `stopped` field and in `report.md`. If any part stopped
+on an error the run ends `error <part>` instead (exit 8), the other parts still finish
+and the `-partial` ref is still published. A re-cut stop keeps Claude's reason in the
+part's `stopped` field as one line cut at 200 characters. A token budget, wall time,
+`--budget-seconds` or an interrupt still ends the whole run.
+
+`state.json` gains, per part, `state`, `busy`, `state_history`, `green_commit`, `audits`
+(`round`, `verdict`, `n_findings`; a skipped audit reads `audit-skipped`),
+`audit_rejections`, `accepted_over_audit`, `episodes`, `reopens`, `syncs_in`,
+`syncs_out`, `sync_reopens`, `setup_failed`, `rescued` and `rescue`, and run-wide counts
+of audits, accepted over audit, `debug_runs` and `rescues`. `report.md` gains a `## Roles`
+section: per part the state history, the audit counts and the findings a part went green
+over ("accepted over audit"), each debugger episode and whether the next round fixed its
+checks, the rescue result and the syncs. Neither carries a model's thinking or its
+diagnoses. The watch page shows the new agents as `<part>-auditor` and `<part>-debug-<k>`.
+
 ## Spec questions to Claude
 
 A coder or judge blocked on what the plan left open can ask you (`ask_main`); every

@@ -1,0 +1,1 @@
+{"stop": "round cap api", "tokens": 440, "cache_read": 0, "parts": {"api": {"round": 2, "ready": false, "stopped": "round cap api", "failing": ["api.1"], "disputed": {}, "commit": ""}, "ui": {"round": 1, "ready": true, "stopped": "", "failing": [], "disputed": {}, "commit": ""}}}

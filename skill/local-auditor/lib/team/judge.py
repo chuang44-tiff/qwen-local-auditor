@@ -433,17 +433,27 @@ def _admit_one(store: JudgeStore, clone: str, cand_dir: str, rel: str,
     return Admission("", rel, False, why, False)
 
 
+OVER_CAP = "over the admission cap"
+
+
 def admit(store: JudgeStore, clone: str, cand_dir: str, test_cmd: str,
-          timeout: int, tmp_dir: str) -> list:
+          timeout: int, tmp_dir: str, max_admit: int = 0) -> list:
     """Judge every candidate under cand_dir: one Admission per file seen, filename
     order -- everything that is not a candidate first out of the running with why
-    "bad name", the rest hashed against the store and staged one at a time."""
+    "bad name", the rest hashed against the store and staged one at a time.
+    max_admit > 0 stops admitting once that many were admitted: the later candidates
+    come back refused (OVER_CAP) without being run. 0 = no cap."""
     pytest_cmd = is_pytest(test_cmd)
     out = []
+    admitted = 0
     for rel in _all_files(cand_dir):
         if not _is_candidate(rel, store.part_id, pytest_cmd):
             out.append(Admission("", rel, False, BAD_NAME, False))
             continue
+        if max_admit and admitted >= max_admit:
+            out.append(Admission("", rel, False, OVER_CAP, False))
+            continue
         out.append(_admit_one(store, clone, cand_dir, rel, test_cmd, timeout,
                               tmp_dir, pytest_cmd))
+        admitted += 1 if out[-1].admitted else 0
     return out

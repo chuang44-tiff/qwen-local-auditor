@@ -1337,3 +1337,34 @@ def answer_cwd(prompt, resumed, cwd):
                if _role_of(c) == "team-coder"
                and c[c.index("-f") + 1].endswith(os.path.join("a", "turn-2.prompt.md"))]
     assert len(a_calls) == 1 and "--resume" not in a_calls[0]
+
+
+# ------------------------------------------------------- roles: part-local stops
+def _two_part_stop_run(tmp_path, monkeypatch, **knob_kw):
+    return _make(tmp_path, monkeypatch,
+                 roles={"team-coder": _coder_changes_done(api_n=99, ui_n=1)},
+                 knobs=loop.Knobs(max_rounds=2, **knob_kw))
+
+
+@nt_skip
+def test_roles_part_stop_keeps_other_parts_running(tmp_path, monkeypatch):
+    run, _root, _repo, _fake = _two_part_stop_run(tmp_path, monkeypatch, roles=True)
+    assert run.build() == "parts stopped"
+    assert run.parts["ui"].ready is True
+    assert run.parts["api"].stopped.startswith("round cap")
+    assert run.stop_reason == ""
+
+
+@nt_skip
+def test_non_roles_part_stop_still_stops_run(tmp_path, monkeypatch):
+    run, _root, _repo, _fake = _two_part_stop_run(tmp_path, monkeypatch)
+    run.build()
+    assert run.stop_reason.startswith("round cap")
+
+
+def test_run_wide_reasons():
+    wide = loop.Run._run_wide
+    for r in ("budget", "budget seconds", "wall time", "interrupted"):
+        assert wide(r)
+    for r in ("round cap api", "no progress ui", "re-cut needed x", "error api"):
+        assert not wide(r)

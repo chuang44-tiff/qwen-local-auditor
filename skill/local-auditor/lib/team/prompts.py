@@ -23,7 +23,8 @@ def continue_prompt(reason: str) -> str:
 
 def coder_prompt(plan, part, *, first: bool, diagnosis: str = "", findings: list = (),
                  requests: list = (), merged_stat: str = "", handoff: str = "",
-                 handed: list = ()) -> str:
+                 handed: list = (), last_failure: str = "", audit_findings: list = (),
+                 debug: list = (), syncs: list = (), roles_rule: bool = False) -> str:
     """The coder's turn. The first turn of a session is the whole brief: the goal, the
     part's description, what it owns, its Provides/Consumes lines, its checks by id and
     text, the plan checklist, and the REQUEST line it uses to reach a file another
@@ -34,7 +35,11 @@ def coder_prompt(plan, part, *, first: bool, diagnosis: str = "", findings: list
     paths listed per owner, the rest counted in one "and k more" line, and the text
     says plainly that the files are to read and use, never edit). A request is
     quoted data, and it is fenced under QUOTE_HEAD so its text never reads as an
-    instruction. A turn with nothing new to add is the short continue line."""
+    instruction. Roles mode adds, all off by default: last_failure (the failing checks'
+    output, carried even on a resumed session), audit_findings (numbered strings),
+    debug ((angle, diagnosis, suggested_requests) triples), syncs ((from_part, paths)
+    pairs, capped at 30 paths like handed) and roles_rule (one closing line). A turn
+    with nothing new to add is the short continue line."""
     lines = []
     if first:
         lines += ["You build ONE part of a team plan: part '%s'." % part.id, "",
@@ -87,6 +92,30 @@ def coder_prompt(plan, part, *, first: bool, diagnosis: str = "", findings: list
             lines.append("- ... and %d more" % rest)
         lines.append("They belong to part '%s': read and use them, never edit them."
                      % owner_id)
+    if last_failure:
+        lines += ["", "Failing checks:", last_failure]
+    if audit_findings:
+        lines += ["", "Auditor findings (fix these, then the checks run again):"]
+        for i, f in enumerate(audit_findings, 1):
+            lines.append("%d. %s" % (i, f))
+    for angle, diag, suggested in (debug or ()):
+        head = ("Guidance from a stronger cloud reviewer:" if angle == "rescue"
+                else "Debugger diagnosis (%s):" % angle)
+        lines += ["", head, diag]
+        if suggested:
+            lines += ["", "Suggested REQUEST (send it only if you agree):"]
+            lines += ["- %s" % r for r in suggested]
+    for from_part, paths in (syncs or ()):
+        paths = list(paths)
+        lines += ["", "Part '%s' is green; the harness copied its files into your "
+                      "clone:" % from_part]
+        for path in paths[:30]:
+            lines.append("- %s" % path)
+        if len(paths) > 30:
+            lines.append("- ... and %d more" % (len(paths) - 30))
+    if roles_rule:
+        lines += ["", "Other parts' files arrive when they go green. "
+                      "To change a file you do not own, send a REQUEST."]
     if not lines:
         return continue_prompt("keep building your part")
     return "\n".join(lines).strip() + "\n"
@@ -139,6 +168,34 @@ def judge_prompt(plan, part, failing_output: str, prior_diagnoses: list,
               "only those that fail first.",
               "End with one line starting 'CANDIDATES:' that lists the test files you "
               "wrote."]
+    return "\n".join(lines).strip() + "\n"
+
+
+def debugger_prompt(plan, part, failing_output: str, prior_diagnoses: list,
+                    cand_rel: "str | None", k: int, *, judge_tests: list | None = None) -> str:
+    """One debugger's turn of an episode (spec 5.4). k=1: the bug is in this part's
+    code -- the judge's prompt (diagnosis, then failing candidate tests under cand_rel)
+    under an angle line. k=2: the part is right for its spec and the cause lies
+    elsewhere -- diagnosis only, no candidate directory, no tests; a peer path it
+    blames comes as a REQUEST line the coder may or may not send."""
+    if k == 1:
+        head = ("Debug angle 1: the bug is in this part's own code. Your diagnosis and "
+                "tests should assume so.\n\n")
+        return head + judge_prompt(plan, part, failing_output, prior_diagnoses,
+                                   cand_rel, judge_tests=judge_tests)
+    lines = ["Debug angle 2: part '%s' is right for its spec. Find the cause elsewhere: "
+             "an interface, a peer part, the environment, or a wrong assumption in the "
+             "check itself." % part.id, "",
+             "Failing checks output:", "```", failing_output, "```"]
+    if prior_diagnoses:
+        lines.append("Earlier diagnoses:")
+        for d in prior_diagnoses:
+            lines.append("- %s" % " ".join((d or "").split()))
+        lines.append("")
+    lines += ["Answer with the diagnosis only, in plain text: what is broken and why.",
+              "You cannot edit anything and write no tests.",
+              "If a file this part does not own must change, add one line per change: "
+              "REQUEST: <path> | <change> | <why>. The coder decides whether to send it."]
     return "\n".join(lines).strip() + "\n"
 
 

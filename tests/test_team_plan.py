@@ -394,3 +394,32 @@ def test_bad_part_id_refused():
     # headings are exact: the space after the colon belongs to '# Part: <id>'
     with pytest.raises(plan.PlanError, match="unknown section heading"):
         plan.parse_plan(_plan_text(["# Part:api\nOwns: src/api/\n\nThe api half.\n\n## Checks\n" + _CHK1]))
+
+
+# ------------------------------------------------- dependency manifests (roles)
+def test_owned_pyproject_editable_in_roles():
+    assert plan.is_protected("pyproject.toml", True) is True
+    assert plan.is_protected("pyproject.toml", True,
+                             explicit_owns=("pyproject.toml",)) is False
+    assert plan.is_protected("web/requirements-dev.txt", True,
+                             explicit_owns=("web/requirements-dev.txt",)) is False
+    assert "pom.xml" in plan.DEP_MANIFESTS and "uv.lock" in plan.LOCKFILES
+
+
+def test_conftest_still_protected_even_if_owned():
+    for name in ("conftest.py", "pytest.ini", "tox.ini", "setup.cfg"):
+        assert plan.is_protected(name, True, explicit_owns=(name,)) is True
+
+
+def test_dir_owner_does_not_unprotect_pyproject():
+    assert plan.is_protected("pkg/pyproject.toml", True,
+                             explicit_owns=("pkg/",)) is True
+    assert plan.is_protected("pkg/pyproject.toml", True,
+                             explicit_owns=("pkg/other.toml",)) is True
+
+
+def test_old_signature_unchanged():
+    assert plan.is_protected("tests/test_a.py", True) is True
+    assert plan.is_protected("tests/test_a.py", False) is False
+    assert plan.is_protected("src/a.py", True) is False
+    assert plan.is_protected("pytest.ini", True) is True

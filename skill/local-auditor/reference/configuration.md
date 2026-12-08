@@ -202,6 +202,13 @@ The wall time is soft: it stops the run only at a round boundary.
 | `--turn-timeout` | `QWEN_TEAM_TURN_TIMEOUT` | 0 | seconds per coder turn; 0 uses the launcher default of 1800 |
 | `--reuse` | `QWEN_TEAM_REUSE` | on | `on`: builders resume their session between rounds; `off`: every turn starts fresh (`on`/`off`) |
 | `--context-ceiling` | `QWEN_TEAM_CONTEXT_CEILING` | 128000 | tokens at which a resume becomes a fresh start with a hand-off |
+| `--roles` | none | off | run the role team (coders plus auditor, debugger and rescue roles) instead of the plain build team; a bare flag |
+| `--rescue MODEL` | none | none | cloud model the role team calls for a stuck part (with `--roles`); rescue is off unless a model is given |
+| `--audit-cap` | `QWEN_TEAM_AUDIT_CAP` | 2 (min 0) | role team: total auditor rejections per part per reopen epoch, never reset by a failing round; 0 = auditor off |
+| `--stuck-after` | `QWEN_TEAM_STUCK_AFTER` | 2 (min 1) | role team: consecutive checked rounds failing the same check id |
+| `--debug-episodes` | `QWEN_TEAM_DEBUG_EPISODES` | 2 (min 0) | role team: total debugger episodes per part |
+| `--budget-seconds` | `QWEN_TEAM_BUDGET_SECONDS` | 0 (off) | the build phase is hard-stopped at expiry (live agents killed, run ends partial, exit 11), with or without `--roles`; with `--roles` the finish also checks it between repairs (seconds, or `30m`, `2h`) |
+| `--rescue-cap` | `QWEN_TEAM_RESCUE_CAP` | 0 = unlimited (min 0) | role team: run-wide rescue cap; at most 1 per part either way |
 
 The per-check and per-judge-run timeout is `QWEN_TEST_TIMEOUT` (600), shared with
 the coding loops; there is no team flag for it. See [`team.md`](team.md).

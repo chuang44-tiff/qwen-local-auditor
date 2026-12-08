@@ -595,3 +595,63 @@ def test_zero_still_valid_for_turn_and_wall():
                              "--wall-time", "0"])
     knobs = cli.resolve_knobs(parsed, {})
     assert (knobs.turn_timeout, knobs.wall_time) == (0, 0)
+
+
+def test_roles_flag_parsed():
+    a = cli.parse_args(["--team", "plan.md", "--roles"])
+    assert a.roles is True
+
+
+def test_roles_knob_defaults():
+    k = cli.resolve_knobs(cli.parse_args(["--team", "p.md", "--roles"]), {})
+    assert (k.roles, k.audit_cap, k.stuck_after, k.debug_episodes) == (True, 2, 2, 2)
+    assert (k.budget_seconds, k.rescue, k.rescue_cap, k.reopen_cap) == (0, "", 0, 2)
+
+
+def test_roles_off_by_default():
+    k = cli.resolve_knobs(cli.parse_args(["--team", "p.md"]), {})
+    assert k.roles is False and k.rescue == ""
+
+
+def test_roles_knobs_from_env():
+    k = cli.resolve_knobs(cli.parse_args(["--team", "p.md", "--roles"]),
+                          {"QWEN_TEAM_AUDIT_CAP": "0", "QWEN_TEAM_BUDGET_SECONDS": "2h"})
+    assert k.audit_cap == 0 and k.budget_seconds == 7200
+
+
+def test_roles_knob_ranges():
+    args = cli.parse_args(["--team", "p.md", "--roles"])
+    with pytest.raises(cli.CliError):
+        cli.resolve_knobs(args, {"QWEN_TEAM_STUCK_AFTER": "0"})
+    with pytest.raises(cli.CliError):
+        cli.resolve_knobs(args, {"QWEN_TEAM_RESCUE_CAP": "-1"})
+
+
+def test_rescue_takes_model():
+    a = cli.parse_args(["--team", "p.md", "--roles", "--rescue", "opus"])
+    assert a.rescue == "opus"
+    assert cli.resolve_knobs(a, {}).rescue == "opus"
+
+
+def test_roles_and_rescue_refused_with_goal():
+    for extra in (["--roles"], ["--rescue", "opus"]):
+        with pytest.raises(cli.CliError):
+            cli.parse_args(["--team", "--goal", "x"] + extra)
+
+
+def test_roles_knob_flags_beat_config():
+    a = cli.parse_args(["--team", "p.md", "--roles", "--audit-cap", "0",
+                        "--budget-seconds", "30m", "--rescue-cap", "3"])
+    k = cli.resolve_knobs(a, {"QWEN_TEAM_AUDIT_CAP": "5"})
+    assert (k.audit_cap, k.budget_seconds, k.rescue_cap) == (0, 1800, 3)
+
+
+def test_exit_code_roles_stops_are_11():
+    for out in ("parts stopped", "re-cut needed api", "reopen cap api",
+                "debug episodes api", "budget seconds"):
+        assert cli.exit_code(out) == 11, out
+
+
+def test_rescue_without_roles_is_a_usage_error():
+    with pytest.raises(cli.CliError):
+        cli.parse_args(["--team", "p.md", "--rescue", "opus"])

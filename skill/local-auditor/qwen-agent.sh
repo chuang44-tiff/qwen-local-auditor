@@ -496,6 +496,8 @@ UNTIL DONE  (a coding task with a checklist, checked by the harness)
       --team PLAN      Build PLAN with the build team (parts run coders and a judge);
                        --team --goal TEXT has a planner draft a plan instead. Must be
                        the first argument; the team sets its own tool policy.
+                       With --team PLAN: --roles runs the role team, --rescue MODEL names
+                       its cloud rescue model (not with --goal).
       --team-clean RUN Remove a stopped team run's directory (RUN is its id under
                        <cache>/qwen-agent/team, or a path there); a live run is refused.
 
@@ -1218,6 +1220,23 @@ case "${1:-}" in
     for _qa_v in ${!QWEN_TEAM_@}; do export "$_qa_v"; done
     unset _qa_v
     [ -n "${QWEN_TEST_TIMEOUT:-}" ] && export QWEN_TEST_TIMEOUT
+    # --roles only: a plain --team / --team-clean run never reads these.
+    _qa_roles=0
+    for _qa_v in "$@"; do [ "$_qa_v" = --roles ] && _qa_roles=1; done
+    unset _qa_v
+    if [ "$_qa_roles" = 1 ]; then
+      # --rescue's Claude call runs inside team_main.py: it needs the claude binary, the
+      # call timeout and the read-tool switches the config file (or the shell) set.
+      case "${QWEN_ADVISOR_TIMEOUT:-}" in
+        *[!0-9]*) die "QWEN_ADVISOR_TIMEOUT must be a whole number of seconds (got '$QWEN_ADVISOR_TIMEOUT')"; exit $QA_USAGE ;;
+      esac
+      QWEN_CLAUDE_BIN="$CLAUDE_BIN"
+      QWEN_ADVISOR_CLAUDE="${QWEN_ADVISOR_CLAUDE:-$CLAUDE_BIN}"
+      case "${QWEN_ADVISOR_TIMEOUT:-}" in *[1-9]*) ;; *) QWEN_ADVISOR_TIMEOUT=600 ;; esac
+      export QWEN_CLAUDE_BIN QWEN_ADVISOR_CLAUDE QWEN_ADVISOR_TIMEOUT
+      [ -n "${QWEN_CLAUDE_TOOLS:-}" ] && export QWEN_CLAUDE_TOOLS
+      [ -n "${QWEN_ADVISOR_TOOLS:-}" ] && export QWEN_ADVISOR_TOOLS
+    fi
     QA_TEAM_AGENT="$(native_path "$SKILL_DIR/qwen-agent.sh")"
     export QA_TEAM_AGENT
     QA_CONFIG="$(native_path "$QA_CONFIG")"

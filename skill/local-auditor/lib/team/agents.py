@@ -194,6 +194,26 @@ class Launcher:
         argv += ["-D", str(cand_dir)]
         return self._resumed(argv, resume)
 
+    def debugger_argv(self, part, clone: str, cand_dir: "str | None", prompt: str,
+                      k: int) -> list:
+        """One debugger turn of an episode (spec 5.4), always a fresh session: no
+        --resume. k=1 is the judge's shape (Edit only on its candidate dir, -D to
+        read it); k=2 has no candidate dir and only the read trio."""
+        if k == 1 and cand_dir:
+            grants = "Read,Glob,Grep,Edit(%s/**)" % fences.rule_path(cand_dir)
+            argv = self._confined_argv("debugger", "Read,Edit,Write,Glob,Grep", grants,
+                                       self.judge_timeout, clone, prompt)
+            return argv + ["-D", str(cand_dir)]
+        return self._confined_argv("debugger", fences.READ_TOOLS, fences.READ_TOOLS,
+                                   self.judge_timeout, clone, prompt)
+
+    def auditor_argv(self, part, clone: str, prompt: str, resume: str | None) -> list:
+        """The auditor: read-only over the part's clone, no Bash and no Edit -- the
+        read trio is both its toolset and its only grants, under the run's deny block."""
+        return self._resumed(self._confined_argv("auditor", fences.READ_TOOLS,
+                                                 fences.READ_TOOLS, self.turn_timeout,
+                                                 clone, prompt), resume)
+
     def planner_argv(self, repo: str, prompt: str) -> list:
         """The planner: read-only over the repository, so it needs no --confined
         block, no grants and no settings file -- only the read trio and the repo."""

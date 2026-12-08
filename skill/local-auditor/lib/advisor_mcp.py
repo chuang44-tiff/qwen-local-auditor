@@ -222,8 +222,32 @@ def _ledger(rec, env):
         pass                                     # the ledger is a convenience, never a failure
 
 
-def _run(claude, model, brief, timeout, env, read_root=None):
+def _spawn(argv, brief, cwd, env, timeout, procs):
+    """subprocess.run's result for one claude run, the process tracked in `procs` while
+    it lives so another thread can kill it (the team's interrupt). Its own session on
+    POSIX, so the kill reaches claude's children too."""
+    p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE, cwd=cwd, env=env, text=True,
+                         encoding="utf-8", errors="replace",
+                         **({"start_new_session": True} if os.name == "posix" else {}))
+    procs.append(p)
+    try:
+        try:
+            out, err = p.communicate(brief, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.communicate()
+            raise
+    finally:
+        procs.remove(p)
+    return subprocess.CompletedProcess(argv, p.returncode, out, err)
+
+
+def _run(claude, model, brief, timeout, env, read_root=None, procs=None):
     """(answer, model actually used, cost, turns) from one clean claude -p run.
+
+    procs: an optional list the live process is appended to (and removed from when it
+    ends), so the caller can kill it. Without it the run is the plain blocking one.
 
     read_root: EXPERIMENTAL. The run starts there with read-only tools and up to
     TOOL_TURNS turns. No --allowedTools: Claude Code then allows reads only inside its
@@ -234,8 +258,12 @@ def _run(claude, model, brief, timeout, env, read_root=None):
             "--output-format", "json", "--max-turns", str(turns)]
     cwd = read_root or tempfile.mkdtemp(prefix="qla-advisor-")
     try:
-        p = subprocess.run(argv, input=brief, cwd=cwd, env=env, capture_output=True,
-                           text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        if procs is None:
+            p = subprocess.run(argv, input=brief, cwd=cwd, env=env, capture_output=True,
+                               text=True, encoding="utf-8", errors="replace",
+                               timeout=timeout)
+        else:
+            p = _spawn(argv, brief, cwd, env, timeout, procs)
     except subprocess.TimeoutExpired:
         raise Unavailable("no answer within %ds" % timeout)
     except OSError as e:
@@ -277,7 +305,7 @@ def _log(path, n, budget, model, question, context, notes, answer):
         pass                                     # the log is a convenience, never a failure
 
 
-def ask(question, context, paths, env, root, limit=MAX_CONTEXT):
+def ask(question, context, paths, env, root, limit=MAX_CONTEXT, procs=None):
     if not isinstance(question, str) or not question.strip():
         raise Refused("the question is empty: send one self-contained question")
     context = context if isinstance(context, str) else ""
@@ -311,7 +339,7 @@ def ask(question, context, paths, env, root, limit=MAX_CONTEXT):
         t0 = time.time()
         try:
             answer, used, cost, turns = _run(claude, model, brief, timeout, clean_env(env),
-                                             read_root)
+                                             read_root, procs)
         except Unavailable as e:
             _record(state, {"call": call, "n": n + 1, "model": model,
                             "seconds": round(time.time() - t0, 1), "cost_usd": None,

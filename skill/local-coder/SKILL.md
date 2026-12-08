@@ -103,6 +103,8 @@ The plan names the goal, the test command and the parts with the paths each owns
 the recipe is in `local-auditor/reference/team.md`. Commit before running: a dirty
 tree exits 13 and another run's lock 14, as for until-done; exit 15 means the parts
 built but the merge into the result branch stopped.
+`--team plan.md --roles` adds an auditor, two debuggers and an optional `--rescue MODEL`
+cloud call (reference/team.md, "Role team"); a part can then stop alone.
 
 ## 4. Deviations
 

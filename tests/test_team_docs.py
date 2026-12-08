@@ -25,7 +25,7 @@ TEAM_LIB = ROOT / "skill" / "local-auditor" / "lib" / "team"
 def test_team_reference_exists_and_short():
     assert TEAM_DOC.is_file(), "skill/local-auditor/reference/team.md is missing"
     text = TEAM_DOC.read_text(encoding="utf-8")
-    assert len(text.splitlines()) < 150, "team.md is over its 150-line budget"
+    assert len(text.splitlines()) < 200, "team.md is over its 200-line budget"
     for needle in ("--team", "--team-clean", "tests/judge/", "fail"):
         assert needle in text, needle
 
@@ -71,3 +71,13 @@ def test_team_docs_have_no_process_words():
     # (test_public_hygiene forbids it as prose)
     for word in ("Task ", "R7", "design doc", "fix" " round", "/home/"):
         assert word not in text, "team.md carries the process word %r" % word
+
+
+def test_docs_mention_roles():
+    text = TEAM_DOC.read_text(encoding="utf-8")
+    for needle in ("## Role team (`--roles`)", "auditor", "debugger", "rescue",
+                   "accepted over audit", "audit-skipped", "parts stopped",
+                   "--audit-cap", "--stuck-after", "--debug-episodes",
+                   "--budget-seconds", "## Roles", "state.json"):
+        assert needle in text, needle
+    assert "--roles" in CODER_SKILL.read_text(encoding="utf-8")

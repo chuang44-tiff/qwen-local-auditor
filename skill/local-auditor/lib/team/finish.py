@@ -49,7 +49,7 @@ import re
 import shutil
 
 from lib import checks, taskfile, testrun
-from lib.team import gitops, judge
+from lib.team import gitops, judge, stack, sync
 from lib.team import plan as _plan_rules
 
 _WORD = re.compile(r"[\w.+\-~/]+")
@@ -242,7 +242,10 @@ def _merge_part_commits(run, scratch):
 def integrate(run, manifest=None) -> str:
     """Commit every part, merge the commits into generations in a scratch clone and run
     the full check set there, repairing one owner per generation, until it is green
-    ("pass", with run.final_sha set) or a stop text says why it is not."""
+    ("pass", with run.final_sha set) or a stop text says why it is not. In roles mode
+    the result is stacked from the parts' green commits instead (_integrate_roles)."""
+    if run.knobs.roles:
+        return _integrate_roles(run, manifest)
     git = run.git
     scratch = _scratch(run)
     for part in run.plan.parts:
@@ -277,12 +280,9 @@ def integrate(run, manifest=None) -> str:
         if run.stop_reason == "interrupted":
             return "interrupted"
         if repairs and run.knobs.wall_time and prev_failing is not None:
-            clock = getattr(run, "clock", None)
-            started = getattr(run, "_started", None)
-            if clock is not None and started is not None:
-                if (clock() - started > run.knobs.wall_time
-                        and not set(failing) < set(prev_failing)):
-                    return "wall time"
+            if (run.clock() - run._started > run.knobs.wall_time
+                    and not set(failing) < set(prev_failing)):
+                return "wall time"
         roots = (scratch, os.path.realpath(scratch))
         owners = set()
         for cid in failing:
@@ -305,6 +305,119 @@ def integrate(run, manifest=None) -> str:
         sha = gitops.commit_owned(git, st.clone, part, "team: repair %s %d" % (p, k))
         if sha:
             merged = gitops.fast_forward(git, scratch, st.clone, sha)
+        run.repairs.append({"generation": k, "part": p, "failing": sorted(failing),
+                            "commit": sha})
+        repairs += 1
+        prev_failing = failing
+
+
+def _run_setup(run, scratch):
+    """The plan's Setup in scratch: None when there is none or it passes, else its
+    output (never empty) -- the text of the failing check "setup" (spec 5.8a)."""
+    if not run.plan.setup:
+        return None
+    rc, out = testrun._run(testrun.split_command(run.plan.setup), scratch,
+                           run.knobs.check_timeout, "setup")
+    if rc == 0:
+        return None
+    return str(out).strip() or "setup failed (exit %s)" % (rc,)
+
+
+def _setup_owner(run, base, tip, scratch, needs_setup) -> str:
+    """The first part, in plan order, that owns a dependency manifest or lockfile the
+    stack changed against base ("" when none did)."""
+    git = run.git
+    names = [x for x in git.run(scratch, "-c", "core.quotePath=false", "diff-tree", "-r",
+                                "--name-only", "--no-renames", "-z", base,
+                                tip).split("\0") if x]
+    owners = {_plan_rules.owner_of(run.plan, n) for n in names if needs_setup([n])}
+    return next((p.id for p in run.plan.parts if p.id in owners), "")
+
+
+def _integrate_roles(run, manifest=None) -> str:
+    """Roles-mode integrate (spec 5.8): stack every part's green commit in a scratch
+    clone, reset to the tip, Setup, the full checks, and the repair loop -- a repaired
+    part gets a new green commit and the stack is rebuilt from scratch."""
+    from lib.team import loop           # lazily: loop imports this module
+    git = run.git
+    scratch = _make_scratch(run, manifest)
+    base = git.run(scratch, "rev-parse", "HEAD")
+    tip = stack.build(run, scratch, base)
+    git.run(scratch, "reset", "--hard", tip)
+    # a failing Setup is the failing check "setup", never a run abort (spec 5.8a): its
+    # owner is the first part whose stacked files changed a manifest or lockfile
+    setup_out = _run_setup(run, scratch)
+    setup_owner = (_setup_owner(run, base, tip, scratch, loop.needs_setup)
+                   if setup_out is not None else "")
+    start_head = git.run(run.repo, "rev-parse", "HEAD")
+    if not hasattr(run, "repairs"):
+        run.repairs = []
+    repairs = 0
+    prev_failing = None
+    k = 0
+    while True:
+        k += 1
+        if setup_out is not None:
+            failing, outputs = {"setup"}, {"setup": setup_out}   # checks need Setup
+        else:
+            failing, outputs = full_checks(run, scratch)
+        if not failing:
+            run.final_sha = tip
+            return "pass"
+        if repairs >= run.knobs.repair_cap:
+            return "repair cap"
+        if run.knobs.budget_tokens and run.tokens >= run.knobs.budget_tokens:
+            return "budget"
+        if run.stop_reason == "interrupted":
+            return "interrupted"
+        if (run.knobs.budget_seconds
+                and run.clock() - run._started >= run.knobs.budget_seconds):
+            return "budget seconds"
+        if repairs and run.knobs.wall_time and prev_failing is not None:
+            if (run.clock() - run._started > run.knobs.wall_time
+                    and not set(failing) < set(prev_failing)):
+                return "wall time"
+        roots = (scratch, os.path.realpath(scratch))
+        owners = set()
+        for cid in failing:
+            if cid == "setup":
+                owners |= {setup_owner} if setup_owner else set()
+            else:
+                owners |= map_owner(run.plan, cid, outputs.get(cid, ""), roots=roots)
+        if not owners:
+            return "integration failure maps to no part: %s" % ", ".join(sorted(failing))
+        if len(owners) > 1:
+            return ("integration failure maps to several parts: %s"
+                    % ", ".join(sorted(owners)))
+        p = next(iter(owners))
+        st = run.parts[p]
+        # queued peer pushes would be applied on top of the integrated tree by the
+        # repair turn: the stack already holds every green part's files
+        with run._lock:
+            for other in run.parts.values():
+                other.pending_from.clear()
+                other.pending_syncs = []
+        gitops.reset_to(git, st.clone, scratch, tip)
+        st.base = tip
+        judge.JudgeStore(_part_dir(run, p), p).restore_into(st.clone)
+        joined = "\n\n".join("%s: %s" % (cid, outputs[cid]) for cid in sorted(failing))
+        run.run_judge(p, joined)
+        stat = git.run(scratch, "diff", "--stat", "%s..%s" % (start_head, tip))
+        run.coder_turn(p, merged_stat=stat)
+        idx = os.path.join(_tmp_dir(run), "idx-repair-%s-%d" % (p, k))
+        os.makedirs(_tmp_dir(run), exist_ok=True)
+        sha, owned = sync.green_commit(git, st.clone, tip, run.plan, p, idx)
+        st.green_commit, st.green_owned_tree = sha, owned
+        changed = [x for x in git.run(st.clone, "-c", "core.quotePath=false", "diff-tree",
+                                      "-r", "--name-only", "--no-renames", "-z", tip,
+                                      sha).split("\0") if x]
+        tip = stack.build(run, scratch, base)
+        git.run(scratch, "reset", "--hard", tip)
+        # Setup re-runs when the repair touched a manifest, and again while it fails;
+        # a failure is routed back to the part just repaired
+        setup_owner = p
+        if setup_out is not None or loop.needs_setup(changed):
+            setup_out = _run_setup(run, scratch)
         run.repairs.append({"generation": k, "part": p, "failing": sorted(failing),
                             "commit": sha})
         repairs += 1
@@ -348,20 +461,25 @@ def publish_result(run, final_sha: str) -> str:
 
 
 # ------------------------------------------------------------- the partial result
-_BUILD_STOP_PREFIXES = ("round cap", "no progress")   # a part's own stop, from build
+_BUILD_STOP_PREFIXES = ("round cap", "no progress",   # a part's own stop, from build
+                        "re-cut needed", "reopen cap", "debug episodes",
+                        "budget seconds", "parts stopped")   # roles-mode stops
 _BUILD_STOP_PLAIN = ("budget", "wall time")            # a run stop, from build
-_INTEGRATE_STOPS = ("repair cap", "budget", "wall time")
+_INTEGRATE_STOPS = ("repair cap", "budget", "wall time", "budget seconds")
 _INTEGRATE_STOP_PREFIXES = ("integration failure maps to no part:",
                             "integration failure maps to several parts:")
 _FINAL_VERIFY_PREFIX = "final verify failed"
 
 
-def _partial_kind(build_result, outcome):
+def _partial_kind(build_result, outcome, roles=False):
     """The kind of partial result this outcome earns -- "build" (integrate never ran:
     the scratch merge happens here) or "integrate" (the scratch clone already holds
     the merged code) -- or None when the run publishes nothing: an interrupt, any
     error stop, a merge conflict, a setup failure, a tree a check modified, or a
-    pass."""
+    pass. Roles mode alone keeps a build that ended on a part's "error <pid>" (the
+    outcome is still the error and exits 8; the other parts' work is kept)."""
+    if roles and outcome.startswith("error ") and outcome == build_result:
+        return "build"
     if (outcome == "interrupted" or outcome.startswith("error")
             or outcome.startswith("merge conflict")
             or outcome.startswith("setup failed")
@@ -394,16 +512,20 @@ def _publish_partial(run, manifest, build_result, outcome) -> None:
     one empty marker commit naming the failing checks, under <run id>-partial. A
     build-kind attempt (integrate() never ran) also runs the plan's setup in scratch
     exactly as integrate() does, after the merge and before the checks; a setup whose
-    rc is not 0 means no partial at all, its note "setup failed scratch". Never
-    verified; never changes the outcome, the ref or the exit code. On success stores
+    rc is not 0 means no partial at all, its note "setup failed scratch" (roles mode
+    excepted, see below). Never
+    verified; never changes the outcome, the ref or the exit code. (Roles mode keeps
+    the stacked code of a failing scratch Setup, failing ["setup"], checks skipped.) On success stores
     run.partial_ref, run.partial_sha and run.partial_failing; every Exception the
     attempt raises -- ANY exception, not only GitError, MergeConflict or OSError --
     is the exception text as a report line ("partial result: none (<why>)") and
     nothing else. The catch is `except Exception`, not BaseException: the interrupt
     and exit signals are not Exceptions and propagate out of finish(), so a Ctrl-C
     during the attempt still ends the run as interrupted."""
-    kind = _partial_kind(build_result, outcome)
-    if kind is None or not _part_commit_entries(run):
+    roles = run.knobs.roles
+    kind = _partial_kind(build_result, outcome, roles)
+    if kind is None or not (stack.deliveries(run) if roles
+                            else _part_commit_entries(run)):
         return                    # an excluded outcome, or nothing was ever committed
     git = run.git
     scratch = _scratch(run)
@@ -411,7 +533,12 @@ def _publish_partial(run, manifest, build_result, outcome) -> None:
         if kind == "build":
             # integrate never ran: build the merged tree the way it would have
             _make_scratch(run, manifest)
-            merged, conflict = _merge_part_commits(run, scratch)
+            if roles:
+                # the parts' green commits stacked (a stopped part: its last owned
+                # tree): nothing to conflict
+                merged, conflict = stack.build(run, scratch), None
+            else:
+                merged, conflict = _merge_part_commits(run, scratch)
             if conflict is not None:
                 # the same wording integrate() gives its outcome: the "merge
                 # conflict: " prefix plus the exception's text, so the report reads
@@ -434,11 +561,19 @@ def _publish_partial(run, manifest, build_result, outcome) -> None:
             # before the checks that need it; a failing one leaves no partial result
             rc, _out = testrun._run(testrun.split_command(run.plan.setup), scratch,
                                     run.knobs.check_timeout, "setup")
-            if rc != 0:
+            if rc != 0 and not roles:
                 run.partial_note = "setup failed scratch"
                 return
-        failing, _outputs = full_checks(run, scratch)
-        failing = sorted(failing)
+            setup_failed = rc != 0
+        else:
+            setup_failed = False
+        if setup_failed:
+            # roles mode: keep the stacked code, named by the failing check "setup";
+            # the checks cannot mean anything without their Setup, so they do not run
+            failing = ["setup"]
+        else:
+            failing, _outputs = full_checks(run, scratch)
+            failing = sorted(failing)
         git.run(scratch, "reset", "--hard", merged)
         git.run(scratch, "-c", "commit.gpgsign=false", "commit", "--allow-empty",
                 "--no-verify", "-m", _partial_message(failing))
@@ -555,6 +690,74 @@ class Manifest:
 
 
 # ------------------------------------------------------------------------- the report
+_ROLES_CUT = 200
+
+
+def _cut(text, cap=_ROLES_CUT):
+    text = one_line(text)
+    return text if len(text) <= cap else text[:cap - 3] + "..."
+
+
+def _roles_lines(run):
+    """The ## Roles section of a role-team run (spec 5.9), one block per part: how its
+    state moved, the auditor's record (the findings a part went green over, scrubbed and
+    cut), each debugger episode and whether the next round fixed its checks, the rescue,
+    the syncs, and why a stopped part stopped. Counts and harness words only -- no
+    diagnosis text ever."""
+    audits = list(getattr(run, "audits", []))
+    accepted = list(getattr(run, "accepted_over_audit", []))
+    debug = list(getattr(run, "debug_runs", []))
+    rescues = list(getattr(run, "rescue_runs", []))
+    lines = ["## Roles", ""]
+    for part in run.plan.parts:
+        pid = part.id
+        st = run.parts.get(pid)
+        if st is None:
+            lines.append("- %s: not built" % pid)
+            continue
+        hist = st.__dict__.get("state_history", []) if hasattr(st, "__dict__") else []
+        lines.append("- %s: %s%s" % (pid, getattr(st, "state", "open"),
+                                      "; history: " + " > ".join(hist) if hist else ""))
+        if st.stopped:
+            lines.append("  - stopped: %s" % _cut(st.stopped))
+        mine = [a for a in audits if a["part"] == pid]
+        count = lambda v: sum(1 for a in mine if a["verdict"] == v            # noqa: E731
+                              and not a.get("accepted_over"))
+        over = [a for a in accepted if a["part"] == pid]
+        lines.append("  - audits: %d (signoff %d, findings %d, accepted over audit %d, "
+                     "skipped %d)" % (len(mine), count("signoff"), count("findings"),
+                                      len(over), count("skipped")))
+        for a in over:
+            for f in a.get("findings", []):
+                lines.append("  - accepted over audit (round %s): %s"
+                             % (a.get("round", ""), _cut(f)))
+        eps = [d for d in debug if d["part"] == pid]
+        lines.append("  - debugger episodes: %d" % len(eps))
+        for d in eps:
+            fixed = d.get("fixed")
+            lines.append("  - episode %s: %s" % (
+                d.get("n", ""),
+                "the next round fixed the checks" if fixed
+                else "the checks still failed next round" if fixed is False
+                else "no round followed"))
+        res = [r for r in rescues if r["part"] == pid]
+        if res:
+            kind = res[-1]["kind"]
+            lines.append("  - rescue: %s" % (
+                "recut" if kind == "recut"
+                else "guidance" if res[-1]["text"] else "no guidance"))
+        else:
+            lines.append("  - rescue: %s" % ("used" if getattr(st, "rescued", False)
+                                             else "none"))
+        lines.append("  - syncs: %d in, %d out, %d reopens by sync, %d reopens in all"
+                     % (getattr(st, "syncs_in", 0), getattr(st, "syncs_out", 0),
+                        getattr(st, "sync_reopens", 0), getattr(st, "reopens", 0)))
+        if getattr(st, "setup_failed", ""):
+            lines.append("  - the last Setup re-run failed")
+    lines.append("")
+    return lines
+
+
 def _report_lines(run, outcome, ref, errors):
     run_id = os.path.basename(_root(run))
     # the outcome and a part's stop text are harness-made, but a git failure carries its
@@ -661,6 +864,9 @@ def _report_lines(run, outcome, ref, errors):
     lines += jlines or ["none"]
     lines.append("")
 
+    if run.knobs.roles:
+        lines += _roles_lines(run)
+
     lines += ["## Questions to Claude", ""]
     qlines = []
     for q in getattr(getattr(run, "relay", None), "questions", None) or []:
@@ -741,7 +947,8 @@ def finish(run, build_result: str, manifest) -> tuple:
     run.partial_failing = []
     run.partial_note = ""
     if build_result != "ready":
-        for part in run.plan.parts:
+        # roles mode reads green commits at the stack; a live tree is never committed
+        for part in ([] if run.knobs.roles else run.plan.parts):
             st = run.parts.get(part.id)
             if st is None:
                 continue
