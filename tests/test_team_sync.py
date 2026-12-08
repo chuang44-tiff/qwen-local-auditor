@@ -43,7 +43,6 @@ def test_owned_tree_includes_untracked(env):
 
 
 def test_overlay_deletes_removed_owned_files():
-    from lib.team import plan as P
     plan = two_part_plan()
     base = {"src/api/a.py": ("100644", "1"), "src/api/old.py": ("100644", "2"),
             "src/ui/b.py": ("100644", "3")}
@@ -331,7 +330,7 @@ def test_dedupe_unchanged_regreen(tmp_path, monkeypatch):
 def test_pending_from_cleared_by_sync(tmp_path, monkeypatch):
     run, root, fake, seen = _go(tmp_path, monkeypatch, {"team-coder": _coder()})
     assert run.build() == "ready"
-    api, ui = run.parts["api"], run.parts["ui"]
+    ui = run.parts["ui"]
     with open(root / "clones" / "api" / "src" / "api" / "new.py", "w") as fh:
         fh.write("N = 1\n")
     run._push_green("api")

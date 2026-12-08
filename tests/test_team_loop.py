@@ -707,11 +707,18 @@ def answer_cwd(prompt, resumed, cwd):
     if pid == "api" and call == 2:
         (d / "api2_started").write_text("x")
     if pid == "ui":
-        _wait(d, "api2_started", 15.0)                     # ui's turn outlives the stop
+        _wait(d, "stopped", 30.0)                          # ui's turn outlives the stop itself
     return 0, "thinking about " + pid
 '''
-    run, root, repo, fake = _make(tmp_path, monkeypatch, roles={"team-coder": coder})
+
+    def events(kind, **fields):                            # the stop, as a file the fake can see
+        if kind == "stop":
+            (pathlib.Path(os.environ["FAKE_SWARM_DIR"]) / "stopped").write_text("x")
+
+    run, root, repo, fake = _make(tmp_path, monkeypatch, roles={"team-coder": coder},
+                                  events=events)
     assert run.build() == "no progress api"
+    assert (fake / "stopped").exists()
     assert run.parts["api"].round == 2
     assert _turn_json(root, "ui", 1)["round"] == 1         # ui's in-flight turn finished
     assert len(_call_lines(fake)) == 4                     # 2 api coders, 1 api judge, 1 ui coder
