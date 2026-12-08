@@ -145,3 +145,35 @@ output. Every run is scored on **hidden acceptance tests** that no agent sees. F
 When to use the team: the change has parts with separate owned paths and a written
 interface, and wall time matters more than tokens. A change no file boundary can separate
 stays with one coder.
+
+## The role team vs one coder (single-part tasks)
+
+Do the `--roles` auditor and debuggers help on tasks that do not split? The hard-30 set
+(the 30 Aider polyglot exercises the local model failed most often) was run as one part
+per task in three arms, on one frozen build, in December 2026: one `--until-done` coder,
+`--team` with one part, and `--team --roles` with one part. Every arm had 6 rounds, the
+same compile-only test command during a turn, the hidden tests between rounds, and every
+Claude feature off. The score is the round in which the hidden tests first passed
+(unsolved counts as 7).
+
+| arm | solved | mean round | median tokens (in + out) |
+|---|---|---|---|
+| one coder (`--until-done`) | 29/30 | 2.73 | 78,753 |
+| team, one part | 28/30 | 3.20 | 142,742 |
+| team `--roles`, one part | 27/30 | 2.90 | 127,276 |
+
+- **No gain on single-part tasks.** Paired by task, `--roles` needed fewer rounds than
+  the single coder on 7 tasks, more on 7, and the same on 16. The solved gap (2 of 30) is
+  inside the noise of this set: reruns of the same arm move by up to 3.
+- **Cost:** both team arms spend about 1.6 to 1.8x the single coder's median tokens.
+- **The roles did run:** 28 audits (27 sign-offs, 1 finding) and 17 debugger episodes
+  on 15 tasks.
+- **Reruns:** 3 tasks of the one-part team arm were rerun after fixes to the benchmark
+  runner (task text with `# ` lines in code blocks, and fixture files under `tests/`),
+  and 2 stopped runs were graded on their partial commit. The plan parser now skips
+  code fences.
+- **Wall time** is not compared: the single coder ran 5 tasks at a time, the team arms
+  2 tasks with 2 seats each.
+
+When to use `--roles`: a team build whose parts need a second look or get stuck. For a
+change one coder can own, `--until-done` stays the cheaper choice.
