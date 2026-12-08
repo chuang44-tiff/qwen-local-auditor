@@ -53,14 +53,15 @@ One GPU, one agent harness, 30 hard Aider polyglot tasks, 3 full passes per setu
 
 ## My take
 
-Qwen4 leads the coding benchmarks closest to these tasks on its own card (DeepSWE 61.8 vs Flash-Next 58.7, NL2Repo 51.7 vs 48.1), and Flash-Next leads several others. In an agent loop, though, I care about tokens and minutes per solved task. Qwen4 at its default effort spent 3-4.6x Flash-Next's tokens per solved task across its passes. A Claude plan cut that in half, which suggests a lot of its thinking is spent working out an approach. For a local model I'd run without help, I'd pick the 27B: close to Flash-Next on solved tasks, predictable, and cheap in tokens. That's my opinion from 30 tasks, not a ranking.
+Qwen4 leads the coding benchmarks closest to these tasks on its own card (DeepSWE 61.8 vs Flash-Next 58.7, NL2Repo 51.7 vs 48.1), and Flash-Next leads several others. In an agent loop, though, I care about tokens and minutes per solved task, because that cost only looks free when the GPU is local: it shows up as wall time and electricity (at most about 91 Wh of GPU per solved task for Qwen4 alone vs 26 Wh for Flash-Next, bounded by the 550 W cap). Qwen4 at its default effort spent 3-4.6x Flash-Next's tokens per solved task across its passes. A Claude plan cut that in half, which suggests a lot of its thinking is spent working out an approach. For a local model I'd run without help, I'd pick the 27B: close to Flash-Next on solved tasks, predictable, and cheap in tokens. That's my opinion from 30 tasks, not a ranking.
 
 ## Caveats
 
 - **Small sample:** 3 passes per setup (2 for Qwen4 xhigh) and no significance tests. The top setups sit at 29-30 of 30, so solved-count gaps between them are noise; the signal is in rounds, tokens and minutes.
 - **The hung Qwen4 pass:** one Qwen4 alone pass hung for about 10 h on an infinite-loop test the model wrote, because my bench had no grading timeout (fixed since). It counts as 25/30, against 27 in each of the other two passes. Without it, Qwen4 alone is about 27.0 solved and 330k tokens per solved task, so the picture holds. Excluded passes and the reasons are in this folder.
 - **Contamination:** these are public exercises. Opus is the likeliest model to have seen them, and the round-1 jump comes with its plan. The fair-play prompt tells it not to reproduce solutions, but I can't prove it complied.
-- **Not interleaved:** the Claude arms ran after the alone arms, and the Flash-Next + Claude passes used a newer Claude Code (2.1.337 vs 2.1.335).
+- **Not interleaved (the biggest confound):** every Claude arm ran after its alone arm, so any drift in the harness or serving setup lands on the 0.6-0.9 round improvement. Known changes: the Flash-Next + Claude passes used a newer Claude Code (2.1.337 vs 2.1.335), and the runner's metrics logger got a port fix (logging only). Server images, arguments, weights and the grader did not change. An interleaved re-run would settle it.
+- **Rounds on the same tasks:** mean rounds counts solved tasks only, and with Claude Qwen4 also solved harder tasks. On the tasks each model solved in every pass of both arms, the drop holds: Flash-Next 2.91 → 1.99, Qwen4 2.99 → 2.29, Inkling 3.07 → 2.15, 27B 2.98 → 2.36.
 - **Flash-Next has the home advantage:** it's my production server (patched template, unmerged vLLM PRs), and the tasks were picked from its failures.
 - **Context and effort differ per model:** the 27B ran with 262k context, the others 524k; Flash-Next and the 27B ran at xhigh, Qwen4 and Inkling at high.
 

@@ -105,7 +105,8 @@ raw result dirs with the same logic.
 - `verify.sh` here has a grading timeout (`UD_GRADE_TIMEOUT`, default 900 s) and removes the grading
   container afterwards. The counted passes were graded without it (see `results/EXCLUDED.md`, the hung
   Qwen4 pass).
-- `run-all-r6.sh` was last edited on 2026-12-05, after some counted passes had started; I have no copy of
-  the earlier version to diff against, so I cannot say what changed.
+- `run-all-r6.sh` was last edited on 2026-12-05 (22:17 UTC), after some counted passes had run: the only
+  change added `--url "${QWEN_BASE_URL:-http://localhost:8001}/metrics"` to the metrics logger, so it logs the
+  server under test. It does not touch the tasks.
 - Paths: every `$HOME/qla-bench` became `${BENCH_DIR}`; nothing else in the scripts was changed (one
   comment line was removed from `run-all-r6.sh`).

@@ -33,6 +33,36 @@ Pass wall time is for 5 tasks at a time on one card. Claude $ is what the Claude
 Per-pass rows: [`results/per_pass.csv`](results/per_pass.csv) (and `.json`); per-task rows:
 [`results/per_task.csv`](results/per_task.csv). Passes left out, and why: [`results/EXCLUDED.md`](results/EXCLUDED.md).
 
+## Reading the numbers
+
+**Rounds on the same tasks.** Mean rounds counts solved tasks only, so an arm that solves more tasks is
+averaged over a different, harder set. With Claude, Qwen4 solved 3.4 more tasks per pass, and some of those
+took 4 or more rounds (cpp meetup, rust dot-dsl, go robot-simulator). Restricting each model to the tasks it
+solved in every pass of both arms removes that effect, and the drop holds
+([`results/matched_rounds.py`](results/matched_rounds.py)):
+
+| Model | Tasks solved in every pass of both arms | Rounds alone | Rounds with Claude | Change |
+|---|---|---|---|---|
+| Flash-Next | 29 | 2.91 | 1.99 | -0.92 |
+| Qwen4 | 23 | 2.99 | 2.29 | -0.70 |
+| Inkling | 20 | 3.07 | 2.15 | -0.92 |
+| 27B | 28 | 2.98 | 2.36 | -0.62 |
+
+**Not interleaved.** The biggest confound. Every Claude arm ran after its alone arm, so drift in the harness
+or the serving setup between runs would land on the 0.6-0.9 round improvement. What I know changed between
+the two sides: the Flash-Next + Claude passes ran on Claude Code 2.1.337 instead of 2.1.335; `run-all-r6.sh`
+was edited on 2026-12-05 to point its metrics logger at the test server's port (logging only, no effect on
+tasks). What did not change: server images and arguments (each `serve.sh` matches the recorded arguments of
+every run), the weights (hashes in `weights/`), the qla build and the hidden-test grader (its timeout was added
+after the last counted pass). Unknown drift cannot be ruled out; an interleaved re-run (alone and Claude
+passes alternating) is the fix.
+
+**Tokens are a cost too.** Rounds alone hide what each round costs. Qwen4 alone wrote 3.8x Flash-Next's local
+tokens per solved task (368k vs 96k), and that cost only looks free because the GPU is local: it shows up as
+wall time and electricity. As an upper bound from the 550 W power cap (power draw was not logged), one solved
+task costs at most about 26 Wh of GPU time for Flash-Next, 29 Wh for Inkling, 32 Wh for the 27B and 91 Wh for
+Qwen4 alone (38 Wh for Qwen4 with Claude).
+
 ## What is here
 
 | Path | Contents |
@@ -92,7 +122,7 @@ xhigh = 0.99; the 27B template maps high to xhigh; Flash-Next's template does no
 - Mean rounds counts solved tasks only, so arms that solve fewer tasks look better on it than they are;
   the "unsolved=7" column corrects for that.
 - Not interleaved: arms ran back to back over 2026-12-04..08 (UTC), and for every compared pair the Claude
-  arm ran after the alone arm.
+  arm ran after the alone arm (see Reading the numbers).
 - Claude Code version: the Flash-Next + Claude passes ran on 2.1.337 (auto-update), every other arm on 2.1.335.
 - Context differs per model: the 27B uses 262k context / 196k autocompact, the others 524k / 393k.
 - Effort differs per model: Flash-Next and the 27B at xhigh, Qwen4 and Inkling at high, in both the alone and
