@@ -84,7 +84,8 @@ def parse_plan(text: str) -> Plan:
         if key in _SECTIONS:
             if key in seen:
                 raise PlanError("duplicate section %r" % key)
-            if any(line.strip() == _CHECKS_HEADING for line in body):
+            if any(line.strip() == _CHECKS_HEADING and not f
+                   for line, f in zip(body, _in_fence(body))):
                 raise PlanError("'%s' outside a '# Part:' section" % _CHECKS_HEADING)
             seen[key] = body
         elif key == "# Part:" or key.startswith("# Part: "):
@@ -183,12 +184,33 @@ def is_protected(path: str, tracked_at_base: bool, explicit_owns=()) -> bool:
     return any(seg in ("test", "tests") for seg in segments)
 
 
+def _in_fence(lines):
+    """Per line, whether it sits inside a ``` or ~~~ code fence (the fence lines
+    themselves count as inside), so a '# comment' in a code example is body text,
+    never a section heading."""
+    flags, fence = [], None
+    for raw in lines:
+        mark = raw.lstrip()[:3]
+        if fence is None and mark in ("```", "~~~"):
+            fence = mark
+            flags.append(True)
+        elif fence is not None:
+            flags.append(True)
+            if mark == fence:
+                fence = None
+        else:
+            flags.append(False)
+    return flags
+
+
 def _blocks(text):
-    """The document as (heading line, body lines) per '# ' heading, in order. Blank
-    lines may precede the first heading; any other text there is outside the grammar."""
+    """The document as (heading line, body lines) per '# ' heading outside code fences,
+    in order. Blank lines may precede the first heading; any other text there is outside
+    the grammar."""
     blocks, heading, lines = [], None, []
-    for raw in text.split("\n"):
-        if raw.startswith("# "):
+    raws = text.split("\n")
+    for raw, fenced in zip(raws, _in_fence(raws)):
+        if raw.startswith("# ") and not fenced:
             if heading is not None:
                 blocks.append((heading, lines))
             heading, lines = raw, []
@@ -247,16 +269,19 @@ def _part(pid, lines):
     """One '# Part:' block: the Owns/Provides/Consumes fields and the description sit
     before '## Checks', and everything after that heading is the part's checklist."""
     cut = None
+    fenced = _in_fence(lines)
     for i, raw in enumerate(lines):
-        if raw.strip() == _CHECKS_HEADING:
+        if raw.strip() == _CHECKS_HEADING and not fenced[i]:
             cut = i
             break
     head = lines if cut is None else lines[:cut]
     tail = [] if cut is None else lines[cut + 1:]
     owns, provides, consumes, desc = [], "", "", []
-    for raw in head:
+    for raw, in_code in zip(head, fenced):
         stripped = raw.strip()
-        if stripped.startswith("Owns:"):
+        if in_code:
+            desc.append(raw)
+        elif stripped.startswith("Owns:"):
             value = stripped[len("Owns:"):].strip()
             if value:
                 owns.extend(entry.strip() for entry in value.split(","))

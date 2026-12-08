@@ -423,3 +423,15 @@ def test_old_signature_unchanged():
     assert plan.is_protected("tests/test_a.py", False) is False
     assert plan.is_protected("src/a.py", True) is False
     assert plan.is_protected("pytest.ini", True) is True
+
+
+def test_headings_inside_code_fences_are_body_text():
+    fenced = ("# Part: api\nOwns: src/api/\n\nRaise on bad input:\n\n```python\n"
+              "# Graph is malformed\nraise ValueError('bad')\n## Checks\nOwns: other/\n```\n\n"
+              "~~~\n# Part: fake\n~~~\n\n## Checks\n- [ ] api tests -- check: test tests/test_api.py\n")
+    p = plan.parse_plan(_plan_text([fenced], checklist="- [ ] ok -- check: test tests/t.py\n"
+                                   "\n```\n# not a heading\n## Checks\n```"))
+    assert [q.id for q in p.parts] == ["api"]
+    assert p.parts[0].owns == ("src/api/",)
+    assert "# Graph is malformed" in p.parts[0].description
+    assert [c.id for c in p.parts[0].checks] == ["api.1"]
