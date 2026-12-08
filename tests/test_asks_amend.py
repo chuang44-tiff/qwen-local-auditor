@@ -342,3 +342,11 @@ def test_leftover_pending_moved_to_unapplied(tmp_path, monkeypatch):
     dest2 = asks.leftover_pending(spaced)
     assert dest2 == os.path.join(spaced, asks.AMEND_DIR, asks.UNAPPLIED_FILE)
     assert read_bytes(dest2).decode("utf-8") == CURRENT
+
+
+def test_rejected_names_never_collide_on_a_coarse_clock(tmp_path, monkeypatch):
+    # Windows' clock can hand two rejections the same time_ns: the second must not
+    # overwrite the first in amend/rejected/.
+    monkeypatch.setattr(asks.time, "time_ns", lambda: 1000)
+    stamps = [asks._reject_stamp() for _ in range(3)]
+    assert stamps == sorted(set(stamps)) and len(stamps) == 3

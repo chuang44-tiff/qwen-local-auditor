@@ -1602,7 +1602,7 @@ def _run(o):
             with contextlib.suppress(Exception):
                 os.replace(os.path.join(run_dir, asks.AMEND_DIR, asks.APPLYING_FILE),
                            os.path.join(run_dir, asks.AMEND_DIR, asks.REJECTED,
-                                        "%d.md" % time.time_ns()))
+                                        "%d.md" % asks._reject_stamp()))
             asks.log_event(run_dir, "amend_rejected", round=round_no, reason="read_error")
         if res is None:
             return

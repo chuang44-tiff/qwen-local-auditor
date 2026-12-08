@@ -1203,6 +1203,21 @@ def coder_block(k: int, diff: str) -> str:
     return head + body
 
 
+_REJECT_LOCK = threading.Lock()
+_last_reject_ns = 0
+
+
+def _reject_stamp():
+    """The <time_ns> of one rejected/ file, strictly increasing within a process: a
+    coarse clock (Windows) gives two rejections in quick succession the same tick,
+    and the second os.replace would then overwrite the first. Same rule as
+    notes.new_note_id: max(now, last + 1)."""
+    global _last_reject_ns
+    with _REJECT_LOCK:
+        _last_reject_ns = max(time.time_ns(), _last_reject_ns + 1)
+        return _last_reject_ns
+
+
 def _reject_amendment(run_dir, applying, reason, round_no, unlink=False):
     """File one rejection: the bytes aside in amend/rejected/<time_ns>.md (the
     symlink case only unlinks the link -- its target is not ours to move), the
@@ -1215,7 +1230,7 @@ def _reject_amendment(run_dir, applying, reason, round_no, unlink=False):
     else:
         with contextlib.suppress(OSError):
             os.replace(applying, os.path.join(run_dir, AMEND_DIR, REJECTED,
-                                              "%d.md" % time.time_ns()))
+                                              "%d.md" % _reject_stamp()))
     log_event(run_dir, "amend_rejected", round=round_no, reason=reason)
     return Rejected(reason)
 
