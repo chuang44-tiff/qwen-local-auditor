@@ -1,0 +1,29 @@
+--- a
++++ b
+@@ -81,7 +81,7 @@
+     "linear_value_head_dim": 128,
+     "make_ngram_vocab_size_divisible_by": 128,
+     "mamba_ssm_dtype": "float32",
+-    "max_position_embeddings": 262144,
++    "max_position_embeddings": 524288,
+     "model_type": "qwen4_exp_text",
+     "moe_intermediate_size": 640,
+     "mtp": {
+@@ -121,7 +121,9 @@
+       ],
+       "partial_rotary_factor": 0.25,
+       "rope_theta": 10000000,
+-      "rope_type": "default"
++      "rope_type": "yarn",
++      "factor": 2.0,
++      "original_max_position_embeddings": 262144
+     },
+     "router_aux_loss_coef": 0.001,
+     "shared_expert_intermediate_size": 640,
+@@ -2399,4 +2401,4 @@
+       }
+     }
+   }
+-}
++}
+\ No newline at end of file

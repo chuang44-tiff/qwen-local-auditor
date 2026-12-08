@@ -1,0 +1,26 @@
+# Reach the host's vLLM, and block the places upstream tests and reference solutions live, so a
+# trial cannot download its own answer key (seen in Phase A via WebFetch/curl and in Phase B via
+# `git clone github.com/exercism/...`). Gradle's distribution comes from a GitHub release, so it is
+# pre-seeded in gradle-home and mounted instead of downloaded.
+services:
+  main:
+    environment:
+      GRADLE_USER_HOME: /opt/gradle-home
+    volumes:
+      - "${BENCH_DIR}/gradle-home:/opt/gradle-home"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      - "github.com:0.0.0.0"
+      - "api.github.com:0.0.0.0"
+      - "codeload.github.com:0.0.0.0"
+      - "raw.githubusercontent.com:0.0.0.0"
+      - "objects.githubusercontent.com:0.0.0.0"
+      - "release-assets.githubusercontent.com:0.0.0.0"
+      - "gist.githubusercontent.com:0.0.0.0"
+      - "exercism.org:0.0.0.0"
+      - "exercism.io:0.0.0.0"
+      - "cdn.jsdelivr.net:0.0.0.0"
+      - "raw.githack.com:0.0.0.0"
+      - "gitlab.com:0.0.0.0"
+      - "bitbucket.org:0.0.0.0"
+      - "huggingface.co:0.0.0.0"

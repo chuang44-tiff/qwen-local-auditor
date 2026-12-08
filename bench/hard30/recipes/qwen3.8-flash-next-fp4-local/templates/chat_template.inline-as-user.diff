@@ -1,0 +1,18 @@
+--- checkpoint/chat_template.jinja
++++ chat_template.inline-as-user.jinja
+@@ -102,8 +102,14 @@
+ {%- for message in messages %}
+     {%- set content = render_content(message.content, true)|trim %}
+     {%- if message.role == "system" %}
++        {#- Derived from RadixArk/Qwen3.8-Flash-Next-NVFP4 chat_template.jinja sha256 c3cf9e34abf4f9e3... (2026-08-26).
++            LOCAL PATCH (local-model-recipes), variant B: render non-leading system messages IN PLACE
++            as USER turns, text verbatim, instead of raising. Same cache fix as variant A, but keeps the
++            conversation in-distribution for Qwen (system only at the top) -- the approach of vLLM
++            #53393/#53501/#58772. A trailing system turn derailed tool calls on Qwen3.6 (vLLM #48874).
++            Safe for thinking: preserve_thinking defaults true, so moving last_query_index changes nothing. #}
+         {%- if not loop.first %}
+-            {{- raise_exception('System message must be at the beginning.') }}
++            {{- '<|im_start|>user\n' + content + '<|im_end|>\n' }}
+         {%- endif %}
+     {%- elif message.role == "user" %}
+         {{- '<|im_start|>' + message.role + '\n' + content + '<|im_end|>' + '\n' }}

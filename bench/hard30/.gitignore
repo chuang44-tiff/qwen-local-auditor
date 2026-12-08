@@ -1,0 +1,5 @@
+bench/results/
+bench/datasets/
+bench/gradle-home/
+bench/ud/tmp/*
+!bench/ud/tmp/.gitkeep

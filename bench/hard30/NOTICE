@@ -1,0 +1,5 @@
+The repository's MIT license covers this folder, with one exception:
+
+The files under recipes/qwen3.8-flash-next-fp4-local/build/ (overlay/, tests/ and the
+*.diff files) are vLLM source or upstream diffs, Apache-2.0, copyright the vLLM project.
+Model checkpoints and chat templates derived from them keep their own licenses.

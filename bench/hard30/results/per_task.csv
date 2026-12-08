@@ -1,0 +1,961 @@
+arm,pass_dir,task,solved,first_pass_round,local_tokens,wall_s,claude_usd
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_cpp_all-your-base,True,3,78057,735,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_cpp_bank-account,True,2,52125,309,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_cpp_meetup,True,5,184341,909,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_cpp_parallel-letter-frequency,True,2,54350,355,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_cpp_spiral-matrix,True,3,64128,662,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_cpp_sublist,True,2,68979,698,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_go_beer-song,True,3,57896,453,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_go_hexadecimal,True,5,108868,711,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_go_palindrome-products,True,3,133414,841,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_go_robot-simulator,True,6,265134,3319,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_go_trinary,True,3,51320,407,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_java_connect,True,2,122487,751,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_java_hangman,True,3,87126,513,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_java_rest-api,True,2,120842,705,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_java_satellite,True,2,107867,624,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_java_state-of-tic-tac-toe,True,1,58132,429,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_javascript_forth,True,3,84885,956,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_javascript_go-counting,True,3,82656,593,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_javascript_grade-school,True,2,51628,377,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_javascript_house,True,1,34111,199,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_javascript_list-ops,True,2,73157,642,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_javascript_promises,True,3,102781,984,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_javascript_queen-attack,True,2,67443,514,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_javascript_rational-numbers,True,2,59258,543,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_javascript_react,True,3,91158,810,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_python_dot-dsl,True,4,152200,1074,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_python_go-counting,True,4,85152,606,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_python_phone-number,True,2,42848,219,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_rust_dot-dsl,True,4,200422,1663,0.0
+Flash-Next alone (xhigh),ud-20261205T132815Z,polyglot_rust_macros,True,2,88477,537,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_cpp_all-your-base,True,3,78675,562,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_cpp_bank-account,True,5,64836,454,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_cpp_meetup,True,3,130018,1091,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_cpp_parallel-letter-frequency,True,2,62045,562,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_cpp_spiral-matrix,True,3,48321,290,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_cpp_sublist,True,2,56553,440,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_go_beer-song,True,3,107984,658,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_go_hexadecimal,True,6,156490,1521,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_go_palindrome-products,True,3,76456,717,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_go_robot-simulator,False,,240711,2735,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_go_trinary,True,3,75090,492,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_java_connect,True,2,53872,458,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_java_hangman,True,3,168263,1170,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_java_rest-api,True,2,153611,753,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_java_satellite,True,3,92618,885,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_java_state-of-tic-tac-toe,True,2,57807,526,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_javascript_forth,True,3,97490,1184,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_javascript_go-counting,True,6,104236,827,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_javascript_grade-school,True,2,84743,602,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_javascript_house,True,2,41037,429,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_javascript_list-ops,True,3,104008,976,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_javascript_promises,True,2,98231,754,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_javascript_queen-attack,True,3,48298,380,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_javascript_rational-numbers,True,2,71129,891,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_javascript_react,True,2,75510,782,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_python_dot-dsl,True,3,60921,418,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_python_go-counting,True,4,74009,674,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_python_phone-number,True,2,35471,219,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_rust_dot-dsl,True,5,145743,1296,0.0
+Flash-Next alone (xhigh),ud-20261205T144926Z,polyglot_rust_macros,True,2,81848,644,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_cpp_all-your-base,True,2,53193,493,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_cpp_bank-account,True,2,111568,758,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_cpp_meetup,True,6,161565,1312,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_cpp_parallel-letter-frequency,True,2,57107,691,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_cpp_spiral-matrix,True,3,49032,308,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_cpp_sublist,True,2,66262,618,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_go_beer-song,True,3,46371,418,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_go_hexadecimal,True,6,203813,1923,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_go_palindrome-products,True,3,61255,413,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_go_robot-simulator,False,,153729,1467,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_go_trinary,True,3,75418,539,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_java_connect,True,2,62904,783,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_java_hangman,True,3,115701,912,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_java_rest-api,True,3,134886,1246,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_java_satellite,True,6,207984,1968,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_java_state-of-tic-tac-toe,True,2,53109,734,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_javascript_forth,True,3,59026,521,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_javascript_go-counting,True,4,105451,1262,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_javascript_grade-school,True,3,61804,520,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_javascript_house,True,1,31159,253,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_javascript_list-ops,True,3,104009,944,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_javascript_promises,True,3,134116,1055,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_javascript_queen-attack,True,2,91644,679,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_javascript_rational-numbers,True,3,134285,1620,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_javascript_react,True,3,90429,905,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_python_dot-dsl,True,4,85329,813,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_python_go-counting,True,3,105062,494,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_python_phone-number,True,2,42147,232,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_rust_dot-dsl,True,3,92814,820,0.0
+Flash-Next alone (xhigh),ud-20261205T161131Z,polyglot_rust_macros,True,4,118561,1105,0.0
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_cpp_all-your-base,True,1,48670,364,0.0936
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_cpp_bank-account,True,1,64284,484,0.1526
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_cpp_meetup,True,4,108747,639,0.1615
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_cpp_parallel-letter-frequency,True,2,64094,448,0.3048
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_cpp_spiral-matrix,True,2,79545,502,0.1879
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_cpp_sublist,True,1,57461,320,0.1894
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_go_beer-song,True,2,117920,704,0.2562
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_go_hexadecimal,True,1,61007,366,0.2312
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_go_palindrome-products,True,2,61071,361,0.084
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_go_robot-simulator,False,,564964,3966,0.5419
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_go_trinary,True,3,95080,448,0.0781
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_java_connect,True,1,92025,545,0.4153
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_java_hangman,True,1,63458,546,0.3409
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_java_rest-api,True,2,108552,685,0.1805
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_java_satellite,True,2,102819,751,0.1678
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_java_state-of-tic-tac-toe,True,1,73033,409,0.0757
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_javascript_forth,True,2,72374,681,0.1776
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_javascript_go-counting,True,2,69194,441,0.0739
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_javascript_grade-school,True,1,46868,359,0.0743
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_javascript_house,True,1,33489,253,0.0734
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_javascript_list-ops,True,2,77693,527,0.0821
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_javascript_promises,True,3,146578,1006,0.0888
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_javascript_queen-attack,True,1,59544,331,0.0691
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_javascript_rational-numbers,True,2,77372,406,0.1674
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_javascript_react,True,1,86022,714,0.1509
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_python_dot-dsl,True,4,77387,495,0.1574
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_python_go-counting,True,4,121088,894,0.1671
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_python_phone-number,True,1,39321,247,0.1491
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_rust_dot-dsl,True,1,134276,586,0.1414
+Flash-Next + Claude (xhigh),ud-20261207T154014Z,polyglot_rust_macros,True,2,62929,251,0.0898
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_cpp_all-your-base,True,2,67970,481,0.0873
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_cpp_bank-account,True,3,135637,689,0.1787
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_cpp_meetup,True,1,166856,835,0.2429
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_cpp_parallel-letter-frequency,True,1,62136,413,0.219
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_cpp_spiral-matrix,True,2,44310,181,0.0828
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_cpp_sublist,True,1,78537,869,0.3456
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_go_beer-song,True,3,114044,569,0.0886
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_go_hexadecimal,True,2,126335,648,0.1358
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_go_palindrome-products,True,2,54721,273,0.1301
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_go_robot-simulator,True,2,211498,1808,0.4281
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_go_trinary,True,1,69970,339,0.1208
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_java_connect,True,2,68000,536,0.1477
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_java_hangman,True,2,86661,584,0.2669
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_java_rest-api,True,3,135618,807,0.2207
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_java_satellite,True,5,188849,987,0.3848
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_java_state-of-tic-tac-toe,True,1,85633,415,0.0953
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_javascript_forth,True,3,83698,870,0.0887
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_javascript_go-counting,True,2,57298,586,0.0819
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_javascript_grade-school,True,2,72737,341,0.0858
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_javascript_house,True,2,53811,378,0.0839
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_javascript_list-ops,True,2,76303,552,0.0886
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_javascript_promises,True,3,78600,603,0.1715
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_javascript_queen-attack,True,2,42262,278,0.0745
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_javascript_rational-numbers,True,1,62432,502,0.0869
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_javascript_react,True,1,61531,449,0.1356
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_python_dot-dsl,True,2,79300,501,0.1893
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_python_go-counting,True,4,113038,759,0.071
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_python_phone-number,True,1,26811,138,0.0823
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_rust_dot-dsl,True,2,126422,860,0.2157
+Flash-Next + Claude (xhigh),ud-20261207T164758Z,polyglot_rust_macros,True,2,81308,353,0.0862
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_cpp_all-your-base,True,1,77017,516,0.088
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_cpp_bank-account,True,2,67421,402,0.2263
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_cpp_meetup,True,1,59397,390,0.1657
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_cpp_parallel-letter-frequency,True,1,91548,430,0.213
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_cpp_spiral-matrix,True,1,45982,283,0.1633
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_cpp_sublist,True,2,55161,330,0.1706
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_go_beer-song,True,3,99339,642,0.2696
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_go_hexadecimal,True,5,152021,749,0.4099
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_go_palindrome-products,True,3,125191,632,0.1385
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_go_robot-simulator,True,5,196729,1690,0.2598
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_go_trinary,True,1,53313,297,0.1919
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_java_connect,True,2,103091,790,0.2295
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_java_hangman,True,2,112288,500,0.1574
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_java_rest-api,True,2,127368,911,0.2593
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_java_satellite,True,4,128879,807,0.167
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_java_state-of-tic-tac-toe,True,1,116772,955,0.3034
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_javascript_forth,True,4,126640,692,0.1396
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_javascript_go-counting,True,3,64102,383,0.1595
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_javascript_grade-school,True,2,91149,472,0.0818
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_javascript_house,True,1,35977,265,0.0756
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_javascript_list-ops,True,1,82546,541,0.1468
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_javascript_promises,True,4,95056,637,0.0829
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_javascript_queen-attack,True,2,70449,293,0.0704
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_javascript_rational-numbers,True,2,81034,661,0.1696
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_javascript_react,True,2,104984,607,0.074
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_python_dot-dsl,True,2,101993,619,0.1638
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_python_go-counting,True,1,62094,411,0.1402
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_python_phone-number,True,2,42198,196,0.1515
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_rust_dot-dsl,True,1,51809,285,0.0941
+Flash-Next + Claude (xhigh),ud-20261207T175033Z,polyglot_rust_macros,True,2,84491,694,0.1929
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_cpp_all-your-base,True,3,426875,2899,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_cpp_bank-account,False,,729322,8602,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_cpp_meetup,False,,865148,5555,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_cpp_parallel-letter-frequency,True,2,234417,1314,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_cpp_spiral-matrix,True,2,169471,1134,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_cpp_sublist,True,2,94413,637,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_go_beer-song,True,3,114142,761,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_go_hexadecimal,True,5,744601,5071,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_go_palindrome-products,True,3,164794,1153,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_go_robot-simulator,False,,312253,2140,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_go_trinary,True,4,152827,897,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_java_connect,True,3,240169,2127,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_java_hangman,True,3,465009,7130,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_java_rest-api,True,4,160046,939,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_java_satellite,True,2,49670,310,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_java_state-of-tic-tac-toe,True,1,412690,2640,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_javascript_forth,True,4,175566,1192,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_javascript_go-counting,True,2,104351,710,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_javascript_grade-school,True,3,140060,978,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_javascript_house,True,3,67644,455,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_javascript_list-ops,True,3,226495,1661,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_javascript_promises,True,3,166082,1147,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_javascript_queen-attack,True,2,289665,1854,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_javascript_rational-numbers,True,2,302907,2470,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_javascript_react,True,4,365822,2064,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_python_dot-dsl,True,3,163609,1091,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_python_go-counting,True,3,181587,1294,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_python_phone-number,True,2,89937,560,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_rust_dot-dsl,True,6,191236,1214,0.0
+Qwen4 alone (high),ud-20261204T215248Z,polyglot_rust_macros,True,2,340297,2098,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_cpp_all-your-base,True,4,139435,747,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_cpp_bank-account,True,4,283071,1939,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_cpp_meetup,False,,10198,3687,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_cpp_parallel-letter-frequency,True,2,58146,260,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_cpp_spiral-matrix,True,2,80373,463,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_cpp_sublist,True,2,345995,2293,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_go_beer-song,True,3,110429,711,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_go_hexadecimal,True,6,288300,1990,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_go_palindrome-products,True,3,499027,3397,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_go_robot-simulator,False,,439833,6880,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_go_trinary,True,3,376210,2510,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_java_connect,True,4,192145,1262,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_java_hangman,True,3,642386,4426,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_java_rest-api,True,3,552012,3910,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_java_satellite,True,3,152047,1031,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_java_state-of-tic-tac-toe,True,2,343504,2517,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_javascript_forth,True,4,396940,3110,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_javascript_go-counting,True,2,63124,448,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_javascript_grade-school,True,2,446366,2424,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_javascript_house,True,3,527308,3093,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_javascript_list-ops,True,2,484219,3490,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_javascript_promises,True,4,854588,5325,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_javascript_queen-attack,True,2,229074,1572,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_javascript_rational-numbers,True,3,422086,2944,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_javascript_react,True,4,232180,1686,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_python_dot-dsl,False,,404713,3094,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_python_go-counting,True,6,169382,4976,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_python_phone-number,True,2,267095,1261,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_rust_dot-dsl,True,6,553527,4033,0.0
+Qwen4 alone (high),ud-20261205T034510Z,polyglot_rust_macros,True,2,81042,389,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_cpp_all-your-base,True,4,1392500,7374,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_cpp_bank-account,True,4,296410,1982,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_cpp_meetup,False,,26148,3863,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_cpp_parallel-letter-frequency,True,3,43023,250,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_cpp_spiral-matrix,True,2,54925,523,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_cpp_sublist,True,2,155952,854,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_go_beer-song,True,3,149321,950,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_go_hexadecimal,True,5,218773,1500,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_go_palindrome-products,True,3,29813,187,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_go_robot-simulator,False,,723218,8306,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_go_trinary,True,3,202023,1097,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_java_connect,True,4,166663,4550,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_java_hangman,False,,242525,8527,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_java_rest-api,True,3,250225,1603,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_java_satellite,True,2,614017,3358,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_java_state-of-tic-tac-toe,True,2,102886,613,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_javascript_forth,True,5,885549,5973,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_javascript_go-counting,True,2,200823,1350,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_javascript_grade-school,True,3,357514,2035,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_javascript_house,True,3,427556,2323,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_javascript_list-ops,False,,205836,4494,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_javascript_promises,True,4,241223,1693,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_javascript_queen-attack,True,2,92915,532,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_javascript_rational-numbers,True,2,186611,1168,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_javascript_react,True,5,1042252,5608,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_python_dot-dsl,True,4,516950,3527,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_python_go-counting,True,4,128487,918,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_python_phone-number,True,2,1448931,6057,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_rust_dot-dsl,False,,505573,3234,0.0
+Qwen4 alone (high),ud-20261206T091832Z,polyglot_rust_macros,True,3,235981,1325,0.0
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_cpp_all-your-base,True,2,15929,83,0.078
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_cpp_bank-account,True,1,54603,312,0.0848
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_cpp_meetup,True,5,248623,1305,0.1027
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_cpp_parallel-letter-frequency,True,2,34535,217,0.1015
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_cpp_spiral-matrix,True,1,22764,111,0.0937
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_cpp_sublist,True,2,140891,1011,0.1964
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_go_beer-song,True,1,15326,71,0.0785
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_go_hexadecimal,True,2,67063,350,0.2106
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_go_palindrome-products,True,4,97990,434,0.0783
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_go_robot-simulator,True,2,93242,526,0.1551
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_go_trinary,True,3,131233,792,0.1369
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_java_connect,True,1,69674,566,0.1305
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_java_hangman,True,2,824684,4665,0.3082
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_java_rest-api,True,3,113131,597,0.2232
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_java_satellite,True,2,67269,315,0.0778
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_java_state-of-tic-tac-toe,True,1,62794,579,0.0852
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_javascript_forth,True,4,51568,292,0.0744
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_javascript_go-counting,True,1,103895,678,0.1747
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_javascript_grade-school,True,2,118972,779,0.1423
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_javascript_house,True,1,41340,284,0.0719
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_javascript_list-ops,True,2,179985,1110,0.0871
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_javascript_promises,True,3,88370,661,0.153
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_javascript_queen-attack,True,2,99725,571,0.0785
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_javascript_rational-numbers,True,2,78731,498,0.0862
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_javascript_react,True,1,71631,555,0.0824
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_python_dot-dsl,True,3,67822,316,0.0846
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_python_go-counting,True,4,150980,906,0.0781
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_python_phone-number,True,2,32751,134,0.1414
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_rust_dot-dsl,True,4,681301,4337,0.0755
+Qwen4 + Claude (high),ud-20261207T005814Z,polyglot_rust_macros,True,2,25838,112,0.0852
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_cpp_all-your-base,True,3,38659,189,0.0793
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_cpp_bank-account,True,1,31437,144,0.0815
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_cpp_meetup,True,5,121971,625,0.1719
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_cpp_parallel-letter-frequency,True,1,62120,350,0.1912
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_cpp_spiral-matrix,True,2,31691,131,0.0793
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_cpp_sublist,True,2,85026,417,0.0944
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_go_beer-song,True,3,47786,197,0.0812
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_go_hexadecimal,True,1,38002,177,0.1286
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_go_palindrome-products,True,3,26610,126,0.0779
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_go_robot-simulator,False,,958154,6711,0.5496
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_go_trinary,True,4,51430,229,0.0684
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_java_connect,True,1,76813,390,0.0965
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_java_hangman,True,2,62385,325,0.2264
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_java_rest-api,True,3,954923,5339,0.0903
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_java_satellite,True,1,29926,103,0.0908
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_java_state-of-tic-tac-toe,True,1,206371,1330,0.0739
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_javascript_forth,True,2,69137,457,0.0803
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_javascript_go-counting,True,2,371995,2429,0.1635
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_javascript_grade-school,True,3,57190,323,0.0721
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_javascript_house,True,2,22279,153,0.0733
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_javascript_list-ops,True,2,196664,1240,0.0762
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_javascript_promises,True,4,519079,3422,0.078
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_javascript_queen-attack,True,1,49191,334,0.0788
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_javascript_rational-numbers,True,2,124533,798,0.0936
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_javascript_react,True,2,119869,809,0.1466
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_python_dot-dsl,True,2,45119,232,0.0889
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_python_go-counting,True,3,383767,2773,0.2297
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_python_phone-number,True,2,27812,135,0.0883
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_rust_dot-dsl,True,5,302975,1926,0.1321
+Qwen4 + Claude (high),ud-20261207T024212Z,polyglot_rust_macros,True,2,25269,118,0.0848
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_cpp_all-your-base,True,3,34828,188,0.095
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_cpp_bank-account,True,3,141366,908,0.1708
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_cpp_meetup,True,2,232173,1456,0.1696
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_cpp_parallel-letter-frequency,True,2,555265,3345,0.192
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_cpp_spiral-matrix,True,2,57466,408,0.079
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_cpp_sublist,True,2,129024,825,0.1729
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_go_beer-song,True,3,118481,720,0.0883
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_go_hexadecimal,True,5,632356,4026,0.1472
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_go_palindrome-products,True,3,185410,1074,0.0802
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_go_robot-simulator,True,6,402796,4143,0.5288
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_go_trinary,True,4,293893,1528,0.0778
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_java_connect,True,2,469341,2900,0.1477
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_java_hangman,True,2,259364,1682,0.0902
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_java_rest-api,True,3,755993,5263,0.472
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_java_satellite,True,2,511559,3443,0.0956
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_java_state-of-tic-tac-toe,True,2,182576,1322,0.1783
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_javascript_forth,True,3,317415,2079,0.073
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_javascript_go-counting,True,3,99653,663,0.1815
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_javascript_grade-school,True,2,28829,197,0.1346
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_javascript_house,True,3,96847,624,0.0849
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_javascript_list-ops,True,2,327301,2182,0.0825
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_javascript_promises,True,2,132614,1066,0.0806
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_javascript_queen-attack,True,2,24505,148,0.0836
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_javascript_rational-numbers,True,1,65981,711,0.1411
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_javascript_react,True,4,173682,1156,0.0704
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_python_dot-dsl,True,3,152264,958,0.1882
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_python_go-counting,True,3,403783,2451,0.0744
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_python_phone-number,True,2,36868,103,0.0802
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_rust_dot-dsl,True,4,359793,2458,0.2808
+Qwen4 + Claude (high),ud-20261207T190021Z,polyglot_rust_macros,True,2,29433,126,0.0853
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_cpp_all-your-base,True,4,131127,912,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_cpp_bank-account,True,3,345532,2531,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_cpp_meetup,False,,133993,8179,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_cpp_parallel-letter-frequency,True,3,314051,2252,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_cpp_spiral-matrix,True,2,118919,693,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_cpp_sublist,True,2,179655,1733,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_go_beer-song,True,3,159099,1080,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_go_hexadecimal,True,5,430913,3318,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_go_palindrome-products,True,3,564272,4608,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_go_robot-simulator,False,,533036,3636,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_go_trinary,True,4,179235,1308,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_java_connect,True,3,339586,2741,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_java_hangman,True,3,686816,8294,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_java_rest-api,True,3,271007,2110,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_java_satellite,True,2,342892,2741,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_java_state-of-tic-tac-toe,True,3,206423,1682,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_javascript_forth,True,4,265894,1955,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_javascript_go-counting,True,2,194296,1697,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_javascript_grade-school,True,3,411053,2382,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_javascript_house,True,4,209478,1594,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_javascript_list-ops,True,3,298152,2583,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_javascript_promises,True,3,306639,2448,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_javascript_queen-attack,True,3,536422,3547,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_javascript_rational-numbers,True,2,171612,1889,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_javascript_react,True,4,452226,2849,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_python_dot-dsl,True,4,236659,1523,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_python_go-counting,True,3,152899,1095,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_python_phone-number,True,2,56710,457,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_rust_dot-dsl,False,,408952,2913,0.0
+Qwen4 alone (xhigh),ud-20261204T172440Z,polyglot_rust_macros,True,3,115111,702,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_cpp_all-your-base,True,4,307342,2404,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_cpp_bank-account,False,,308595,5757,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_cpp_meetup,True,4,324288,2020,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_cpp_parallel-letter-frequency,True,3,223249,5117,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_cpp_spiral-matrix,True,3,89446,537,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_cpp_sublist,True,2,390824,2748,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_go_beer-song,True,3,347002,2590,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_go_hexadecimal,False,,486443,3045,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_go_palindrome-products,True,3,440230,3188,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_go_robot-simulator,False,,393340,3390,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_go_trinary,True,4,160494,1087,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_java_connect,True,3,601660,5008,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_java_hangman,False,,517768,14290,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_java_rest-api,True,3,619151,4402,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_java_satellite,True,2,196778,1425,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_java_state-of-tic-tac-toe,True,3,174976,4825,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_javascript_forth,True,4,936536,7302,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_javascript_go-counting,True,3,595693,3675,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_javascript_grade-school,True,2,68950,578,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_javascript_house,True,3,339555,2207,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_javascript_list-ops,True,2,198907,1676,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_javascript_promises,True,3,351044,2591,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_javascript_queen-attack,False,,42966,3950,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_javascript_rational-numbers,True,3,179619,1467,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_javascript_react,True,3,626848,3424,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_python_dot-dsl,True,3,722060,4954,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_python_go-counting,True,2,349254,2402,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_python_phone-number,True,2,420883,2192,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_rust_dot-dsl,False,,202348,1456,0.0
+Qwen4 alone (xhigh),ud-20261207T045433Z,polyglot_rust_macros,False,,68759,4228,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_cpp_all-your-base,True,4,55822,464,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_cpp_bank-account,True,4,35890,314,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_cpp_meetup,True,5,92099,766,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_cpp_parallel-letter-frequency,True,3,37992,356,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_cpp_spiral-matrix,True,2,19093,142,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_cpp_sublist,True,3,58130,472,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_go_beer-song,True,2,42841,300,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_go_hexadecimal,True,6,50959,388,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_go_palindrome-products,True,3,32333,228,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_go_robot-simulator,False,,81345,1303,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_go_trinary,True,4,39449,288,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_java_connect,True,2,101121,961,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_java_hangman,True,2,66895,679,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_java_rest-api,True,4,39035,336,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_java_satellite,True,3,87897,826,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_java_state-of-tic-tac-toe,True,1,111862,1034,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_javascript_forth,False,,156003,1373,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_javascript_go-counting,True,3,90963,808,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_javascript_grade-school,True,3,47400,397,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_javascript_house,True,3,17425,155,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_javascript_list-ops,True,4,159293,1262,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_javascript_promises,True,5,60332,555,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_javascript_queen-attack,True,2,34702,331,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_javascript_rational-numbers,True,4,76990,639,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_javascript_react,True,5,128846,996,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_python_dot-dsl,True,5,74774,596,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_python_go-counting,False,,128645,973,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_python_phone-number,True,2,37119,437,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_rust_dot-dsl,True,6,117846,795,0.0
+Inkling alone (high),ud-20261205T110554Z,polyglot_rust_macros,True,2,32564,266,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_cpp_all-your-base,True,5,74411,630,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_cpp_bank-account,True,3,34606,462,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_cpp_meetup,False,,144216,1433,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_cpp_parallel-letter-frequency,True,3,44460,516,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_cpp_spiral-matrix,True,3,27265,409,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_cpp_sublist,True,2,34084,415,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_go_beer-song,True,2,43156,557,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_go_hexadecimal,False,,74164,811,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_go_palindrome-products,True,3,51600,506,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_go_robot-simulator,False,,160451,2576,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_go_trinary,True,4,36627,319,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_java_connect,True,5,86636,828,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_java_hangman,True,4,101834,1184,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_java_rest-api,True,3,91504,1061,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_java_satellite,True,4,390296,3363,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_java_state-of-tic-tac-toe,True,1,63995,619,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_javascript_forth,False,,129309,1731,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_javascript_go-counting,True,2,42187,505,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_javascript_grade-school,True,2,27122,240,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_javascript_house,True,3,40664,360,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_javascript_list-ops,True,6,135277,1341,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_javascript_promises,True,3,77691,1028,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_javascript_queen-attack,True,3,44671,473,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_javascript_rational-numbers,True,5,123426,1162,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_javascript_react,False,,315107,1690,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_python_dot-dsl,True,5,134200,1360,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_python_go-counting,True,4,97103,1409,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_python_phone-number,True,2,31338,295,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_rust_dot-dsl,True,6,160446,1642,0.0
+Inkling alone (high),ud-20261205T175326Z,polyglot_rust_macros,False,,22110,206,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_cpp_all-your-base,False,,147666,1215,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_cpp_bank-account,True,4,71026,642,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_cpp_meetup,False,,128600,974,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_cpp_parallel-letter-frequency,True,2,43338,480,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_cpp_spiral-matrix,True,2,14024,187,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_cpp_sublist,True,2,35465,289,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_go_beer-song,True,3,38116,267,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_go_hexadecimal,True,6,64892,529,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_go_palindrome-products,True,3,36385,264,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_go_robot-simulator,False,,193566,2099,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_go_trinary,True,5,24536,197,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_java_connect,True,3,97271,816,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_java_hangman,False,,133014,1281,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_java_rest-api,True,3,47797,458,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_java_satellite,True,3,74450,687,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_java_state-of-tic-tac-toe,True,1,87551,712,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_javascript_forth,False,,147452,1290,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_javascript_go-counting,True,2,62842,456,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_javascript_grade-school,True,2,71066,533,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_javascript_house,True,4,79080,804,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_javascript_list-ops,True,4,140990,1132,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_javascript_promises,True,4,72463,749,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_javascript_queen-attack,True,3,49653,396,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_javascript_rational-numbers,True,2,72870,573,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_javascript_react,False,,182916,1169,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_python_dot-dsl,True,4,75628,575,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_python_go-counting,True,4,117128,877,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_python_phone-number,True,2,87367,545,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_rust_dot-dsl,True,6,68920,482,0.0
+Inkling alone (high),ud-20261205T211732Z,polyglot_rust_macros,True,4,85474,710,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_cpp_all-your-base,True,4,70640,770,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_cpp_bank-account,True,3,53478,647,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_cpp_meetup,True,5,147834,1566,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_cpp_parallel-letter-frequency,True,4,33644,429,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_cpp_spiral-matrix,True,2,22767,352,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_cpp_sublist,True,3,48893,685,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_go_beer-song,True,6,91265,1055,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_go_hexadecimal,True,5,95554,1225,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_go_palindrome-products,True,3,62763,667,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_go_robot-simulator,False,,531720,5896,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_go_trinary,True,5,41325,338,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_java_connect,True,3,104437,1039,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_java_hangman,True,2,98743,1438,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_java_rest-api,True,6,200821,2332,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_java_satellite,True,4,79169,823,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_java_state-of-tic-tac-toe,True,1,132323,1075,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_javascript_forth,False,,221454,2342,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_javascript_go-counting,True,2,64034,858,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_javascript_grade-school,True,3,108057,763,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_javascript_house,True,3,81034,630,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_javascript_list-ops,True,5,168958,1789,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_javascript_promises,True,4,76515,1024,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_javascript_queen-attack,True,3,53570,632,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_javascript_rational-numbers,True,3,91648,797,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_javascript_react,False,,370524,2018,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_python_dot-dsl,True,5,104277,1027,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_python_go-counting,True,4,89854,1213,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_python_phone-number,True,2,56569,419,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_rust_dot-dsl,False,,125259,1185,0.0
+Inkling alone (xhigh),ud-20261205T084812Z,polyglot_rust_macros,True,2,62659,565,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_cpp_all-your-base,False,,104109,954,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_cpp_bank-account,True,2,47672,492,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_cpp_meetup,False,,107951,895,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_cpp_parallel-letter-frequency,True,3,35628,341,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_cpp_spiral-matrix,True,3,33193,277,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_cpp_sublist,True,3,32494,272,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_go_beer-song,True,2,53153,361,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_go_hexadecimal,True,6,99598,825,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_go_palindrome-products,True,4,57803,562,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_go_robot-simulator,False,,155875,1272,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_go_trinary,True,5,76546,593,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_java_connect,True,4,138577,1270,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_java_hangman,True,3,87292,992,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_java_rest-api,True,3,94955,782,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_java_satellite,True,6,150795,1220,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_java_state-of-tic-tac-toe,True,2,105859,1569,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_javascript_forth,False,,146575,1385,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_javascript_go-counting,True,3,93162,860,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_javascript_grade-school,True,2,40726,305,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_javascript_house,True,3,63579,607,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_javascript_list-ops,True,5,172948,1346,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_javascript_promises,True,4,66622,710,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_javascript_queen-attack,True,2,57409,466,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_javascript_rational-numbers,True,3,142128,1107,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_javascript_react,True,5,177775,1112,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_python_dot-dsl,True,5,100695,768,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_python_go-counting,True,5,80912,741,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_python_phone-number,True,2,83535,623,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_rust_dot-dsl,False,,154260,1049,0.0
+Inkling alone (xhigh),ud-20261205T195016Z,polyglot_rust_macros,True,2,49409,415,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_cpp_all-your-base,True,6,271570,2370,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_cpp_bank-account,True,3,68299,773,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_cpp_meetup,True,4,109530,891,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_cpp_parallel-letter-frequency,True,3,28992,254,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_cpp_spiral-matrix,True,2,33952,327,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_cpp_sublist,True,2,34318,300,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_go_beer-song,True,3,89133,665,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_go_hexadecimal,False,,210088,1844,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_go_palindrome-products,True,3,45359,352,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_go_robot-simulator,False,,212140,1677,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_go_trinary,True,4,79954,740,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_java_connect,True,3,92020,796,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_java_hangman,False,,50485,7635,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_java_rest-api,True,3,66699,576,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_java_satellite,True,4,74795,678,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_java_state-of-tic-tac-toe,True,4,87961,809,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_javascript_forth,False,,155793,1549,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_javascript_go-counting,True,2,27921,222,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_javascript_grade-school,True,3,45446,465,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_javascript_house,True,2,44571,366,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_javascript_list-ops,True,6,217585,1663,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_javascript_promises,True,4,74032,694,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_javascript_queen-attack,True,3,41229,355,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_javascript_rational-numbers,True,3,97185,811,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_javascript_react,False,,169448,1349,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_python_dot-dsl,True,5,101065,753,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_python_go-counting,True,6,89197,967,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_python_phone-number,True,2,52010,486,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_rust_dot-dsl,True,6,123244,915,0.0
+Inkling alone (xhigh),ud-20261205T223532Z,polyglot_rust_macros,False,,398862,2201,0.0
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_cpp_all-your-base,True,2,62877,553,0.1784
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_cpp_bank-account,True,1,32650,416,0.1525
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_cpp_meetup,True,3,116339,1055,0.1032
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_cpp_parallel-letter-frequency,True,2,33094,400,0.2192
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_cpp_spiral-matrix,True,1,35609,368,0.2271
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_cpp_sublist,True,1,26300,308,0.2026
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_go_beer-song,True,2,29056,389,0.1517
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_go_hexadecimal,True,6,68085,1087,0.1885
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_go_palindrome-products,True,3,53383,697,0.1306
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_go_robot-simulator,False,,179232,4040,0.2968
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_go_trinary,True,1,55709,454,0.139
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_java_connect,True,1,61909,495,0.0794
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_java_hangman,True,6,70028,771,0.0917
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_java_rest-api,True,3,54054,599,0.0884
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_java_satellite,True,2,74054,807,0.1399
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_java_state-of-tic-tac-toe,True,1,72307,605,0.0977
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_javascript_forth,True,4,85500,1063,0.0748
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_javascript_go-counting,True,3,65696,1005,0.1395
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_javascript_grade-school,True,3,76916,615,0.0779
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_javascript_house,True,1,34801,271,0.0738
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_javascript_list-ops,True,1,51939,528,0.2023
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_javascript_promises,True,4,59921,790,0.0785
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_javascript_queen-attack,True,2,51130,541,0.0818
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_javascript_rational-numbers,True,2,122851,1014,0.0934
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_javascript_react,True,2,90745,702,0.1226
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_python_dot-dsl,True,2,34616,464,0.0919
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_python_go-counting,True,4,116959,1368,0.0737
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_python_phone-number,True,2,46311,342,0.0889
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_rust_dot-dsl,True,6,136485,1053,0.0907
+Inkling + Claude (high),ud-20261206T212030Z,polyglot_rust_macros,True,2,48275,488,0.0795
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_cpp_all-your-base,True,2,40193,313,0.0851
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_cpp_bank-account,True,2,35595,374,0.176
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_cpp_meetup,True,5,109765,926,0.1012
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_cpp_parallel-letter-frequency,True,2,27398,276,0.1052
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_cpp_spiral-matrix,True,1,22263,229,0.1622
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_cpp_sublist,True,3,59155,501,0.1612
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_go_beer-song,True,3,66277,495,0.0831
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_go_hexadecimal,True,3,82137,738,0.2048
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_go_palindrome-products,True,3,51481,442,0.0737
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_go_robot-simulator,True,3,158068,1345,0.2611
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_go_trinary,True,5,28490,267,0.0783
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_java_connect,True,1,87069,734,0.0885
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_java_hangman,True,2,71532,669,0.1058
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_java_rest-api,True,3,74521,607,0.0933
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_java_satellite,True,2,65806,513,0.1523
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_java_state-of-tic-tac-toe,True,1,65053,542,0.0787
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_javascript_forth,True,4,72065,646,0.0734
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_javascript_go-counting,True,2,75822,607,0.1329
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_javascript_grade-school,True,2,35311,301,0.1252
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_javascript_house,True,1,63888,471,0.0799
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_javascript_list-ops,True,2,87230,754,0.133
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_javascript_promises,True,4,58773,572,0.0837
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_javascript_queen-attack,True,2,35223,325,0.0832
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_javascript_rational-numbers,True,2,80992,606,0.0918
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_javascript_react,True,2,79467,548,0.0754
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_python_dot-dsl,True,3,66507,562,0.1547
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_python_go-counting,True,1,56918,568,0.1433
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_python_phone-number,True,2,48121,377,0.0781
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_rust_dot-dsl,True,3,109754,748,0.0923
+Inkling + Claude (high),ud-20261206T224336Z,polyglot_rust_macros,False,,13501,124,0.0884
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_cpp_all-your-base,True,2,30828,267,0.1507
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_cpp_bank-account,True,1,40157,347,0.164
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_cpp_meetup,True,5,73424,614,0.2392
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_cpp_parallel-letter-frequency,True,2,66310,475,0.1779
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_cpp_spiral-matrix,True,4,77915,591,0.0962
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_cpp_sublist,True,3,32352,252,0.17
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_go_beer-song,True,2,32130,219,0.084
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_go_hexadecimal,True,1,49894,493,0.1209
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_go_palindrome-products,True,4,39808,308,0.1192
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_go_robot-simulator,False,,127443,2264,0.3603
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_go_trinary,True,1,64283,491,0.1156
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_java_connect,True,1,60896,699,0.1823
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_java_hangman,True,2,49198,446,0.1586
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_java_rest-api,True,3,128261,1098,0.1031
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_java_satellite,True,3,41612,354,0.0977
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_java_state-of-tic-tac-toe,True,1,75320,668,0.0964
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_javascript_forth,True,5,82184,726,0.1581
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_javascript_go-counting,True,1,39001,356,0.2751
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_javascript_grade-school,True,3,43270,357,0.075
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_javascript_house,True,1,50314,338,0.0823
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_javascript_list-ops,True,3,61031,574,0.1903
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_javascript_promises,True,3,70242,650,0.0803
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_javascript_queen-attack,True,2,35762,268,0.0834
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_javascript_rational-numbers,True,3,119128,876,0.0932
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_javascript_react,True,4,134489,829,0.168
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_python_dot-dsl,True,2,45019,403,0.1643
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_python_go-counting,True,3,55135,430,0.0769
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_python_phone-number,True,2,23648,233,0.0764
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_rust_dot-dsl,False,,121584,796,0.0931
+Inkling + Claude (high),ud-20261206T234125Z,polyglot_rust_macros,False,,39914,285,0.1264
+27B alone (xhigh),ud-20261205T014632Z,polyglot_cpp_all-your-base,True,4,184725,1357,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_cpp_bank-account,True,3,81752,865,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_cpp_meetup,True,4,208620,2714,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_cpp_parallel-letter-frequency,True,4,50854,518,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_cpp_spiral-matrix,True,3,103756,968,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_cpp_sublist,True,3,99773,891,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_go_beer-song,True,3,75245,509,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_go_hexadecimal,True,4,116053,1212,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_go_palindrome-products,True,3,43242,302,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_go_robot-simulator,False,,170499,2423,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_go_trinary,True,2,52571,462,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_java_connect,True,3,78855,934,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_java_hangman,True,4,179606,1993,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_java_rest-api,True,4,192031,1939,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_java_satellite,True,2,63222,585,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_java_state-of-tic-tac-toe,True,2,57837,556,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_javascript_forth,True,4,142460,1454,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_javascript_go-counting,True,3,57101,449,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_javascript_grade-school,True,2,38019,281,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_javascript_house,True,3,33904,377,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_javascript_list-ops,True,3,107693,1189,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_javascript_promises,True,3,83861,868,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_javascript_queen-attack,True,3,41044,312,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_javascript_rational-numbers,True,3,141385,1298,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_javascript_react,True,6,89878,698,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_python_dot-dsl,True,3,93229,755,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_python_go-counting,True,3,52369,392,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_python_phone-number,True,2,49639,507,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_rust_dot-dsl,False,,234610,2267,0.0
+27B alone (xhigh),ud-20261205T014632Z,polyglot_rust_macros,True,2,58690,580,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_cpp_all-your-base,True,3,272460,1762,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_cpp_bank-account,True,3,103029,1024,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_cpp_meetup,True,4,123243,1017,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_cpp_parallel-letter-frequency,True,3,45317,463,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_cpp_spiral-matrix,True,3,33523,339,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_cpp_sublist,True,2,35722,449,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_go_beer-song,True,3,47711,318,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_go_hexadecimal,True,5,147447,1279,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_go_palindrome-products,True,2,22442,146,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_go_robot-simulator,False,,579712,5908,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_go_trinary,True,3,39388,286,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_java_connect,True,2,102759,1179,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_java_hangman,True,5,97997,857,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_java_rest-api,True,3,168532,1630,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_java_satellite,True,2,55391,484,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_java_state-of-tic-tac-toe,True,2,55478,518,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_javascript_forth,True,2,68309,708,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_javascript_go-counting,True,3,60437,521,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_javascript_grade-school,True,2,27899,236,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_javascript_house,True,2,36820,564,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_javascript_list-ops,True,2,45863,475,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_javascript_promises,True,3,84126,865,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_javascript_queen-attack,True,2,29499,239,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_javascript_rational-numbers,True,2,95599,821,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_javascript_react,True,4,94091,832,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_python_dot-dsl,True,3,64127,525,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_python_go-counting,True,3,68565,521,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_python_phone-number,True,2,60924,490,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_rust_dot-dsl,True,6,191907,2247,0.0
+27B alone (xhigh),ud-20261206T012215Z,polyglot_rust_macros,True,4,100919,883,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_cpp_all-your-base,True,4,108195,1017,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_cpp_bank-account,True,3,56595,508,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_cpp_meetup,True,6,86734,739,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_cpp_parallel-letter-frequency,True,2,33550,354,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_cpp_spiral-matrix,True,3,39760,478,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_cpp_sublist,True,2,54209,365,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_go_beer-song,True,3,40132,295,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_go_hexadecimal,True,5,118617,1011,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_go_palindrome-products,True,2,36530,343,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_go_robot-simulator,False,,259630,2912,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_go_trinary,True,3,73082,590,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_java_connect,True,3,125912,1179,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_java_hangman,True,3,208523,2175,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_java_rest-api,True,3,133170,1315,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_java_satellite,True,2,44833,491,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_java_state-of-tic-tac-toe,True,1,56617,729,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_javascript_forth,True,4,148573,1832,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_javascript_go-counting,True,2,43142,374,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_javascript_grade-school,True,2,42822,362,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_javascript_house,True,3,53021,470,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_javascript_list-ops,True,3,95790,1050,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_javascript_promises,True,3,74974,603,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_javascript_queen-attack,True,3,142311,1306,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_javascript_rational-numbers,True,3,160653,1827,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_javascript_react,True,4,129524,964,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_python_dot-dsl,True,4,107467,968,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_python_go-counting,True,3,29859,148,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_python_phone-number,True,2,26618,145,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_rust_dot-dsl,True,5,207232,2714,0.0
+27B alone (xhigh),ud-20261206T030052Z,polyglot_rust_macros,True,2,63457,611,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_cpp_all-your-base,True,4,47263,308,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_cpp_bank-account,True,5,93110,1659,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_cpp_meetup,True,3,107330,794,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_cpp_parallel-letter-frequency,True,2,52891,434,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_cpp_spiral-matrix,True,3,24368,133,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_cpp_sublist,True,2,45607,300,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_go_beer-song,False,,60847,293,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_go_hexadecimal,True,5,144358,1553,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_go_palindrome-products,True,3,55124,640,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_go_robot-simulator,False,,203071,2049,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_go_trinary,True,4,56747,673,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_java_connect,True,3,85127,844,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_java_hangman,True,4,125014,1144,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_java_rest-api,True,3,105130,883,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_java_satellite,True,3,71918,800,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_java_state-of-tic-tac-toe,True,2,56803,521,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_javascript_forth,True,4,141346,1773,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_javascript_go-counting,True,3,141741,1638,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_javascript_grade-school,True,1,21303,154,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_javascript_house,True,3,30781,237,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_javascript_list-ops,True,3,63692,605,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_javascript_promises,True,3,70829,606,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_javascript_queen-attack,True,2,87320,631,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_javascript_rational-numbers,True,2,93354,722,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_javascript_react,True,3,73569,701,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_python_dot-dsl,True,4,73867,548,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_python_go-counting,True,4,62773,497,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_python_phone-number,True,2,39026,254,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_rust_dot-dsl,True,4,123101,1148,0.0
+27B alone (medium),ud-20261206T044225Z,polyglot_rust_macros,True,4,117043,938,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_cpp_all-your-base,True,4,83532,707,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_cpp_bank-account,True,3,32268,229,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_cpp_meetup,False,,235264,1950,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_cpp_parallel-letter-frequency,True,2,101799,789,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_cpp_spiral-matrix,True,2,15757,92,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_cpp_sublist,True,2,20495,107,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_go_beer-song,True,3,45739,332,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_go_hexadecimal,True,5,128495,1133,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_go_palindrome-products,True,3,77729,712,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_go_robot-simulator,False,,284190,3147,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_go_trinary,True,4,26298,176,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_java_connect,False,,129420,1454,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_java_hangman,False,,117813,1185,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_java_rest-api,True,3,109184,940,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_java_satellite,True,3,94435,803,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_java_state-of-tic-tac-toe,True,1,57369,673,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_javascript_forth,True,3,145455,1548,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_javascript_go-counting,True,3,108070,986,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_javascript_grade-school,True,2,63114,430,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_javascript_house,True,3,100915,865,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_javascript_list-ops,True,2,53117,592,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_javascript_promises,True,4,50897,413,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_javascript_queen-attack,True,2,41668,382,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_javascript_rational-numbers,True,2,55362,426,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_javascript_react,True,5,129051,1431,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_python_dot-dsl,True,5,123011,1216,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_python_go-counting,True,5,107351,705,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_python_phone-number,True,2,44482,370,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_rust_dot-dsl,True,4,109150,813,0.0
+27B alone (medium),ud-20261206T060556Z,polyglot_rust_macros,True,4,81235,554,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_cpp_all-your-base,True,5,86025,828,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_cpp_bank-account,True,4,97181,1161,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_cpp_meetup,True,6,114364,790,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_cpp_parallel-letter-frequency,True,3,42633,344,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_cpp_spiral-matrix,True,3,24456,136,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_cpp_sublist,True,5,92426,812,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_go_beer-song,True,1,23054,127,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_go_hexadecimal,True,5,137020,1115,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_go_palindrome-products,True,3,54738,497,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_go_robot-simulator,False,,174194,2096,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_go_trinary,True,3,52834,275,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_java_connect,True,2,71455,941,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_java_hangman,False,,200741,2190,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_java_rest-api,True,3,82904,846,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_java_satellite,True,3,93303,780,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_java_state-of-tic-tac-toe,True,2,92766,951,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_javascript_forth,True,5,113337,1081,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_javascript_go-counting,True,2,84364,590,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_javascript_grade-school,True,3,32977,219,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_javascript_house,True,2,38101,343,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_javascript_list-ops,True,2,47190,393,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_javascript_promises,True,3,57857,442,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_javascript_queen-attack,True,3,110569,1019,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_javascript_rational-numbers,True,3,92006,820,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_javascript_react,True,3,66625,624,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_python_dot-dsl,True,4,88738,874,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_python_go-counting,True,4,84124,492,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_python_phone-number,True,2,24853,197,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_rust_dot-dsl,True,4,94985,678,0.0
+27B alone (medium),ud-20261206T074418Z,polyglot_rust_macros,True,4,106311,1016,0.0
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_cpp_all-your-base,True,2,49540,407,0.0754
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_cpp_bank-account,True,1,48184,706,0.1618
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_cpp_meetup,True,4,203007,2167,0.1122
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_cpp_parallel-letter-frequency,True,1,82478,981,0.2815
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_cpp_spiral-matrix,True,2,46126,407,0.1029
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_cpp_sublist,True,2,92760,846,0.0856
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_go_beer-song,True,3,109636,775,0.0879
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_go_hexadecimal,True,2,79953,822,0.1768
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_go_palindrome-products,True,3,80287,634,0.0846
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_go_robot-simulator,False,,248082,3115,0.1632
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_go_trinary,True,1,85095,676,0.1314
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_java_connect,True,2,81948,730,0.0846
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_java_hangman,True,3,68847,689,0.1062
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_java_rest-api,True,3,160497,1375,0.0918
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_java_satellite,True,2,116418,1010,0.0959
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_java_state-of-tic-tac-toe,True,1,58096,786,0.0917
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_javascript_forth,True,4,122294,1673,0.1684
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_javascript_go-counting,True,1,107792,850,0.1612
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_javascript_grade-school,True,2,59731,517,0.0675
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_javascript_house,True,2,48292,390,0.0727
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_javascript_list-ops,True,2,68601,661,0.0822
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_javascript_promises,True,4,113136,1037,0.0935
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_javascript_queen-attack,True,2,41529,335,0.079
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_javascript_rational-numbers,True,2,105727,1133,0.2221
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_javascript_react,True,2,132661,1138,0.1809
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_python_dot-dsl,True,3,173467,1414,0.1549
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_python_go-counting,True,4,70442,629,0.0783
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_python_phone-number,True,2,43383,283,0.0916
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_rust_dot-dsl,True,4,146846,1278,0.0861
+27B + Claude (xhigh),ud-20261207T215753Z,polyglot_rust_macros,True,2,175821,1179,0.0844
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_cpp_all-your-base,True,5,121194,1120,0.0821
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_cpp_bank-account,True,2,130050,1280,0.21
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_cpp_meetup,True,4,210435,2779,0.5052
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_cpp_parallel-letter-frequency,True,2,74795,808,0.17
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_cpp_spiral-matrix,True,2,35351,300,0.0883
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_cpp_sublist,True,4,100994,993,0.0975
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_go_beer-song,True,3,42095,257,0.0836
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_go_hexadecimal,True,4,135191,1149,0.1596
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_go_palindrome-products,True,2,71135,646,0.085
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_go_robot-simulator,True,3,158174,2350,0.3146
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_go_trinary,True,1,49849,311,0.1295
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_java_connect,True,1,61635,847,0.163
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_java_hangman,True,2,97375,1285,0.1785
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_java_rest-api,True,3,103690,1018,0.2118
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_java_satellite,True,3,89002,829,0.1593
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_java_state-of-tic-tac-toe,True,1,41822,378,0.0873
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_javascript_forth,True,2,76064,731,0.0808
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_javascript_go-counting,True,3,88556,793,0.0762
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_javascript_grade-school,True,2,42640,349,0.0882
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_javascript_house,True,1,25571,218,0.0786
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_javascript_list-ops,True,2,75193,710,0.0798
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_javascript_promises,True,3,87890,1092,0.1436
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_javascript_queen-attack,True,2,59786,545,0.0815
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_javascript_rational-numbers,True,2,128022,1221,0.0879
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_javascript_react,True,1,92688,921,0.0825
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_python_dot-dsl,True,4,113324,1106,0.1846
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_python_go-counting,True,3,81171,702,0.0802
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_python_phone-number,True,2,68648,607,0.0954
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_rust_dot-dsl,True,4,90894,756,0.0861
+27B + Claude (xhigh),ud-20261207T234515Z,polyglot_rust_macros,True,2,91653,627,0.0915
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_cpp_all-your-base,True,3,68029,525,0.0791
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_cpp_bank-account,True,3,125828,1243,0.0717
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_cpp_meetup,True,4,157618,1420,0.0942
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_cpp_parallel-letter-frequency,True,2,72152,843,0.2144
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_cpp_spiral-matrix,True,1,33726,458,0.0824
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_cpp_sublist,True,2,47656,404,0.0916
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_go_beer-song,True,3,74633,535,0.0767
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_go_hexadecimal,True,4,77841,760,0.0796
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_go_palindrome-products,True,3,107127,870,0.0843
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_go_robot-simulator,False,,189094,2347,0.2188
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_go_trinary,True,1,49615,481,0.1331
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_java_connect,True,1,84845,657,0.0712
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_java_hangman,True,3,174779,1927,0.2647
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_java_rest-api,True,3,113857,1062,0.0957
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_java_satellite,True,1,45935,458,0.0861
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_java_state-of-tic-tac-toe,True,2,75008,753,0.148
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_javascript_forth,True,3,102625,1156,0.1478
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_javascript_go-counting,True,3,79763,747,0.0786
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_javascript_grade-school,True,3,238643,1944,0.3559
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_javascript_house,True,1,31451,257,0.0777
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_javascript_list-ops,True,1,77758,939,0.0805
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_javascript_promises,True,3,77600,699,0.0858
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_javascript_queen-attack,True,2,47431,458,0.0732
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_javascript_rational-numbers,True,1,111194,1092,0.0965
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_javascript_react,True,3,94692,943,0.1447
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_python_dot-dsl,True,3,132395,1226,0.0844
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_python_go-counting,True,3,142198,1354,0.1539
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_python_phone-number,True,2,77725,600,0.147
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_rust_dot-dsl,True,3,124868,1256,0.0883
+27B + Claude (xhigh),ud-20261208T012212Z,polyglot_rust_macros,True,2,73312,541,0.0801

@@ -1,3 +1,7 @@
+[tool.ruff]
+# Upstream vLLM source kept byte-identical for the hard-30 recipe; not linted here.
+extend-exclude = ["bench/hard30/recipes/*/build/overlay"]
+
 [tool.ruff.lint]
 # Pinned explicitly (ruff's defaults change between releases, and CI pins ruff too).
 select = ["E4", "E7", "E9", "F"]
