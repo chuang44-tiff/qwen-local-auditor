@@ -2241,7 +2241,7 @@ if [ -n "$TIMEOUT" ]; then
     [ -n "$_c" ] || continue
     [ "$_c" = none ] && break
     command -v "$_c" >/dev/null 2>&1 || continue
-    "$_c" --version 2>/dev/null | grep -qE 'GNU coreutils|uutils' || continue
+    grep -qE 'GNU coreutils|uutils' < <("$_c" --version 2>/dev/null) || continue
     TIMEOUT_BIN="$_c"
     break
   done
@@ -2759,7 +2759,7 @@ if [ "$TEST_MODE" -eq 1 ]; then
   # --restricted is what makes the fence independent of the user's and the repo's
   # Claude settings (it ignores their settings files and confines the file tools
   # to the working directories). An older claude without it cannot be fenced.
-  "$CLAUDE_BIN" --help 2>/dev/null | grep -q -- '--restricted' \
+  grep -q -- '--restricted' < <("$CLAUDE_BIN" --help 2>/dev/null) \
     || { die "--test needs a Claude Code with --restricted; upgrade claude"; exit $QA_USAGE; }
   TEST_REPO="${TEST_REPO:-$PWD}"
   # The fence is invisible to the model: without this it burns turns on cat,
@@ -2801,7 +2801,7 @@ probe_step_aside() {
 if [ "$PROBING" -eq 1 ]; then
   # --restricted keeps the fence independent of the user's and the project's settings
   # files and confines the file tools to the working directories -- here the sandbox.
-  if ! "$CLAUDE_BIN" --help 2>/dev/null | grep -q -- '--restricted'; then
+  if ! grep -q -- '--restricted' < <("$CLAUDE_BIN" --help 2>/dev/null); then
     if probe_is_implied; then
       probe_step_aside "this claude has no --restricted"
     else
@@ -3204,7 +3204,7 @@ for m in models:
       printf '%s\n' "$ids" | sed 's/^/  /' >&2
       return $QA_PREFLIGHT
     fi
-  elif ! printf '%s\n' "$ids" | grep -qxF -- "$MODEL"; then
+  elif ! grep -qxF -- "$MODEL" <<< "$ids"; then
     if [ "$AUTO_MODEL" -eq 1 ] && [ "$n" -eq 1 ]; then
       MODEL="$ids"
       note "--auto-model: using '$MODEL' (the only model served at $BASE)"

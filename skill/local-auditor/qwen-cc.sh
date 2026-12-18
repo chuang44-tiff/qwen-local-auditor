@@ -110,7 +110,7 @@ session_exists() {
   # Exact name only: tmux ALSO matches a plain -t argument by prefix, so identity is
   # settled against the real list. Every later target is exact too: "=NAME:" for the
   # session and its options, the recorded pane id for keys and captures.
-  tmux list-sessions -F '#S' 2>/dev/null | grep -qxF -- "$1"
+  grep -qxF -- "$1" < <(tmux list-sessions -F '#S' 2>/dev/null)
 }
 
 # A session this script made (or one the user tagged as such by hand).
