@@ -1201,13 +1201,6 @@ MSG_ARGS=()
 # messaging dispatch's own refusal, at its exit code.
 case "${1:-}" in
   --team|--team-clean)
-    # The launcher's platform test (cygpath exists only under Git Bash/MSYS), on
-    # --team only: the build itself is POSIX, while --team-clean just removes a
-    # directory and is the cli's own to answer anywhere.
-    if [ "$1" = --team ] && command -v cygpath >/dev/null 2>&1; then
-      die "\`--team\` is not supported on Windows yet"
-      exit $QA_USAGE
-    fi
     if ! resolve_py; then
       die "no working Python 3.8+ found (tried \$QWEN_PYTHON, python3, python): $QA_SELF $1"
       die "talks to lib/team_main.py. Set QWEN_PYTHON, or put one in $QA_CONFIG."
@@ -1239,6 +1232,10 @@ case "${1:-}" in
     fi
     QA_TEAM_AGENT="$(native_path "$SKILL_DIR/qwen-agent.sh")"
     export QA_TEAM_AGENT
+    # Windows runs no .sh by its shebang: the cli puts THIS bash in front of the
+    # script (not a PATH lookup, which can find WSL's System32 bash.exe first).
+    QA_TEAM_BASH="$(native_path "$BASH")"
+    export QA_TEAM_BASH
     QA_CONFIG="$(native_path "$QA_CONFIG")"
     export QA_CONFIG
     # The messaging dispatch's pattern: MSYS conversion off, the skill dir on

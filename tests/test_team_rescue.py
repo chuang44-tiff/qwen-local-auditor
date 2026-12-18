@@ -15,7 +15,7 @@ import pytest
 
 from lib.team import loop, plan, rescue
 from test_team_debug import _CODER, _debugger, _PLAIN
-from test_team_loop import _make, nt_skip
+from test_team_loop import _make
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 
@@ -45,6 +45,12 @@ def claude(tmp_path, monkeypatch):
     fake = tmp_path / "claude-bin"
     fake.write_text(FAKE_CLAUDE, encoding="utf-8")
     fake.chmod(0o755)
+    if os.name == "nt":
+        # Windows runs no script by its shebang; a .cmd is what which() finds there,
+        # as it finds the real claude.cmd.
+        shim = tmp_path / "claude-bin.cmd"
+        shim.write_text('@"%s" "%s" %%*\r\n' % (sys.executable, fake), encoding="utf-8")
+        fake = shim
     (d / "reply.txt").write_text("1. Make the api module export ALPHA.\n", encoding="utf-8")
     monkeypatch.setenv("FAKE_CLAUDE_DIR", str(d))
     monkeypatch.setenv("QWEN_ADVISOR_CLAUDE", str(fake))
@@ -119,7 +125,6 @@ def test_parse_empty_is_empty_guidance():
 
 
 # ------------------------------------------------------------------- loop wiring
-@nt_skip
 def test_guidance_reaches_the_coder_and_one_rescue_per_part(tmp_path, monkeypatch, claude):
     run, root, _repo, fake = _go(tmp_path, monkeypatch)
     assert run.build() == "parts stopped"
@@ -134,7 +139,6 @@ def test_guidance_reaches_the_coder_and_one_rescue_per_part(tmp_path, monkeypatc
     assert rec["call"] == "rescue"
 
 
-@nt_skip
 def test_recut_stops_part_only(tmp_path, monkeypatch, claude):
     (claude / "reply.txt").write_text("The parts overlap.\nRECUT: api and ui share a module\n")
     run, _root, _repo, _fake = _go(tmp_path, monkeypatch)
@@ -145,7 +149,6 @@ def test_recut_stops_part_only(tmp_path, monkeypatch, claude):
     assert run.parts["ui"].ready and not run.stop_reason
 
 
-@nt_skip
 def test_rescue_off_by_default(tmp_path, monkeypatch, claude):
     run, _root, _repo, _fake = _go(tmp_path, monkeypatch, rescue="")
     run.build()
@@ -153,7 +156,6 @@ def test_rescue_off_by_default(tmp_path, monkeypatch, claude):
     assert not run.parts["api"].rescued and _inputs(claude) == []
 
 
-@nt_skip
 def test_run_wide_cap_zero_calls(tmp_path, monkeypatch, claude):
     run, _root, _repo, _fake = _go(tmp_path, monkeypatch, rescue_cap=1)
     run._rescue_used = 1                                # the run's cap is already spent
@@ -161,7 +163,6 @@ def test_run_wide_cap_zero_calls(tmp_path, monkeypatch, claude):
     assert run.parts["api"].stopped == "debug episodes api" and _inputs(claude) == []
 
 
-@nt_skip
 def test_unavailable_claude_stops_the_part(tmp_path, monkeypatch, claude):
     monkeypatch.setenv("QWEN_ADVISOR_CLAUDE", "/nonexistent/claude")
     run, _root, _repo, _fake = _go(tmp_path, monkeypatch)
@@ -170,7 +171,6 @@ def test_unavailable_claude_stops_the_part(tmp_path, monkeypatch, claude):
     assert st.stopped == "debug episodes api" and st.busy == ""
 
 
-@nt_skip
 def test_rescue_uses_no_seat(tmp_path, monkeypatch, claude):
     (claude / "gate").write_text("x")
     run, _root, _repo, _fake = _go(tmp_path, monkeypatch)
@@ -192,7 +192,6 @@ def test_rescue_uses_no_seat(tmp_path, monkeypatch, claude):
     assert run.parts["api"].busy == ""
 
 
-@nt_skip
 def test_no_qwen_thinking_reaches_claude(tmp_path, monkeypatch, claude):
     dbg = _debugger(
         "        return 0, ('DIAGNOSIS: <thinking>SECRETONE</thinking> the logic is wrong\\n'\n"
@@ -207,7 +206,6 @@ def test_no_qwen_thinking_reaches_claude(tmp_path, monkeypatch, claude):
         assert bad not in sent[0]
 
 
-@nt_skip
 def test_interrupt_kills_rescue_process(tmp_path, monkeypatch, claude):
     (claude / "hang").write_text("x")
     run, _root, _repo, _fake = _go(tmp_path, monkeypatch)
@@ -251,7 +249,6 @@ _SH_PY = ('#!/usr/bin/env bash\n'
           '} > "$FAKE_RECORD"\n')
 
 
-@pytest.mark.skipif(os.name == "nt", reason="POSIX launcher routing")
 def test_team_block_exports_the_claude_config(tmp_path):
     from test_cli import posix, record
     from test_cli import run
@@ -274,7 +271,6 @@ def test_team_block_exports_the_claude_config(tmp_path):
     assert env["QWEN_ADVISOR_TOOLS"] == "<unset>"
 
 
-@pytest.mark.skipif(os.name == "nt", reason="POSIX launcher routing")
 def test_team_block_claude_vars_only_with_roles(tmp_path):
     """M3: a plain --team run neither validates nor exports the Claude variables."""
     from test_cli import posix, record
@@ -296,7 +292,6 @@ def test_team_block_claude_vars_only_with_roles(tmp_path):
     assert r.returncode == 2 and "QWEN_ADVISOR_TIMEOUT" in r.stderr
 
 
-@nt_skip
 def test_recut_reason_in_state_is_one_capped_line(tmp_path, monkeypatch, claude):
     """M8: the re-cut text reaches state.json as one line of at most 200 characters."""
     run, _root, _repo, _fake = _go(tmp_path, monkeypatch)

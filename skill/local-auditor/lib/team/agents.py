@@ -37,9 +37,12 @@ import time
 from dataclasses import dataclass
 
 from lib.builders.history import transcript_dir
-from lib.swarm import STOP_GRACE, _kill_group, _term_group
+from lib.swarm import STOP_GRACE, _term_group
+from lib.testrun import _kill_group  # the whole tree on Windows too (taskkill /T)
 from lib.swarm_engine import fences
 from lib.watch_hook import ctx_from_transcript
+
+WINDOWS_STOP_GRACE = 2     # seconds a stopped child gets on Windows before the tree kill
 
 ROLES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "roles")
 
@@ -280,12 +283,17 @@ class Launcher:
 
     def stop_all(self) -> None:
         """SIGTERM every live child's group, wait STOP_GRACE seconds in total for
-        them, SIGKILL what is left -- then the group once more, POSIX: a grandchild
+        them (WINDOWS_STOP_GRACE on Windows, where no SIGTERM exists), SIGKILL
+        what is left -- then the group once more, POSIX: a grandchild
         that outlived its leader must not survive the stop either."""
         self._stopping.set()
         with self._lock:
             live = list(self._live)
-        deadline = time.time() + STOP_GRACE
+        # Windows has no SIGTERM to send (_term_group is a no-op there): a child that
+        # got the console's Ctrl-C is already winding down and needs only moments; one
+        # stopped by the run itself (budget, wall time) would never end on its own.
+        grace = STOP_GRACE if os.name == "posix" else WINDOWS_STOP_GRACE
+        deadline = time.time() + grace
         try:
             for p in live:
                 _term_group(p)

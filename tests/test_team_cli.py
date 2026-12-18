@@ -32,12 +32,6 @@ from team_fixtures import fake_env, tiny_repo
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 
-# --team is refused on Windows unless --goal is given (lib/team/cli.py): every test
-# that runs the command on a PLAN file is checked past that refusal and cannot
-# pass there -- the parse/knob/goal/clean tests keep running.
-nt_skip = pytest.mark.skipif(os.name == "nt",
-                             reason="--team builds on Linux and macOS only")
-
 PY = sys.executable.replace("\\", "/")
 TEST_CMD = "%s -m pytest -q" % PY
 DONE_CHECK = ('- [ ] {pid} done -- check: cmd python3 -c "import pathlib,sys; '
@@ -183,14 +177,12 @@ def test_knob_precedence():
     assert (knobs.judge_timeout, knobs.turn_timeout) == (90, 7200)
 
 
-@nt_skip
 def test_seats_range(tmp_path, monkeypatch):
     repo, _fake, plan_file, _cache = _setup(tmp_path, monkeypatch)
     assert cli.main(_team_argv(repo, plan_file, "--seats", "1")) == 2
     assert cli.main(_team_argv(repo, plan_file, "--seats", "6")) == 2
 
 
-@nt_skip
 def test_refused_flags(tmp_path, monkeypatch):
     repo, _fake, plan_file, _cache = _setup(tmp_path, monkeypatch)
     assert cli.main(_team_argv(repo, plan_file, "--allow-dirty")) == 2
@@ -226,7 +218,6 @@ def test_exit_code_mapping():
 
 
 # ------------------------------------------------------------------ usage edges
-@nt_skip
 def test_usage_errors(tmp_path, monkeypatch):
     assert cli.main([]) == 2
     assert cli.main(["--team"]) == 2                       # no PLAN, no --goal
@@ -250,7 +241,6 @@ def test_usage_errors(tmp_path, monkeypatch):
     assert cli.main(_team_argv(repo, tmp_path)) == 2        # plan path is a directory
 
 
-@nt_skip
 def test_bad_config_value_names_variable(tmp_path, monkeypatch, capsys):
     repo, _fake, plan_file, _cache = _setup(tmp_path, monkeypatch)
     monkeypatch.setenv("QWEN_TEAM_MAX_ROUNDS", "abc")
@@ -287,14 +277,12 @@ def test_run_root_collision(tmp_path, monkeypatch):
 
 
 # ------------------------------------------------------------- dirty tree, locks
-@nt_skip
 def test_dirty_tree_refused(tmp_path, monkeypatch):
     repo, _fake, plan_file, _cache = _setup(tmp_path, monkeypatch)
     (repo / "junk.txt").write_text("uncommitted\n", encoding="utf-8")
     assert cli.main(_team_argv(repo, plan_file)) == 13
 
 
-@nt_skip
 def test_locked_by_until_done(tmp_path, monkeypatch, capsys):
     repo, _fake, plan_file, _cache = _setup(tmp_path, monkeypatch)
     lock = _lock_dir(repo)
@@ -304,7 +292,6 @@ def test_locked_by_until_done(tmp_path, monkeypatch, capsys):
     assert os.path.isdir(lock)                       # not ours to remove
 
 
-@nt_skip
 def test_lock_released_after_run(tmp_path, monkeypatch):
     # the tag carries a space: every derived path (cache, repo, plan, root) does too
     repo, _fake, plan_file, _cache = _setup(
@@ -314,7 +301,6 @@ def test_lock_released_after_run(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------- preflight, planner, cleanup
-@nt_skip
 def test_preflight_rejects_missing_test_cmd(tmp_path, monkeypatch):
     repo, fake, plan_file, _cache = _setup(
         tmp_path, monkeypatch, txt=plan_text(test_cmd="nonexistent-cmd-xyz"))
@@ -406,7 +392,6 @@ def test_team_clean_refuses_escapes(tmp_path, monkeypatch):
     assert not deep.exists()
 
 
-@nt_skip
 def test_dead_run_notice(tmp_path, monkeypatch, capsys):
     repo, _fake, plan_file, cache = _setup(
         tmp_path, monkeypatch, txt=plan_text(test_cmd="nonexistent-cmd-xyz"))
@@ -478,7 +463,6 @@ def test_interrupt_keeps_clones_and_releases_lock(tmp_path):
     assert not os.path.exists(_lock_dir(repo))
 
 
-@nt_skip
 def test_end_to_end_pass(tmp_path, monkeypatch, capsys):
     repo, fake, plan_file, cache = _setup(
         tmp_path, monkeypatch,
@@ -509,7 +493,6 @@ def test_end_to_end_pass(tmp_path, monkeypatch, capsys):
     assert "team-judge" in roles                    # round 1 failed: the judge ran
 
 
-@nt_skip
 def test_cli_prints_partial_ref(tmp_path, monkeypatch, capsys):
     # a build stop keeps its work on <run id>-partial: the command prints it as a
     # partial ref -- never as the verified "ref: ..." line -- before the report line,
@@ -535,7 +518,6 @@ def test_cli_prints_partial_ref(tmp_path, monkeypatch, capsys):
 
 
 # ------------------------------------------------------------ judge timeout range
-@nt_skip
 def test_judge_timeout_zero_refused(tmp_path, monkeypatch, capsys):
     # 0 is not "off" for the judge: it would reach the child as --timeout 0 and
     # every judge turn would die at launch, so the command refuses it up front.
@@ -561,7 +543,6 @@ def test_judge_timeout_zero_refused(tmp_path, monkeypatch, capsys):
     assert cli.resolve_knobs(parsed, {}).judge_timeout == 1
 
 
-@nt_skip
 def test_judge_timeout_zero_config_refused(tmp_path, monkeypatch, capsys):
     repo, _fake, plan_file, cache = _setup(tmp_path, monkeypatch)
     monkeypatch.setenv("QWEN_TEAM_JUDGE_TIMEOUT", "0")
@@ -655,3 +636,18 @@ def test_exit_code_roles_stops_are_11():
 def test_rescue_without_roles_is_a_usage_error():
     with pytest.raises(cli.CliError):
         cli.parse_args(["--team", "p.md", "--rescue", "opus"])
+
+
+def test_native_path_takes_git_bash_spellings():
+    # the launcher passes argv verbatim: on Windows a typed /c/x reaches the cli as is
+    if os.name != "nt":
+        for p in ("/c/work/plan.md", "/tmp/x", "plan.md"):
+            assert cli.native_path(p) == p
+        return
+    assert cli.native_path("/c/work/plan.md").replace("\\", "/").lower() == \
+        "c:/work/plan.md"
+    assert cli.native_path("plan.md") == "plan.md"
+    assert cli.native_path("C:\\work\\plan.md") == "C:\\work\\plan.md"
+    args = cli.parse_args(["--team", "/d/r/plan.md", "-C", "/d/r"])
+    assert args.plan.replace("\\", "/").lower() == "d:/r/plan.md"
+    assert args.repo_dir.replace("\\", "/").lower().rstrip("/") == "d:/r"

@@ -13,7 +13,7 @@ import time
 import pytest
 
 from lib.team import agents, judge, loop
-from test_team_loop import _HEAD, _make, nt_skip
+from test_team_loop import _HEAD, _make
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 
@@ -105,7 +105,6 @@ def types_part():
 
 
 # ------------------------------------------------------------------- loop wiring
-@nt_skip
 def test_episode_runs_two_debuggers_parallel(tmp_path, monkeypatch):
     both = _debugger(
         "        (d / 'dbg-start-1').write_text('x')\n"
@@ -127,7 +126,6 @@ def test_episode_runs_two_debuggers_parallel(tmp_path, monkeypatch):
     assert run.parts["api"].episodes == 1
 
 
-@nt_skip
 def test_d2_has_no_candidate_dir_and_no_edit_grant(tmp_path, monkeypatch):
     run, root, _repo, fake = _go(tmp_path, monkeypatch, debug_episodes=1)
     run.build()
@@ -146,7 +144,6 @@ def test_d2_has_no_candidate_dir_and_no_edit_grant(tmp_path, monkeypatch):
     assert not list((root / "judge-cand").glob("api-*-d2"))
 
 
-@nt_skip
 def test_admission_in_worker_and_capped(tmp_path, monkeypatch):
     cands = _debugger(
         "        p = pathlib.Path(m_cand.group(1))\n"
@@ -175,7 +172,6 @@ def test_admission_in_worker_and_capped(tmp_path, monkeypatch):
     assert any(cap == 1 for _n, cap in seen)
 
 
-@nt_skip
 def test_diagnoses_scrubbed(tmp_path, monkeypatch):
     dbg = _debugger(
         "        return 0, ('DIAGNOSIS: <thinking>SECRETONE</thinking> the logic is wrong\\n'\n"
@@ -198,7 +194,6 @@ def answer(prompt, resumed):
                for d in run.parts["api"].diagnoses)
 
 
-@nt_skip
 def test_episode_cap_stops_part(tmp_path, monkeypatch):
     run, root, _repo, fake = _go(tmp_path, monkeypatch, debug_episodes=2, max_rounds=12)
     assert run.build() == "parts stopped"
@@ -219,7 +214,6 @@ def test_episode_cap_stops_part(tmp_path, monkeypatch):
     assert (fake / "coder-calls-api").read_text() == "6"
 
 
-@nt_skip
 def test_strikes_once_per_round(tmp_path, monkeypatch):
     run, _root, _repo, fake = _go(tmp_path, monkeypatch, debug_episodes=1)
     run.build()
@@ -230,7 +224,6 @@ def test_strikes_once_per_round(tmp_path, monkeypatch):
     assert run.parts["api"].strikes == {"api.1": len(judges)}
 
 
-@nt_skip
 def test_interrupt_during_debug_episode(tmp_path, monkeypatch):
     hang = _debugger(
         "        (d / 'dbg-hang-1').write_text('x')\n"
@@ -257,7 +250,6 @@ def test_interrupt_during_debug_episode(tmp_path, monkeypatch):
     assert calls == []                      # no admission after an interrupt
 
 
-@nt_skip
 def test_debug_prompt_names_admitted_test_ids(tmp_path, monkeypatch):
     """Spec 5.4: the next coder prompt carries the newly admitted tests."""
     cands = _debugger(
@@ -275,7 +267,6 @@ def test_debug_prompt_names_admitted_test_ids(tmp_path, monkeypatch):
     assert ids[0] not in " ".join(t for _a, t in run.debug_runs[0]["diagnoses"])
 
 
-@nt_skip
 def test_diagnoses_drop_stray_reasoning_tags(tmp_path, monkeypatch):
     """M1: a closing tag with no opener takes everything before it out of a debugger
     diagnosis and out of the roles judge diagnosis."""

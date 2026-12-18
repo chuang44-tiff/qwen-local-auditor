@@ -15,7 +15,7 @@ import pytest
 from lib.swarm_engine import fences
 from lib.team import agents, audit, finish, loop
 from team_fixtures import two_part_plan
-from test_team_loop import _HEAD, _make, nt_skip
+from test_team_loop import _HEAD, _make
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 
@@ -60,7 +60,6 @@ def test_prompt_carries_the_inputs():
 
 
 # -------------------------------------------------------------------------- argv
-@pytest.mark.skipif(os.name == "nt", reason="--team builds on Linux and macOS only")
 def test_auditor_argv_is_read_only(tmp_path):
     L = agents.Launcher([sys.executable, "-c", "pass"], str(tmp_path / "root"),
                         str(tmp_path / "repo"), 600, 900)
@@ -127,7 +126,6 @@ def _knobs(**kw):
     return loop.Knobs(roles=True, **kw)
 
 
-@nt_skip
 def test_audit_cap_accepts_over_audit(tmp_path, monkeypatch):
     run, _root, _repo, fake = _make(
         tmp_path, monkeypatch, knobs=_knobs(audit_cap=2, max_rounds=8),
@@ -144,7 +142,6 @@ def test_audit_cap_accepts_over_audit(tmp_path, monkeypatch):
     assert "hard-coded" in (fake / "prompt-api-2").read_text()
 
 
-@nt_skip
 def test_failing_round_does_not_reset_rejections(tmp_path, monkeypatch):
     # round 1 passes -> findings; round 2 fails its checks; round 3 passes
     coder = _CODER.replace(
@@ -170,7 +167,6 @@ def test_failing_round_does_not_reset_rejections(tmp_path, monkeypatch):
     assert (fake / "audit-calls-api").read_text() == "3"
 
 
-@nt_skip
 def test_signoff_with_held_request_reopens(tmp_path, monkeypatch):
     fired = []
 
@@ -189,7 +185,6 @@ def test_signoff_with_held_request_reopens(tmp_path, monkeypatch):
     assert run.parts["api"].requests == []
 
 
-@nt_skip
 def test_audit_cap_zero_skips_auditor(tmp_path, monkeypatch):
     run, _root, _repo, fake = _make(
         tmp_path, monkeypatch, knobs=_knobs(audit_cap=0),
@@ -199,7 +194,6 @@ def test_audit_cap_zero_skips_auditor(tmp_path, monkeypatch):
     assert not (fake / "audit-calls-ui").exists()
 
 
-@nt_skip
 def test_auditor_never_overlaps_coder(tmp_path, monkeypatch):
     run, _root, _repo, fake = _make(
         tmp_path, monkeypatch, knobs=_knobs(audit_cap=2),
@@ -209,7 +203,6 @@ def test_auditor_never_overlaps_coder(tmp_path, monkeypatch):
     assert lines and set(lines[1::2]) == {"0"}
 
 
-@nt_skip
 def test_auditor_skipped_on_malformed_reply_goes_green(tmp_path, monkeypatch):
     run, _root, _repo, _fake = _make(
         tmp_path, monkeypatch, knobs=_knobs(),
@@ -231,7 +224,6 @@ def _state(root):
     return json.loads((pathlib.Path(root) / "state.json").read_text(encoding="utf-8"))
 
 
-@nt_skip
 def test_state_json_roles_fields_only_in_roles(tmp_path, monkeypatch):
     run, root, _repo, _fake = _make(
         tmp_path, monkeypatch, knobs=_knobs(audit_cap=2, max_rounds=8),
@@ -267,7 +259,6 @@ _SKIPPED = _auditor('''    return 0, "not a verdict"
 ''')
 
 
-@nt_skip
 def test_state_json_audit_skipped_is_distinct(tmp_path, monkeypatch):
     run, root, _repo, _fake = _make(
         tmp_path, monkeypatch, knobs=_knobs(),
@@ -278,7 +269,6 @@ def test_state_json_audit_skipped_is_distinct(tmp_path, monkeypatch):
     assert api["accepted_over_audit"] == 0
 
 
-@nt_skip
 def test_report_roles_section(tmp_path, monkeypatch):
     run, _root, _repo, _fake = _make(
         tmp_path, monkeypatch, knobs=_knobs(audit_cap=2, max_rounds=8),
@@ -304,7 +294,6 @@ def test_report_roles_section(tmp_path, monkeypatch):
     assert "hid" not in text and "<thinking>" not in text
 
 
-@nt_skip
 def test_report_has_no_roles_section_without_roles(tmp_path, monkeypatch):
     run, _root, _repo, _fake = _make(
         tmp_path, monkeypatch, tag="plain", knobs=loop.Knobs(),
@@ -314,7 +303,6 @@ def test_report_has_no_roles_section_without_roles(tmp_path, monkeypatch):
     assert "## Roles" not in pathlib.Path(report).read_text(encoding="utf-8")
 
 
-@nt_skip
 def test_dead_auditor_session_retried_fresh(tmp_path, monkeypatch):
     """I3: a resume that fails (rc 2) retires the auditor session and retries once
     fresh; the retry's verdict stands."""

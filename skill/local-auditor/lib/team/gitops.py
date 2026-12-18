@@ -30,7 +30,6 @@ from __future__ import annotations
 
 import contextlib
 import os
-import shutil
 import subprocess
 from dataclasses import dataclass
 
@@ -202,12 +201,21 @@ def _inside(root: str, target: str) -> bool:
     return target == root or target.startswith(root + os.sep)
 
 
+def rmtree(path: str) -> None:
+    """Remove a directory tree, read-only files included (git objects on Windows),
+    and raise OSError when anything is left: sandbox._rmtree swallows per-file errors,
+    and a delete that silently failed must still reach the report's cleanup errors."""
+    sandbox._rmtree(path)
+    if os.path.lexists(path):
+        raise OSError("could not remove %s (a file in it may be open)" % path)
+
+
 def _clear(full: str) -> None:
     """Take one path out of the working tree without ever following a symlink."""
     if os.path.islink(full) or os.path.isfile(full):
         os.unlink(full)
     elif os.path.isdir(full):
-        shutil.rmtree(full)
+        rmtree(full)
 
 
 def _restore(git: Git, clone: str, before_entries: dict, path: str) -> None:
@@ -228,11 +236,24 @@ def _restore(git: Git, clone: str, before_entries: dict, path: str) -> None:
         os.makedirs(parent, exist_ok=True)
     data = git.blob(clone, sha)
     if mode == "120000":
-        os.symlink(os.fsdecode(data), full)
+        _write_link(data, full)
         return
     with open(full, "wb") as fh:
         fh.write(data)
     os.chmod(full, 0o755 if mode == "100755" else 0o644)
+
+
+def _write_link(data: bytes, full: str) -> None:
+    """A mode-120000 entry: a symlink -- or, on Windows without the symlink privilege
+    (no Developer Mode, not elevated), a plain file holding the link text, which is
+    what Git for Windows itself checks out there (core.symlinks=false)."""
+    try:
+        os.symlink(os.fsdecode(data), full)
+    except OSError:
+        if os.name != "nt":
+            raise
+        with open(full, "wb") as fh:
+            fh.write(data)
 
 
 def _identical(full: str, mode: str, data: bytes) -> bool:
@@ -240,14 +261,21 @@ def _identical(full: str, mode: str, data: bytes) -> bool:
     leaf compares as a symlink (its target text against the blob bytes), anything
     else as a plain file -- never a symlink, never through one -- with the same bytes
     and the same exec bit. A match means the copy has nothing to change there."""
+    nt = os.name == "nt"
     if mode == "120000":
-        return os.path.islink(full) and os.fsencode(os.readlink(full)) == data
+        if os.path.islink(full):
+            return os.fsencode(os.readlink(full)) == data
+        if not nt:
+            return False
+        # Windows: _write_link's fallback -- a plain file holding the link text
     if os.path.islink(full) or not os.path.isfile(full):
         return False
     try:
         with open(full, "rb") as fh:
             if fh.read() != data:
                 return False
+        if nt or mode == "120000":        # Windows files carry no exec bit to compare
+            return True
         return (os.stat(full).st_mode & 0o755) == (0o755 if mode == "100755"
                                                    else 0o644)
     except OSError:
@@ -336,7 +364,7 @@ def hand_over_from_tree(git: Git, src_clone: str, tree_sha: str, dst_clone: str,
         if parent:
             os.makedirs(parent, exist_ok=True)
         if mode == "120000":
-            os.symlink(os.fsdecode(data), full)
+            _write_link(data, full)
         else:
             with open(full, "wb") as fh:
                 fh.write(data)

@@ -527,10 +527,15 @@ def _write_json(path, obj):
 
 
 def _alive(pid):
-    """True unless this machine can say the pid is gone. os.kill(pid, 0); off POSIX, or
-    on an error other than ProcessLookupError (no permission, an exotic platform), the
+    """True unless this machine can say the pid is gone. os.kill(pid, 0) on POSIX;
+    OpenProcess on Windows (os.kill(pid, 0) would TERMINATE it there). On any error
+    other than a definite "no such process" (no permission, an exotic platform), the
     process counts as alive: a watcher must not call a live run killed."""
-    if os.name != "posix" or not isinstance(pid, int) or pid <= 0:
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        return True
+    if os.name == "nt":
+        return _alive_nt(pid)
+    if os.name != "posix":
         return True
     try:
         os.kill(pid, 0)
@@ -539,6 +544,33 @@ def _alive(pid):
     except (OSError, OverflowError):            # a tampered pid no kill can even take
         return True                             # (OverflowError is not an OSError)
     return True
+
+
+def _alive_nt(pid):
+    """Windows: gone only when OpenProcess answers ERROR_INVALID_PARAMETER (no such
+    pid) or the process has an exit code; access denied and anything else is alive."""
+    if pid > 0x7FFFFFFF:
+        return True
+    try:
+        import ctypes
+        from ctypes import wintypes
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.OpenProcess.restype = wintypes.HANDLE
+        k.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        k.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+        k.CloseHandle.argtypes = (wintypes.HANDLE,)
+        h = k.OpenProcess(0x1000, False, pid)          # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return ctypes.get_last_error() != 87       # ERROR_INVALID_PARAMETER: no pid
+        try:
+            code = wintypes.DWORD()
+            if not k.GetExitCodeProcess(h, ctypes.byref(code)):
+                return True
+            return code.value == 259                   # STILL_ACTIVE
+        finally:
+            k.CloseHandle(h)
+    except Exception:                                  # no ctypes, a locked-down host
+        return True
 
 
 # ---------------------------------------------------------------- registry

@@ -533,14 +533,51 @@ def _head_mtime_ns(new_dir, name):
         return None
 
 
+CLAIM_MARK_STALE = 30      # seconds: a claim marker older than this outlived its claimer
+
+
+def _rename_claim_nt(src, dst, claimed_dir, name) -> bool:
+    """Windows: the claim's rename, serialized. os.replace there is a
+    REPLACE_EXISTING move, and even os.rename (which refuses an existing
+    destination) is not enough: it renames through a handle opened on the source
+    path, so a racer that opened new/<name> just before the winner's move renames
+    the moved file onto its own name -- and both "win". An exclusive-create marker
+    claimed/.<name>.claiming admits one renamer at a time; whoever comes after
+    finds the source gone (FileNotFoundError: lost). False when another claimer
+    holds the marker; a marker older than CLAIM_MARK_STALE is a crashed claimer's
+    and is cleared once."""
+    mark = os.path.join(claimed_dir, ".%s.claiming" % name)
+    for _attempt in (1, 2):
+        try:
+            fd = os.open(mark, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            try:
+                stale = time.time() - os.stat(mark).st_mtime > CLAIM_MARK_STALE
+            except OSError:
+                stale = False
+            if not stale:
+                return False
+            with contextlib.suppress(OSError):
+                os.unlink(mark)
+            continue
+        os.close(fd)
+        try:
+            os.rename(src, dst)
+        finally:
+            with contextlib.suppress(OSError):
+                os.unlink(mark)
+        return True
+    return False
+
+
 def claim_oldest(run_dir):
     """Claim the oldest pending ask by rename across the two queues (spec 11.3):
     the round asks ``<n>.md`` queue in numeric order and the question asks
     ``q<n>.md`` queue in their own numeric order, and the head with the older
     file mtime (st_mtime_ns) claims first -- a tie goes to the round ask. The
     rename is os.replace asks/new/<name> into asks/claimed/ -- on Windows
-    os.rename, which refuses an existing destination where os.replace (a
-    REPLACE_EXISTING move) would let two racing listeners both claim one ask.
+    _rename_claim_nt, an os.rename serialized by an exclusive marker (two
+    racing listeners there could otherwise both claim one ask).
     The claimed path comes back absolute (a relative run_dir still yields an
     openable one). A head that vanished or whose claim destination is already
     taken (the race against another claimer) moves on to the next candidate; a
@@ -580,10 +617,10 @@ def claim_oldest(run_dir):
         dst = os.path.join(claimed_dir, name)
         try:
             if os.name == "nt":
-                os.rename(src, dst)               # refuses an existing dst: on
-            else:                                 # Windows os.replace is a
-                os.replace(src, dst)              # REPLACE_EXISTING move, and
-                                                  # both racers would "win"
+                if not _rename_claim_nt(src, dst, claimed_dir, name):
+                    continue                      # another claimer holds this one
+            else:
+                os.replace(src, dst)
         except (FileNotFoundError, FileExistsError):
             continue                              # lost the race: try the next one
         except OSError:

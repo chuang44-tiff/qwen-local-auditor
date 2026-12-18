@@ -46,13 +46,12 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 
 from lib import checks, taskfile, testrun
 from lib.team import gitops, judge, stack, sync
 from lib.team import plan as _plan_rules
 
-_WORD = re.compile(r"[\w.+\-~/]+")
+_WORD = re.compile(r"[\w.+\-~/\\]+")
 _THINK_SPAN = re.compile(r"<thinking>.*?</thinking>", re.S)
 _HEADING_MARK = re.compile(r"^[ \t]*#{1,6}[ \t]*", re.M)
 _FENCE_LINE = re.compile(r"^[ \t]*`{3,}[^\n]*$", re.M)
@@ -177,18 +176,16 @@ def map_owner(plan, failing_id: str, output: str, roots: tuple = ()) -> set:
         return set()
     if head != "all" or not tail.isdigit():
         return set()
-    prefixes = []
-    for r in roots:
-        r = str(r)
-        if r:
-            prefixes.append(r.rstrip("/\\") + os.sep)
+    prefixes = sorted({f for r in roots if str(r) for f in _root_forms(str(r))},
+                      key=len, reverse=True)
+    fold = (lambda x: x.lower()) if os.name == "nt" else (lambda x: x)
     owners = set()
     for tok in _WORD.findall(output or ""):
-        if "/" not in tok:
+        t = tok.replace("\\", "/")         # a Windows path reads as its / form
+        if "/" not in t:
             continue
-        t = tok
         for pre in prefixes:
-            if t.startswith(pre):
+            if fold(t).startswith(fold(pre)):
                 t = t[len(pre):]
                 break
         if t.startswith("/") or t.startswith("\\"):
@@ -199,6 +196,19 @@ def map_owner(plan, failing_id: str, output: str, roots: tuple = ()) -> set:
         if owner:
             owners.add(owner)
     return owners
+
+
+def _root_forms(root: str) -> list:
+    """The spellings a root can take in tool output, each with a trailing "/": the
+    path in / form and, for a Windows drive path (C:\\x or C:/x), the drive-less
+    /x the token regex leaves after the colon and the Git Bash /c/x."""
+    r = root.replace("\\", "/").rstrip("/")
+    forms = {r}
+    m = re.match(r"^([A-Za-z]):(/.*)$", r)
+    if m:
+        forms.add(m.group(2))
+        forms.add("/" + m.group(1).lower() + m.group(2))
+    return [f + "/" for f in forms if f]
 
 
 # ------------------------------------------------------------------------ integrate
@@ -670,7 +680,7 @@ class Manifest:
             if os.path.islink(full):
                 os.unlink(full)
             elif os.path.isdir(full):
-                shutil.rmtree(full)
+                gitops.rmtree(full)
             elif os.path.lexists(full):
                 os.remove(full)
         except Exception as exc:

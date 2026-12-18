@@ -27,13 +27,6 @@ from team_fixtures import fake_env, odd_names_supported, tiny_repo_with
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 
-# --team is refused on Windows unless --goal is given (lib/team/cli.py): every test
-# here that builds a run (run.build, _build_and_finish) spawns agent children over
-# POSIX-shaped clones and cannot pass there. The pure report/summary tests keep
-# running.
-nt_skip = pytest.mark.skipif(os.name == "nt",
-                             reason="--team builds on Linux and macOS only")
-
 PY = sys.executable.replace("\\", "/")
 TEST_CMD = "%s -m pytest -q" % PY
 DONE_CHECK = ('- [ ] {pid} done -- check: cmd python3 -c "import pathlib,sys; '
@@ -273,7 +266,6 @@ def _build_and_finish(run):
 
 
 # ------------------------------------------------------------------------- the pass
-@nt_skip
 def test_pass_publishes_ref_and_cleans(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -301,7 +293,6 @@ def test_pass_publishes_ref_and_cleans(tmp_path, monkeypatch):
     assert (root / "parts" / "api" / "judge").is_dir()          # the judge turn's dir
 
 
-@nt_skip
 def test_judge_tests_separate_commit(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -318,7 +309,6 @@ def test_judge_tests_separate_commit(tmp_path, monkeypatch):
 
 
 # ------------------------------------------------------------------ integrate: repairs
-@nt_skip
 def test_integration_failure_maps_to_one_owner_and_repairs(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -332,7 +322,6 @@ def test_integration_failure_maps_to_one_owner_and_repairs(tmp_path, monkeypatch
     assert rep["part"] == "api" and rep["failing"] == ["all.1"] and rep["commit"]
 
 
-@nt_skip
 def test_unmappable_failure_stops(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -347,7 +336,6 @@ def test_unmappable_failure_stops(tmp_path, monkeypatch):
     assert (root / "clones" / "api").is_dir() and (root / "clones" / "ui").is_dir()
 
 
-@nt_skip
 def test_repair_cap_stop(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -361,7 +349,6 @@ def test_repair_cap_stop(tmp_path, monkeypatch):
     assert (root / "clones" / "api").is_dir()
 
 
-@nt_skip
 def test_merge_conflict_stops_loudly(tmp_path, monkeypatch):
     def raiser(*args, **kwargs):
         raise gitops.MergeConflict("api: src/x")
@@ -377,7 +364,6 @@ def test_merge_conflict_stops_loudly(tmp_path, monkeypatch):
     assert (root / "clones" / "api").is_dir() and (root / "clones" / "ui").is_dir()
 
 
-@nt_skip
 def test_checks_modifying_source_fail_publish(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -390,7 +376,6 @@ def test_checks_modifying_source_fail_publish(tmp_path, monkeypatch):
     assert ref == ""
 
 
-@nt_skip
 def test_failed_run_keeps_everything(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -408,7 +393,6 @@ def test_failed_run_keeps_everything(tmp_path, monkeypatch):
 
 
 # -------------------------------------------------------------- owner mapping rules
-@nt_skip
 def test_map_owner_rules():
     p = plan.parse_plan(plan_text())
     assert finish.map_owner(p, "api.1", "anything") == {"api"}
@@ -429,6 +413,12 @@ def test_map_owner_rules():
     assert finish.map_owner(p, "all.1", "missing /nope/src/api/ dir") == set()
     # https-like text: the part after the colon is absolute and ignored
     assert finish.map_owner(p, "all.1", "see https://x.example/src/api/a.py") == set()
+    # Windows spellings of a root: native, / form and Git Bash's /c/ form
+    for out in ('File "C:\\r\\scratch\\src\\api\\a.py", line 3',
+                'C:/r/scratch/src/api/a.py:3: AssertionError',
+                '/c/r/scratch/src/api/a.py:3'):
+        assert finish.map_owner(p, "all.1", out, roots=("C:\\r\\scratch",)) == {"api"}, out
+    assert finish.map_owner(p, "all.1", 'File "src\\ui\\b.py"') == {"ui"}
 
 
 # ---------------------------------------------------------------------- the manifest
@@ -477,7 +467,6 @@ def test_manifest_refuses_outside_root(tmp_path):
 
 
 # ------------------------------------------------------------------------ the report
-@nt_skip
 def test_report_has_stop_line_and_no_thinking(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -517,7 +506,6 @@ _JUDGE_LINE = re.compile(r"^- api judge (\d+): ?(.*?) \(reply: parts/api/judge/"
                          r"(\d+)/reply\.md\)$")
 
 
-@nt_skip
 def test_report_judge_line_is_one_line(tmp_path, monkeypatch):
     # defect 2: the judge's whole reply (its own ## headings, its fenced blocks) must
     # never be pasted into the report -- one line per judge run, and its admission
@@ -662,7 +650,6 @@ def test_edge_report_survives_an_unencodable_diagnosis(tmp_path):
     assert cli._report_says_pass(str(root)) is True
 
 
-@nt_skip
 def test_pass_removes_judge_cand(tmp_path, monkeypatch):
     # the candidate dir is spent work: the pass takes it away with the clones
     run, root, repo, fake = _make(
@@ -680,7 +667,6 @@ def test_pass_removes_judge_cand(tmp_path, monkeypatch):
     assert (root / "parts" / "api").is_dir()             # the records stay, as before
 
 
-@nt_skip
 def test_cleanup_error_after_publish_keeps_pass(tmp_path, monkeypatch):
     real_rmtree = shutil.rmtree
 
@@ -708,7 +694,6 @@ def test_cleanup_error_after_publish_keeps_pass(tmp_path, monkeypatch):
 ALWAYS_CHECK = '- [ ] always ok -- check: cmd python3 -c "pass"'
 
 
-@nt_skip
 def test_all_parts_empty_commits_still_passes(tmp_path, monkeypatch):
     # no coder writes anything: both commits are empty and the merge is the base
     run, root, repo, fake = _make(
@@ -724,7 +709,6 @@ def test_all_parts_empty_commits_still_passes(tmp_path, monkeypatch):
     assert not (root / "tmp").exists() and report.exists()
 
 
-@nt_skip
 def test_interrupted_integration_marks_kept_clones(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -743,7 +727,6 @@ def test_interrupted_integration_marks_kept_clones(tmp_path, monkeypatch):
     assert "unverified" in text and str(root / "clones" / "api") in text
 
 
-@nt_skip
 def test_setup_failed_in_scratch_stops(tmp_path, monkeypatch):
     # a setup that succeeds in the part clones but fails in the scratch clone:
     # integrate's own setup step must say so and keep everything
@@ -759,7 +742,6 @@ def test_setup_failed_in_scratch_stops(tmp_path, monkeypatch):
     assert (root / "clones" / "api").is_dir()
 
 
-@nt_skip
 def test_budget_stop_in_integrate(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -773,7 +755,6 @@ def test_budget_stop_in_integrate(tmp_path, monkeypatch):
     assert not getattr(run, "repairs", [])         # before any repair was tried
 
 
-@nt_skip
 def test_no_owner_failure_stops(tmp_path, monkeypatch):
     nobody = ('import sys\n'
               'sys.stdout.write(\'cannot read tools/nobody.py: File "tools/nobody.py"'
@@ -804,7 +785,6 @@ class _Clock:
         return value
 
 
-@nt_skip
 def test_wall_time_stop_after_first_repair(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -823,7 +803,6 @@ def test_wall_time_stop_after_first_repair(tmp_path, monkeypatch):
 # a stop that published no verified ref keeps its work: the merged code, one empty
 # marker commit naming the failing checks, under <run id>-partial -- while the
 # outcome, the stop line and the exit code stay exactly the stop's own.
-@nt_skip
 def test_build_stop_publishes_partial_ref(tmp_path, monkeypatch):
     # one part's round cap stops the run: integrate never ran, so finish builds the
     # scratch merge itself -- the ready part's work AND the stopped part's work
@@ -850,7 +829,6 @@ def test_build_stop_publishes_partial_ref(tmp_path, monkeypatch):
         "team: partial result (unverified)\n\nfailing: api.1"
 
 
-@nt_skip
 def test_partial_under_spaced_paths(tmp_path, monkeypatch):
     # the run root and the repository moved onto paths with spaces before finish:
     # every partial step (scratch clone, merge fetches, marker commit, publish) must
@@ -882,7 +860,6 @@ def test_partial_under_spaced_paths(tmp_path, monkeypatch):
         "team: partial result (unverified)\n\nfailing: api.1"
 
 
-@nt_skip
 def test_partial_bad_run_id_degrades_to_note(tmp_path, monkeypatch):
     # a run id git cannot name a ref with (a space, which the CLI's UTC stamp can
     # never produce): the GitError is caught as a report line, the outcome, the ref
@@ -901,7 +878,6 @@ def test_partial_bad_run_id_degrades_to_note(tmp_path, monkeypatch):
     assert "partial result: none (git fetch" in text and "invalid refspec" in text
 
 
-@nt_skip
 def test_no_partial_for_excluded_outcomes(tmp_path, monkeypatch):
     # interrupted, merge-conflict and setup-failed runs publish nothing at all:
     # neither ref kind, and the report stays as plain as it was
@@ -944,7 +920,6 @@ def test_no_partial_for_excluded_outcomes(tmp_path, monkeypatch):
     _nothing_published(root, repo, report)
 
 
-@nt_skip
 def test_partial_merge_conflict_reports_none(tmp_path, monkeypatch):
     # the build stop's OWN merge (integrate never ran) conflicts: no partial, and the
     # report names the conflict while the outcome stays the build stop's
@@ -970,7 +945,6 @@ def test_partial_merge_conflict_reports_none(tmp_path, monkeypatch):
             "cleanly: src/x.py)") in text
 
 
-@nt_skip
 def test_partial_build_stop_runs_setup(tmp_path, monkeypatch):
     # a build stop's scratch merge is set up the way integrate() would have set it
     # up: the plan's setup runs IN the scratch clone, after the merge and before the
@@ -1011,7 +985,6 @@ def test_partial_build_stop_runs_setup(tmp_path, monkeypatch):
     assert "setup ran.txt" not in names                   # the marker stayed empty
 
 
-@nt_skip
 def test_partial_setup_failure_reports_none(tmp_path, monkeypatch):
     # the build stop's own scratch setup fails (the same command succeeds in the part
     # clones during build, keyed on the cwd's name): no partial ref at all, the note
@@ -1038,7 +1011,6 @@ def test_partial_setup_failure_reports_none(tmp_path, monkeypatch):
     assert "partial result: none (setup failed scratch)" in text
 
 
-@nt_skip
 def test_roles_partial_with_failing_scratch_setup_publishes_setup(tmp_path, monkeypatch):
     # roles mode: the scratch Setup fails (it works in the part clones): the stacked
     # code is still published as the -partial, failing ["setup"], checks not run
@@ -1062,7 +1034,6 @@ def test_roles_partial_with_failing_scratch_setup_publishes_setup(tmp_path, monk
     assert _ref_sha(repo, "refs/heads/qla-team/%s-partial" % run_id)
 
 
-@nt_skip
 def test_roles_part_error_ends_run_as_error_with_partial(tmp_path, monkeypatch):
     # R1: one part dies on an error, the other finishes green: the run's outcome is
     # "error api" (exit 8) -- and the finished part's work is still kept as -partial
@@ -1086,7 +1057,6 @@ def test_roles_part_error_ends_run_as_error_with_partial(tmp_path, monkeypatch):
     assert _ref_sha(repo, "refs/heads/qla-team/%s-partial" % run_id)
 
 
-@nt_skip
 def test_partial_setup_cannot_dirty_the_marker(tmp_path, monkeypatch):
     # the scratch setup is the one step that runs with no reset between it and the
     # checks: one that clobbers a tracked file, stages everything and even commits
@@ -1128,7 +1098,6 @@ _COUNTER_SETUP = ('python3 -c "import os, pathlib; '
                   "f.write_text(str((int(f.read_text()) if f.exists() else 0) + 1))\"")
 
 
-@nt_skip
 def test_partial_integrate_kind_runs_no_setup(tmp_path, monkeypatch):
     # the plan setup already ran where it belongs -- per part clone in build() and
     # once in scratch in integrate() -- so an integrate-kind partial must not fire it
@@ -1149,7 +1118,6 @@ def test_partial_integrate_kind_runs_no_setup(tmp_path, monkeypatch):
     assert run.partial_failing == ["all.1"]
 
 
-@nt_skip
 def test_unmapped_integration_failure_publishes_partial(tmp_path, monkeypatch):
     nobody = ('import sys\n'
               'sys.stdout.write(\'cannot read tools/nobody.py: File "tools/nobody.py"'
@@ -1179,7 +1147,6 @@ def test_unmapped_integration_failure_publishes_partial(tmp_path, monkeypatch):
     assert "src/api/done.txt" in names and "src/ui/done.txt" in names
 
 
-@nt_skip
 def test_several_owner_failure_publishes_partial(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -1231,7 +1198,6 @@ def test_partial_message_lines():
         "team: partial result (unverified)\n\nfailing: none"
 
 
-@nt_skip
 def test_no_partial_without_commits(tmp_path, monkeypatch):
     # every part committed nothing: there is no merged code to keep, and the report
     # says no more than "no result branch" (a run with no commits is an exclusion).
@@ -1253,7 +1219,6 @@ def test_no_partial_without_commits(tmp_path, monkeypatch):
     assert not (root / "scratch").exists()      # the partial never built a merge
 
 
-@nt_skip
 def test_partial_marker_ignores_check_staging(tmp_path, monkeypatch):
     # a cmd check that dirties scratch's working tree AND stages files into its
     # index during the partial's one full_checks must not leak its tree into the
@@ -1296,7 +1261,6 @@ _PARITY_SRC = (
     "sys.exit(0 if n % 2 == 0 else 1)\n")
 
 
-@nt_skip
 def test_final_verify_failure_publishes_partial(tmp_path, monkeypatch):
     # integrate is green on its even-numbered check run; publish_result's one final
     # run hits the odd one and refuses the publish; the partial is then the merged
@@ -1326,7 +1290,6 @@ def test_final_verify_failure_publishes_partial(tmp_path, monkeypatch):
         "team: partial result (unverified)\n\nfailing: none"
 
 
-@nt_skip
 def test_partial_publish_error_is_report_only(tmp_path, monkeypatch):
     # a GitError at the partial publish never changes the outcome or the exit code:
     # the report says so. The tag carries a space: every partial path (scratch clone,
@@ -1347,7 +1310,6 @@ def test_partial_publish_error_is_report_only(tmp_path, monkeypatch):
     assert "partial result: none (ref already exists)" in text
 
 
-@nt_skip
 def test_partial_unexpected_error_keeps_outcome(tmp_path, monkeypatch):
     # an exception inside the partial attempt that is NOT a GitError, MergeConflict
     # or OSError (here a RuntimeError from the check set) used to escape and let
@@ -1374,7 +1336,6 @@ def test_partial_unexpected_error_keeps_outcome(tmp_path, monkeypatch):
     assert "partial result: none (kaboom 42)" in text
 
 
-@nt_skip
 def test_partial_edge_errors_never_reach_the_cli(tmp_path, monkeypatch):
     # the widened catch, probed at its edges. An exception with NO text becomes an
     # empty note (the exception text, whatever it is) and the report keeps the plain
@@ -1443,7 +1404,6 @@ def test_partial_edge_errors_never_reach_the_cli(tmp_path, monkeypatch):
     assert run.partial_ref == "" and run.partial_note == ""
 
 
-@nt_skip
 def test_partial_keyboard_interrupt_propagates(tmp_path, monkeypatch):
     # the catch-all in _publish_partial is `except Exception`, not BaseException: a
     # KeyboardInterrupt raised during the partial attempt is not caught as a note,
@@ -1466,7 +1426,6 @@ def test_partial_keyboard_interrupt_propagates(tmp_path, monkeypatch):
     assert not (root / "report.md").exists()       # nothing was written around it
 
 
-@nt_skip
 def test_partial_system_exit_propagates(tmp_path, monkeypatch):
     # the same boundary from the exit side: SystemExit is a BaseException too and
     # the widened catch must not swallow it -- the attempt propagates it and stops
@@ -1485,7 +1444,6 @@ def test_partial_system_exit_propagates(tmp_path, monkeypatch):
     assert run.partial_ref == "" and run.partial_note == ""
 
 
-@nt_skip
 def test_partial_failing_none_marker(tmp_path, monkeypatch):
     # a stop whose merged tree passes every check still gets its work kept, and the
     # marker says "failing: none" instead of listing ids
@@ -1503,7 +1461,6 @@ def test_partial_failing_none_marker(tmp_path, monkeypatch):
     assert "- failing checks: none" in report.read_text(encoding="utf-8")
 
 
-@nt_skip
 def test_pass_publishes_no_partial(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -1520,7 +1477,6 @@ def test_pass_publishes_no_partial(tmp_path, monkeypatch):
     assert "partial" not in report.read_text(encoding="utf-8")
 
 
-@nt_skip
 def test_report_shows_partial_result(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -1540,7 +1496,6 @@ def test_report_shows_partial_result(tmp_path, monkeypatch):
     assert "no result branch" not in "\n".join(lines)
 
 
-@nt_skip
 def test_setup_failed_run_keeps_and_reports(tmp_path, monkeypatch):
     # the root path carries a space: every kept-path (clone, report, manifest)
     # must survive it -- this outcome publishes nothing, so no ref name is built
@@ -1591,7 +1546,6 @@ def _tip_of(run, root):
     return scratch, stack.build(run, scratch)
 
 
-@nt_skip
 def test_stack_one_commit_per_part_in_plan_order(tmp_path, monkeypatch):
     run, root, repo, fake = _roles_run(tmp_path, monkeypatch)
     assert run.build() == "ready"
@@ -1605,7 +1559,6 @@ def test_stack_one_commit_per_part_in_plan_order(tmp_path, monkeypatch):
     assert "src/ui/done.txt" in _git(scratch, "ls-tree", "-r", "--name-only", tip)
 
 
-@nt_skip
 def test_stack_deleted_file_stays_deleted(tmp_path, monkeypatch):
     run, root, repo, fake = _roles_run(tmp_path, monkeypatch, coder=_CODER_DELETES)
     assert run.build() == "ready"
@@ -1632,7 +1585,6 @@ def answer_cwd(prompt, resumed, cwd):
 ''' % (_ODD,)
 
 
-@nt_skip
 def test_stack_keeps_odd_file_names(tmp_path, monkeypatch):
     (tmp_path / "probe").mkdir()
     names = [n for n in _ODD if odd_names_supported(tmp_path / "probe", n.encode())]
@@ -1647,7 +1599,6 @@ def test_stack_keeps_odd_file_names(tmp_path, monkeypatch):
         assert "src/api/" + n in got, n
 
 
-@nt_skip
 def test_setup_runs_after_reset_to_stack(tmp_path, monkeypatch):
     setup = ("python3 -c \"import pathlib; pathlib.Path('saw.txt').write_text("
              "str(pathlib.Path('src/api/done.txt').exists()))\"")
@@ -1660,7 +1611,6 @@ def test_setup_runs_after_reset_to_stack(tmp_path, monkeypatch):
     assert _git(scratch, "rev-parse", "HEAD") == run.final_sha
 
 
-@nt_skip
 def test_full_checks_on_stack_tip(tmp_path, monkeypatch):
     both = ('- [ ] both halves -- check: cmd python3 -c "import pathlib,sys; '
             'sys.exit(0 if pathlib.Path(\'src/api/done.txt\').exists() and '
@@ -1679,7 +1629,6 @@ def test_full_checks_on_stack_tip(tmp_path, monkeypatch):
     assert seen and set(seen) == {run.final_sha}
 
 
-@nt_skip
 def test_partial_stack_skips_part_without_round(tmp_path, monkeypatch):
     run, root, repo, fake = _roles_run(tmp_path, monkeypatch)
     assert run.build() == "ready"
@@ -1694,7 +1643,6 @@ def test_partial_stack_skips_part_without_round(tmp_path, monkeypatch):
     assert "src/api/done.txt" in names and "src/ui/done.txt" not in names
 
 
-@nt_skip
 def test_partial_publishes_dash_partial_exit_11(tmp_path, monkeypatch):
     run, root, repo, fake = _roles_run(
         tmp_path, monkeypatch, coder=_coder_done_at(api_n=99, ui_n=1),
@@ -1711,7 +1659,6 @@ def test_partial_publishes_dash_partial_exit_11(tmp_path, monkeypatch):
     assert run.parts["api"].commit == ""            # the live tree was never committed
 
 
-@nt_skip
 def test_repair_restacks(tmp_path, monkeypatch):
     run, root, repo, fake = _roles_run(
         tmp_path, monkeypatch, coder=_CODER_REPAIR,
@@ -1741,7 +1688,6 @@ def test_repair_restacks(tmp_path, monkeypatch):
                                        run.final_sha)
 
 
-@nt_skip
 def test_non_roles_integrate_still_merges(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -1780,7 +1726,6 @@ _SCRATCH_SETUP_FAILS = (
     '{cond} else 0)"')
 
 
-@nt_skip
 def test_scratch_setup_failure_repairs_manifest_owner(tmp_path, monkeypatch):
     setup = _SCRATCH_SETUP_FAILS.format(
         cond="os.path.exists(\'src/api/requirements.txt\') and "
@@ -1793,10 +1738,9 @@ def test_scratch_setup_failure_repairs_manifest_owner(tmp_path, monkeypatch):
     assert [(r["part"], r["failing"]) for r in run.repairs] == [("api", ["setup"])]
 
 
-@nt_skip
 def test_post_repair_setup_failure_goes_to_repaired_part(tmp_path, monkeypatch):
     setup = _SCRATCH_SETUP_FAILS.format(
-        cond="open(\'src/api/requirements.txt\').read() == \'v2\\\\n\' and "
+        cond="open(\'src/api/requirements.txt\').read().strip() == \'v2\' and "
              "not os.path.exists(\'src/api/fixed2.txt\')")
     run, root, repo, fake = _roles_run(
         tmp_path, monkeypatch, coder=_CODER_MANIFEST,
@@ -1810,7 +1754,6 @@ def test_post_repair_setup_failure_goes_to_repaired_part(tmp_path, monkeypatch):
         ("api", ["all.1"]), ("api", ["setup"])]
 
 
-@nt_skip
 def test_scratch_setup_failure_without_owner_publishes_partial(tmp_path, monkeypatch):
     setup = _SCRATCH_SETUP_FAILS.format(cond="True")
     run, root, repo, fake = _roles_run(
@@ -1829,8 +1772,12 @@ _SHA = re.compile(r"\b[0-9a-f]{40}\b")
 
 
 def _normalised(text, tmp_path):
-    """The one thing that varies between runs: the temp dir and the commit ids."""
-    return _SHA.sub("<SHA>", text.replace(str(tmp_path), "<TMP>"))
+    """The one thing that varies between runs: the temp dir and the commit ids -- and,
+    on Windows, the separators inside a path under the temp dir (the goldens say /)."""
+    text = text.replace(str(tmp_path), "<TMP>")
+    if os.name == "nt":
+        text = re.sub(r"<TMP>[^\s`'\"]*", lambda m: m.group(0).replace("\\", "/"), text)
+    return _SHA.sub("<SHA>", text)
 
 
 def _golden_check(name, state_path, report_path, tmp_path):
@@ -1846,7 +1793,6 @@ def _golden_check(name, state_path, report_path, tmp_path):
         assert text == path.read_text(encoding="utf-8"), fname
 
 
-@nt_skip
 def test_non_roles_state_and_report_unchanged(tmp_path, monkeypatch):
     # a pass and a round-cap stop, byte for byte against what the build team wrote
     # before the role team existed (captured on the commit before it was documented)

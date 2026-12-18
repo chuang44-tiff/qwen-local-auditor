@@ -9,6 +9,7 @@ pinned to the empty dir, so setup never leans on the machine's gitconfig."""
 import os
 import pathlib
 import shutil
+import stat
 import subprocess
 
 import pytest
@@ -804,7 +805,7 @@ def test_hand_over_non_utf8_and_odd_names(tmp_path, git, repo, hooks_dir):
     assert not stray.exists()
 
 
-@pytest.mark.skipif(os.name == "nt", reason="--team builds on Linux and macOS only")
+@pytest.mark.skipif(os.name == "nt", reason="Windows files carry no exec bit")
 def test_hand_over_exec_bit_only_change(tmp_path, git, repo, hooks_dir):
     """Bytes alone are not the entry: a destination file holding the owner's exact
     bytes but missing the snapshot's exec bit IS a change hand_over must make -- and
@@ -1034,3 +1035,39 @@ def test_publish_deletes_ref_when_verify_fails(tmp_path, repo, hooks_dir):
         gitops.publish(git, repo, scratch, "rV", sha)
     assert "qla-team/rV" in str(ei.value)
     assert _git(hooks_dir, repo, "for-each-ref", "refs/heads/qla-team") == ""
+
+
+# ------------------------------------------------------------------ Windows behaviour
+def test_rmtree_clears_read_only_files_and_reports_survivors(tmp_path, monkeypatch):
+    # git's object files are read-only on Windows: plain shutil.rmtree fails there
+    d = tmp_path / "clone" / ".git" / "objects" / "ab"
+    d.mkdir(parents=True)
+    f = d / "cdef"
+    f.write_bytes(b"x")
+    os.chmod(f, stat.S_IREAD)
+    gitops.rmtree(str(tmp_path / "clone"))
+    assert not (tmp_path / "clone").exists()
+    # a delete that leaves something behind is an error, never a silent "removed"
+    (tmp_path / "kept").mkdir()
+    monkeypatch.setattr(gitops.sandbox, "_rmtree", lambda path: None)
+    with pytest.raises(OSError):
+        gitops.rmtree(str(tmp_path / "kept"))
+
+
+def test_symlink_entry_without_the_privilege(tmp_path, monkeypatch):
+    # Windows without Developer Mode cannot create symlinks: the entry is written as
+    # a plain file holding the link text (Git for Windows' core.symlinks=false), and
+    # reads as identical afterwards. POSIX keeps refusing loudly.
+    def no_symlink(*a, **k):
+        raise OSError(1314, "A required privilege is not held by the client")
+    monkeypatch.setattr(os, "symlink", no_symlink)
+    full = str(tmp_path / "link")
+    if os.name != "nt":
+        with pytest.raises(OSError):
+            gitops._write_link(b"target.txt", full)
+        return
+    gitops._write_link(b"target.txt", full)
+    with open(full, "rb") as fh:
+        assert fh.read() == b"target.txt"
+    assert gitops._identical(full, "120000", b"target.txt")
+    assert not gitops._identical(full, "120000", b"other.txt")

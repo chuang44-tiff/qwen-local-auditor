@@ -343,7 +343,13 @@ class Run:
                 return self._results.get(timeout=max(0.1, remaining))
             except queue.Empty:
                 continue
-        return self._results.get()
+        # A timed poll, not a bare get(): on Windows a lock wait with no timeout can
+        # keep Ctrl-C from reaching this (the main) thread until a result arrives.
+        while True:
+            try:
+                return self._results.get(timeout=0.5)
+            except queue.Empty:
+                continue
 
     # ------------------------------------------------------------------- build
     def build(self):

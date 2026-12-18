@@ -11,8 +11,12 @@ qwen-agent --team plan.md -C <repo>     # --team must be the first argument
 
 `--team --goal "TEXT"` has a planner draft a plan and print where it kept it. The team
 sets its own policy: `--allow-dirty`, `-t`/`--toolset`, `-w`, `--test` and `--until-done`
-are refused (exit 2); a dirty tree stops the run (exit 13). Building needs Linux or macOS
-(`--team` refuses on Windows, exit 2); drafting a plan with `--team --goal` works anywhere.
+are refused (exit 2); a dirty tree stops the run (exit 13). Building runs on Linux, macOS
+and Windows (Git Bash). On Windows the Setup and test commands run without a shell, as
+`--until-done`'s do, so put a script behind `bash -c '...'` rather than relying on `&&` or
+`./setup.sh`; symlinks in the tree are written as plain files holding the link text (as
+Git for Windows checks them out without Developer Mode), and an exec-bit-only change does
+not show.
 
 ## The plan file
 

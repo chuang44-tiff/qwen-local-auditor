@@ -291,6 +291,20 @@ def _read_capped(fh, cap=None):
             + tail.decode("utf-8", "replace"))
 
 
+def _resolve_program(argv, env):
+    """On Windows, a bare program name looked up the way a shell would (PATH and
+    PATHEXT): CreateProcess alone finds only NAME.exe, so `npm test` (npm.cmd) or a
+    python3.cmd would not run. A name with a path in it, or one not found, is left
+    for Popen to answer as before. POSIX: unchanged."""
+    if os.name != "nt" or not argv:
+        return argv
+    name = argv[0]
+    if "/" in name or "\\" in name:
+        return argv
+    found = shutil.which(name, path=env.get("PATH"))
+    return [found] + list(argv[1:]) if found else argv
+
+
 def _run(argv, cwd, timeout, label="test"):
     """(returncode or None on timeout, combined output). Kills the whole process group.
 
@@ -298,13 +312,15 @@ def _run(argv, cwd, timeout, label="test"):
     read back bounded (RUN_OUTPUT_CAP), and a grandchild that keeps the pipe open after
     a timeout can no longer stall the read."""
     kw = {"start_new_session": True} if os.name == "posix" else {}
+    env = _child_env()
+    argv = _resolve_program(argv, env)
     # In the worktree root (on disk, next to the worktrees), not $TMPDIR, which may be a
     # RAM-backed tmpfs: a runaway test can only fill the disk before its timeout.
     os.makedirs(worktree_root(), exist_ok=True)
     with tempfile.TemporaryFile(dir=worktree_root()) as out:
         try:
             p = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out,
-                                 stderr=subprocess.STDOUT, env=_child_env(), **kw)
+                                 stderr=subprocess.STDOUT, env=env, **kw)
         except OSError as exc:
             return 127, "cannot run the %s command %r: %s" % (label, argv[0], exc)
         try:
