@@ -285,8 +285,9 @@ def test_sessions_keep_sid_on_timeout(tmp_path):
 # ---------------------------------------------------------------------- launch/stop
 GRANDCHILD = """
 import os, sys, time
-with open(sys.argv[1], "w") as fh:
+with open(sys.argv[1] + ".tmp", "w") as fh:    # atomic: the test reads it on sight
     fh.write(str(os.getpid()))
+os.replace(sys.argv[1] + ".tmp", sys.argv[1])
 time.sleep(60)
 """
 
@@ -344,8 +345,9 @@ time.sleep(60)
 STUBBORN_GRANDCHILD = """
 import os, signal, sys, time
 signal.signal(signal.SIGTERM, signal.SIG_IGN)
-with open(sys.argv[1], "w") as fh:
+with open(sys.argv[1] + ".tmp", "w") as fh:    # atomic: the test reads it on sight
     fh.write(str(os.getpid()))
+os.replace(sys.argv[1] + ".tmp", sys.argv[1])
 time.sleep(60)
 """
 

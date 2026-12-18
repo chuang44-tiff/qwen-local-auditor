@@ -862,8 +862,13 @@ open(cnt, "w").write(str(k))
 rec = {"unit": unit, "k": k, "resume": opt("--resume"),
        "inbox": os.environ.get("QWEN_INBOX"),
        "defer": os.environ.get("QWEN_INBOX_DEFER")}
-with open(os.path.join(d, "%s.%d.json" % (unit, k)), "w") as fh:
+# Atomic handoff, as in the fake above: _su_wait does exists() and then json.loads,
+# so an open("w") file could be read empty before its bytes land (seen on Windows).
+_started = os.path.join(d, "%s.%d.json" % (unit, k))
+_tmp = _started + ".tmp.%d" % os.getpid()
+with open(_tmp, "w") as fh:
     json.dump(rec, fh)
+os.replace(_tmp, _started)
 gate = os.path.join(d, "gate.%s.%d" % (unit, k))
 t0 = time.time()
 while not os.path.exists(gate) and time.time() - t0 < 90:

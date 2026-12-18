@@ -74,8 +74,7 @@ def _do_run_write():
     for rel, content in (step.get("run_write") or {}).items():
         path = os.path.join(rundir, rel)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(content)
+        _atomic_write(path, content)
     if step.get("export_run"):
         with open(os.environ["FAKE_AGENT_RECORD"] + ".run", "a",
                   encoding="utf-8") as fh:
@@ -88,6 +87,15 @@ if step.get("record_env"):
     with open(os.environ["FAKE_AGENT_RECORD"] + ".env", "a", encoding="utf-8") as fh:
         fh.write(json.dumps({name: os.environ.get(name)
                              for name in step["record_env"]}) + "\n")
+
+
+def _atomic_write(path, text):
+    """Write beside `path`, then move it in: a reader polling for the file never
+    sees it empty or half-written (the race the Windows job exposed)."""
+    tmp = "%s.tmp.%d" % (path, os.getpid())
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    os.replace(tmp, path)
 
 
 def _plant_question():
@@ -108,10 +116,11 @@ def _plant_question():
     _mdir = os.environ["QWEN_MSG_DIR"]
     _new = os.path.join(_mdir, "out", "new")
     os.makedirs(_new, exist_ok=True)
-    with open(os.path.join(_new, "%s.json" % q_id), "w", encoding="utf-8") as fh:
-        fh.write(json.dumps(_body) + "\n")
-    with open(os.path.join(_mdir, "open-question.json"), "w", encoding="utf-8") as fh:
-        fh.write(json.dumps({"q_id": q_id, "main_seq": 0}) + "\n")
+    # Atomic, as ask_main's own writes are: the supervisor's relay thread polls
+    # out/new/ and would take a half-written question as unreadable (lost).
+    _atomic_write(os.path.join(_new, "%s.json" % q_id), json.dumps(_body) + "\n")
+    _atomic_write(os.path.join(_mdir, "open-question.json"),
+                  json.dumps({"q_id": q_id, "main_seq": 0}) + "\n")
     with open(os.environ["FAKE_AGENT_RECORD"] + ".qids", "a", encoding="utf-8") as fh:
         fh.write(json.dumps(q_id) + "\n")
 
