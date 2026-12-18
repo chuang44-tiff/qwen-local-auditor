@@ -564,7 +564,7 @@ def register(kind, title, *, run_path=None, pid=None, timeout=None, max_rounds=N
         return None                                # a registered run's child, not the owner
     if kind not in KINDS:
         raise ValueError("watch kind must be one of %s, not %r" % (", ".join(KINDS), kind))
-    run = str(run_path) if run_path else None
+    run = os.path.abspath(str(run_path)) if run_path else None   # a relative --out left the page blank
     run_id = run_id_for(run)
     pointer_file = _pointer_path(run_id)
     start = time.time()
