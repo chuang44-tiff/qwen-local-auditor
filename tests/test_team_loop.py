@@ -28,13 +28,6 @@ from team_fixtures import fake_env, odd_names_supported, tiny_repo
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 
-# --team is refused on Windows unless --goal is given (lib/team/cli.py), and this
-# module is the build itself: every test that calls run.build() spawns agent
-# children over POSIX-shaped clones and cannot pass there. The two pure tests
-# never build and keep running.
-nt_skip = pytest.mark.skipif(os.name == "nt",
-                             reason="--team builds on Linux and macOS only")
-
 PY = sys.executable.replace("\\", "/")
 TEST_CMD = "%s -m pytest -q" % PY
 DONE_CHECK = ('- [ ] {pid} done -- check: cmd python3 -c "import pathlib,sys; '
@@ -272,7 +265,13 @@ def _deny_rules(root):
         text, is_dir = m.group(2), m.group(2).endswith("/**")
         if is_dir:
             text = text[:-3]
-        out.append((m.group(1), os.path.realpath("/" + text.lstrip("/")), is_dir))
+        text = text.lstrip("/")
+        if os.name == "nt":      # fences.rule_path's Windows form: //c/x is C:\x
+            drive, _, rest = text.partition("/")
+            text = drive.upper() + ":/" + rest
+        else:
+            text = "/" + text
+        out.append((m.group(1), os.path.realpath(text), is_dir))
     return out
 
 
@@ -284,7 +283,6 @@ def _covers(rule_path, is_dir, cand):
 
 
 # ------------------------------------------------------------------- scheduling
-@nt_skip
 def test_two_parts_ready_in_parallel(tmp_path, monkeypatch):
     events = []
     run, root, repo, fake = _make(
@@ -299,7 +297,6 @@ def test_two_parts_ready_in_parallel(tmp_path, monkeypatch):
     assert {"clone", "turn", "checks", "ready"} <= {kind for kind, _ in events}
 
 
-@nt_skip
 def test_judge_seat_reserved(tmp_path, monkeypatch):
     coder = _HEAD + '''
 def answer_cwd(prompt, resumed, cwd):
@@ -336,7 +333,6 @@ def answer(prompt, resumed):
     assert any(jr["part"] == "api" for jr in run.judge_runs)
 
 
-@nt_skip
 def test_coder_session_resumed_judge_session_separate(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -360,7 +356,6 @@ def test_coder_session_resumed_judge_session_separate(tmp_path, monkeypatch):
             assert not coder_sids & set(a)                 # no judge resumed a coder
 
 
-@nt_skip
 def test_turn_json_has_session_and_tokens_from_pretty_fake(tmp_path, monkeypatch):
     # the fake now prints the record the real agent prints -- one pretty-printed
     # object (indent 2) -- so the turn record must still carry its session and usage
@@ -373,7 +368,6 @@ def test_turn_json_has_session_and_tokens_from_pretty_fake(tmp_path, monkeypatch
 
 
 # ---------------------------------------------------------------- judge and checks
-@nt_skip
 def test_judge_diagnosis_reaches_next_prompt(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -384,7 +378,6 @@ def test_judge_diagnosis_reaches_next_prompt(tmp_path, monkeypatch):
     assert "DIAGNOSIS: the done file never lands" in text
 
 
-@nt_skip
 def test_judge_cand_dir_not_denied(tmp_path, monkeypatch):
     # a deny rule beats a grant, so a candidate dir under parts/** could never be
     # written: the judge's candidates must sit outside EVERY rule of the deny block
@@ -415,7 +408,6 @@ def test_judge_cand_dir_not_denied(tmp_path, monkeypatch):
     assert not (root / "parts" / "api" / "judge" / "1" / "cand").exists()
 
 
-@nt_skip
 def test_judge_reply_saved(tmp_path, monkeypatch):
     # the judge's whole reply goes to parts/<pid>/judge/<n>/reply.md, thinking scrubbed
     # out -- the report keeps only a pointer to it (see test_team_finish)
@@ -435,7 +427,6 @@ def test_judge_reply_saved(tmp_path, monkeypatch):
     assert "<thinking>" not in text and "a thought no report" not in text
 
 
-@nt_skip
 def test_judge_reply_with_a_lone_surrogate(tmp_path, monkeypatch):
     # a reply that cannot encode as UTF-8: --json escapes a lone surrogate in the
     # record, so the result text can carry \udcff (the same bytes that make git name a
@@ -461,7 +452,6 @@ def answer(prompt, resumed):
     assert "name" in text and "�" in text           # the bytes it could not be
 
 
-@nt_skip
 def test_judge_interrupted_mid_call_still_saves_its_reply(tmp_path, monkeypatch):
     # Ctrl-C while the judge is mid-call: the child is ended by the stop, its record
     # never comes, and the turn still leaves a reply file -- the report's pointer must
@@ -516,7 +506,6 @@ def test_judge_cand_dir_names_cannot_collide(tmp_path, monkeypatch):
                  ("api", 2), ("a-1", 2))}) == 7
 
 
-@nt_skip
 def test_judge_cand_dir_is_per_turn(tmp_path, monkeypatch):
     # <pid>-<n>: one candidate dir per judge turn, so the judge of turn 2 never finds
     # its own last attempt waiting for it (and a stale file is never re-admitted)
@@ -534,7 +523,6 @@ def test_judge_cand_dir_is_per_turn(tmp_path, monkeypatch):
         assert later.is_dir() and list(later.iterdir()) == []
 
 
-@nt_skip
 def test_judge_cand_dir_outside_deny_with_a_space(tmp_path, monkeypatch):
     # the run root names a space: the deny rules, the judge's grant and the -D path all
     # carry it, and the candidate dir still falls outside every rule
@@ -555,7 +543,6 @@ def test_judge_cand_dir_outside_deny_with_a_space(tmp_path, monkeypatch):
     assert (root / "parts" / "api" / "judge" / "1" / "reply.md").is_file()
 
 
-@nt_skip
 def test_judge_timeout_saves_an_empty_reply(tmp_path, monkeypatch):
     # a judge the child never answered: the reply file is still there (empty), so the
     # report's pointer never names a missing file, and no diagnosis is invented
@@ -575,7 +562,6 @@ def answer(prompt, resumed):
                 if jr["part"] == "api" and jr["diagnosis"]]
 
 
-@nt_skip
 def test_admitted_judge_test_binds_next_round(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -591,7 +577,6 @@ def test_admitted_judge_test_binds_next_round(tmp_path, monkeypatch):
     assert (_clone(root, "api") / "tests" / "judge" / "api" / "test_api_j1.py").exists()
 
 
-@nt_skip
 def test_disputed_test_dropped(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -610,7 +595,6 @@ def test_disputed_test_dropped(tmp_path, monkeypatch):
     assert [int(x) for x in (fake / "judge_conc").read_text().split()] == [0, 0, 0]
 
 
-@nt_skip
 def test_judge_prompt_names_earlier_tests_and_their_fate(tmp_path, monkeypatch):
     # run_judge fills the prompt's "Your earlier tests:" from the part's JudgeStore:
     # an admitted test reads active, and once it went as disputed its line carries
@@ -630,7 +614,6 @@ def test_judge_prompt_names_earlier_tests_and_their_fate(tmp_path, monkeypatch):
     assert "Never read, parse, import, glob or inspect other test files" in texts[-1]
 
 
-@nt_skip
 def test_ownership_finding_reaches_next_prompt(tmp_path, monkeypatch):
     # the odd name the fake coder plants below (b"\xff.py") needs a filesystem that
     # takes non-UTF-8 names: APFS refuses it with EILSEQ, Windows outright
@@ -662,7 +645,6 @@ def answer_cwd(prompt, resumed, cwd):
     assert "src/ui/b.py" in (root / "parts" / "api" / "turn-2.prompt.md").read_text()
 
 
-@nt_skip
 def test_judge_candidate_cap(tmp_path, monkeypatch):
     judge_src = _HEAD + '''
 def answer(prompt, resumed):
@@ -697,7 +679,6 @@ def answer(prompt, resumed):
 
 
 # --------------------------------------------------------------------------- stops
-@nt_skip
 def test_no_progress_stop(tmp_path, monkeypatch):
     coder = _HEAD + '''
 def answer_cwd(prompt, resumed, cwd):
@@ -726,7 +707,6 @@ def answer_cwd(prompt, resumed, cwd):
     assert not (root / "parts" / "ui" / "judge").exists()
 
 
-@nt_skip
 def test_round_cap_stop(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch, roles={"team-coder": _CODER_CHANGES},
@@ -736,7 +716,6 @@ def test_round_cap_stop(tmp_path, monkeypatch):
     assert run.parts["ui"].ready
 
 
-@nt_skip
 def test_budget_stop_before_dispatch(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch, roles={"team-coder": _CODER_IDLE},
@@ -747,7 +726,6 @@ def test_budget_stop_before_dispatch(tmp_path, monkeypatch):
     assert run.tokens == 220
 
 
-@nt_skip
 def test_wall_time_soft(tmp_path, monkeypatch):
     # a window whose parts all became ready is healthy: the past wall time is soft
     run, root, repo, fake = _make(
@@ -761,7 +739,6 @@ def test_wall_time_soft(tmp_path, monkeypatch):
     assert run2.build() == "wall time"
 
 
-@nt_skip
 def test_timeout_turn_counts_and_continues(tmp_path, monkeypatch):
     coder = _HEAD + '''
 def answer_cwd(prompt, resumed, cwd):
@@ -782,7 +759,6 @@ def answer_cwd(prompt, resumed, cwd):
     assert text.startswith(prompts.continue_prompt("timed out"))
 
 
-@nt_skip
 def test_setup_failure_stops_before_agents(tmp_path, monkeypatch):
     run, root, repo, fake = _make(
         tmp_path, monkeypatch,
@@ -801,7 +777,6 @@ def test_setup_failure_stops_before_agents(tmp_path, monkeypatch):
 
 
 # ------------------------------------------------------------------ requests & co
-@nt_skip
 def test_request_held_and_quoted(tmp_path, monkeypatch):
     coder = _HEAD + '''
 def answer_cwd(prompt, resumed, cwd):
@@ -823,7 +798,6 @@ def answer_cwd(prompt, resumed, cwd):
     assert run.parts["ui"].requests == []                  # cleared once the prompt carried them
 
 
-@nt_skip
 def test_state_json_written(tmp_path, monkeypatch):
     events = []
     # the run root holds a space: every derived path (clones, parts, tmp, state) does
@@ -838,7 +812,6 @@ def test_state_json_written(tmp_path, monkeypatch):
     assert data["tokens"] >= 0 and isinstance(data["cache_read"], int)
 
 
-@nt_skip
 def test_resume_failure_retries_once_fresh(tmp_path, monkeypatch):
     coder = _HEAD + '''
 def answer_cwd(prompt, resumed, cwd):
@@ -869,7 +842,6 @@ def answer_cwd(prompt, resumed, cwd):
     assert "--resume" not in api2[-1]                       # retried as a fresh start
 
 
-@nt_skip
 def test_no_progress_ignores_new_judge_ids(tmp_path, monkeypatch):
     # the coder changes nothing; one failing judge test is admitted after round 1.
     # Its arrival must not read as progress: the part stops after round 2, not 3.
@@ -901,7 +873,6 @@ def test_healthy_rule(tmp_path, monkeypatch):
     assert run.healthy({"api": {"api.1"}}, {"api": {"api.1"}}, {"api"}) is True
 
 
-@nt_skip
 def test_interrupt_stops_the_run(tmp_path, monkeypatch):
     coder = _HEAD + '''
 def answer_cwd(prompt, resumed, cwd):
@@ -994,7 +965,6 @@ def _judge_args(fake_dir, pid):
     return out
 
 
-@nt_skip
 def test_request_reopens_ready_owner_and_hands_over(tmp_path, monkeypatch):
     coder = _HEAD + '''
 def answer_cwd(prompt, resumed, cwd):
@@ -1046,7 +1016,6 @@ def answer_cwd(prompt, resumed, cwd):
     assert names == ["src/b.py"]
 
 
-@nt_skip
 def test_parked_requester_gets_no_judge_and_no_progress_stop(tmp_path, monkeypatch):
     # a writes the needle only on its third turn: b parks (failing, tree unchanged)
     # across rounds 1 and 2 -- neither the judge seat nor the no-progress guard may
@@ -1077,7 +1046,6 @@ def answer_cwd(prompt, resumed, cwd):
     assert [a for a in _call_lines(fake) if _role_of(a) == "team-judge"] == []
 
 
-@nt_skip
 def test_reopen_cap(tmp_path, monkeypatch):
     # b requests every round and a never writes the needle: two reopens, then the
     # cap -- the third request only records the cap and lets the requester run on.
@@ -1104,7 +1072,6 @@ def answer_cwd(prompt, resumed, cwd):
     assert run.parts["a"].ready is True                  # the owner was never stopped
 
 
-@nt_skip
 def test_open_owner_request_hands_over_without_parking(tmp_path, monkeypatch):
     # a is still open when b requests: b keeps running -- judge and all -- and the
     # hand-over happens at b's next turn once a came ready.
@@ -1141,7 +1108,6 @@ def answer_cwd(prompt, resumed, cwd):
     assert "- src/a.py" in b2
 
 
-@nt_skip
 def test_handover_abandoned_when_owner_stops(tmp_path, monkeypatch):
     # a is reopened, then its round-2 self breaks its own check: max_rounds stops a
     # while b waits on it. b must be unparked -- and the run stopped with the owner,
@@ -1182,7 +1148,6 @@ def answer_cwd(prompt, resumed, cwd):
     assert (fake / "coder-calls-b").read_text() == "1"   # b never needed another turn
 
 
-@nt_skip
 def test_deadlock_unpark_after_stop_runs_no_judge(tmp_path, monkeypatch):
     # the pair parks on each other and the run stops while they wait: the deadlock
     # unpark wakes them, writes the event and ends the loop -- a judge queued for a
@@ -1234,7 +1199,6 @@ def answer_cwd(prompt, resumed, cwd):
     assert [a for a in _call_lines(fake) if _role_of(a) == "team-judge"] == []
 
 
-@nt_skip
 def test_waiting_on_open_owner_is_not_stopped_for_no_progress(tmp_path, monkeypatch):
     # b requests from the still-open a, then changes nothing for two rounds while a
     # keeps working (a lands the needle only on its third turn): b waits on a's work,
@@ -1267,7 +1231,6 @@ def answer_cwd(prompt, resumed, cwd):
     assert "X = 1" in (_clone(root, "b") / "src" / "a.py").read_text(encoding="utf-8")
 
 
-@nt_skip
 def test_handover_deadlock_unparks(tmp_path, monkeypatch):
     # two requesters waiting on each other: the loop may not hang. The state is
     # seeded once after the first routing (each part parks only while the other is
@@ -1314,7 +1277,6 @@ def answer_cwd(prompt, resumed, cwd):
     assert abandoned and set(abandoned[0]["parts"]) == {"api", "ui"}
 
 
-@nt_skip
 def test_reuse_off_owner_sees_request_in_fresh_prompt(tmp_path, monkeypatch):
     # with session reuse off every turn is a fresh prompt -- the held request must
     # ride it too, and the hand-off line that proves it was written fresh.
@@ -1353,7 +1315,6 @@ def _two_part_stop_run(tmp_path, monkeypatch, **knob_kw):
                  knobs=loop.Knobs(max_rounds=2, **knob_kw))
 
 
-@nt_skip
 def test_roles_part_stop_keeps_other_parts_running(tmp_path, monkeypatch):
     run, _root, _repo, _fake = _two_part_stop_run(tmp_path, monkeypatch, roles=True)
     assert run.build() == "parts stopped"
@@ -1362,7 +1323,6 @@ def test_roles_part_stop_keeps_other_parts_running(tmp_path, monkeypatch):
     assert run.stop_reason == ""
 
 
-@nt_skip
 def test_non_roles_part_stop_still_stops_run(tmp_path, monkeypatch):
     run, _root, _repo, _fake = _two_part_stop_run(tmp_path, monkeypatch)
     run.build()

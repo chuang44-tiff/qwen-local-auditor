@@ -613,3 +613,28 @@ def test_amend_invalid_utf8_counts_its_decoded_size(tmp_path, monkeypatch, capsy
     assert asks.main(["amend", RUN_ID, "-f", str(task)]) == 2
     assert not os.path.lexists(pending_path(run))
     capsys.readouterr()
+
+
+def test_racing_claimers_claim_one_ask_once(tmp_path, monkeypatch):
+    # many claimers released together on one ask, round after round: exactly one
+    # wins each time. On Windows a rename goes through a handle opened on the
+    # source path, so an unserialized claim could let two of them both "win".
+    run = setup(tmp_path, monkeypatch)
+    for n in range(1, 41):
+        asks.write_ask(run, n, "ask %d" % n)
+        gate = threading.Barrier(8)
+        got = []
+
+        def claimer():
+            gate.wait()
+            got.append(asks.claim_oldest(str(run)))
+        threads = [threading.Thread(target=claimer) for _ in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=JOIN_TIMEOUT)
+        wins = [p for p in got if p is not None]
+        assert len(wins) == 1, (n, got)
+        assert os.path.basename(wins[0]) == "%d.md" % n
+    claimed = sorted(os.listdir(os.path.join(run, asks.ASKS_DIR, asks.CLAIMED)))
+    assert claimed == sorted("%d.md" % n for n in range(1, 41))   # no marker left

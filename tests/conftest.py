@@ -164,6 +164,23 @@ def _watch_off_into_run(monkeypatch):
 
 
 @pytest.fixture(autouse=True, scope="session")
+def _python3_on_windows(tmp_path_factory):
+    """The team fixtures' plans say `python3 ...` (a check, a Setup), as a POSIX user's
+    would. Windows Pythons ship no python3.exe -- at best the Store alias, which exits
+    9009 -- so on Windows the session puts a python3.cmd running this interpreter at
+    the front of PATH (testrun resolves a bare name through PATHEXT there)."""
+    if os.name != "nt":
+        yield
+        return
+    d = tmp_path_factory.mktemp("python3-shim")
+    (d / "python3.cmd").write_text('@"%s" %%*\r\n' % sys.executable, encoding="utf-8")
+    old = os.environ.get("PATH", "")
+    os.environ["PATH"] = str(d) + os.pathsep + old
+    yield
+    os.environ["PATH"] = old
+
+
+@pytest.fixture(autouse=True, scope="session")
 def _cache_home_in_tmp(tmp_path_factory):
     """The Claude usage ledger (lib/watch.py's claude_ledger_path) appends to
     $XDG_CACHE_HOME/qwen-agent/claude-calls.jsonl -- and an advisor or claude-check call

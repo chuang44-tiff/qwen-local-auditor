@@ -52,6 +52,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 
 from lib import testrun
+from lib.team import gitops
 
 JUDGE_ROOT = "tests/judge"
 BAD_NAME = "bad name"
@@ -241,7 +242,7 @@ class JudgeStore:
         if os.path.islink(target):
             os.unlink(target)
         elif os.path.isdir(target):
-            shutil.rmtree(target)
+            gitops.rmtree(target)
         elif os.path.exists(target):
             os.remove(target)
         os.makedirs(target, exist_ok=True)

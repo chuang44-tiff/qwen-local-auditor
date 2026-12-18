@@ -34,7 +34,6 @@ def _turn(session, rc=0):
 
 
 # ------------------------------------------------------------------------------- argv
-@pytest.mark.skipif(os.name == "nt", reason="--team builds on Linux and macOS only")
 def test_coder_argv_shape(tmp_path):
     L = _launcher(tmp_path)
     part = two_part_plan().parts[0]
@@ -53,7 +52,8 @@ def test_coder_argv_shape(tmp_path):
         "--rescue", "off", "--timeout", "600", "-t",
         fences.owned_grants(clone, part.owns) + ",Bash(qwen-test:*)",
         "--settings-extra", L.settings_path, "-C", clone, "-f", "the prompt"]
-    assert os.stat(L.settings_path).st_mode & 0o777 == 0o600
+    if os.name == "posix":                  # Windows modes carry no group/other bits
+        assert os.stat(L.settings_path).st_mode & 0o777 == 0o600
     resumed = L.coder_argv(part, clone, "the prompt", "sid-9")
     assert resumed[-2:] == ["--resume", "sid-9"]
     assert "--resume" not in L.coder_argv(part, clone, "the prompt", "")
@@ -298,14 +298,29 @@ time.sleep(60)
 """
 
 
-@needs_posix
+def _pid_gone(pid):
+    """True once the process is gone. Not os.kill(pid, 0) on Windows: that call
+    TERMINATES the process there, and the test would kill what it means to check."""
+    if os.name == "nt":
+        from lib.swarm_engine.runlock import pid_alive
+        return not pid_alive(pid)
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return True
+    return False
+
+
 def test_run_and_stop_all_kill_group(tmp_path, monkeypatch):
+    # POSIX: SIGTERM then SIGKILL to the session's group; Windows: taskkill /T after
+    # WINDOWS_STOP_GRACE. Either way the grandchild the agent spawned must die too.
     grand = tmp_path / "grandchild.py"
     grand.write_text(GRANDCHILD, encoding="utf-8")
     spawn = tmp_path / "spawner.py"
     spawn.write_text(SPAWNER, encoding="utf-8")
     pidfile = tmp_path / "grandchild.pid"
     monkeypatch.setattr(agents, "STOP_GRACE", 1)
+    monkeypatch.setattr(agents, "WINDOWS_STOP_GRACE", 1)
     L = _launcher(tmp_path)
     argv = [sys.executable, str(spawn), str(pidfile), str(grand)]
     seen = {}
@@ -325,14 +340,9 @@ def test_run_and_stop_all_kill_group(tmp_path, monkeypatch):
     assert not th.is_alive(), "run() never returned after the stop"
     assert seen["turn"].rc != 0
     deadline = time.time() + 5
-    while time.time() < deadline:
-        try:
-            os.kill(pid, 0)
-        except OSError:
-            break
+    while time.time() < deadline and not _pid_gone(pid):
         time.sleep(0.05)
-    with pytest.raises(OSError):
-        os.kill(pid, 0)
+    assert _pid_gone(pid), "the grandchild outlived the stop"
 
 
 STUBBORN_SPAWNER = """

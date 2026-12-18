@@ -9,7 +9,7 @@ import json
 
 from lib.team import gitops, loop, sync
 from team_fixtures import odd_names_supported, tiny_repo, two_part_plan
-from test_team_loop import _HEAD, _make, nt_skip, plan_text
+from test_team_loop import _HEAD, _make, plan_text
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 
@@ -196,7 +196,6 @@ def _count(seen, kind, **match):
                and all(f.get(a) == b for a, b in match.items()))
 
 
-@nt_skip
 def test_green_pushes_to_open_peer_at_turn_start(tmp_path, monkeypatch):
     run, root, fake, seen = _go(
         tmp_path, monkeypatch,
@@ -210,7 +209,6 @@ def test_green_pushes_to_open_peer_at_turn_start(tmp_path, monkeypatch):
     assert run.parts["ui"].pending_from == set()
 
 
-@nt_skip
 def test_green_peer_rechecks_and_stays_green(tmp_path, monkeypatch):
     run, root, fake, seen = _go(
         tmp_path, monkeypatch,
@@ -256,7 +254,6 @@ def _bad_go(tmp_path, monkeypatch, fix, **knob):
                plan_txt=_BAD_PLAN, marks={"ui-green": ["ui"]})
 
 
-@nt_skip
 def test_green_peer_recheck_fail_reopens(tmp_path, monkeypatch):
     run, root, fake, seen = _bad_go(tmp_path, monkeypatch, fix=2)
     assert run.build() == "ready"
@@ -269,7 +266,6 @@ def test_green_peer_recheck_fail_reopens(tmp_path, monkeypatch):
     assert "Failing checks" in prompt
 
 
-@nt_skip
 def test_reopen_cap_stops_part(tmp_path, monkeypatch):
     run, root, fake, seen = _bad_go(tmp_path, monkeypatch, fix=99, reopen_cap=0)
     assert run.build() == "parts stopped"
@@ -283,7 +279,6 @@ _FINDINGS = ("```\\nAUDIT: FINDINGS\\n1. src/api/log.txt:1 | hard-coded | games 
              "check\\n```")
 
 
-@nt_skip
 def test_held_request_reopen_counts_and_zeroes_epoch(tmp_path, monkeypatch):
     fired = []
 
@@ -310,7 +305,6 @@ def answer_cwd(prompt, resumed, cwd):
     assert (fake / "audit-calls-api").read_text() == "3"
 
 
-@nt_skip
 def test_dedupe_unchanged_regreen(tmp_path, monkeypatch):
     run, root, fake, seen = _go(tmp_path, monkeypatch, {"team-coder": _coder()})
     assert run.build() == "ready"
@@ -326,7 +320,6 @@ def test_dedupe_unchanged_regreen(tmp_path, monkeypatch):
     assert len(run.parts["ui"].pending_syncs) == 1
 
 
-@nt_skip
 def test_pending_from_cleared_by_sync(tmp_path, monkeypatch):
     run, root, fake, seen = _go(tmp_path, monkeypatch, {"team-coder": _coder()})
     assert run.build() == "ready"
@@ -342,7 +335,6 @@ def test_pending_from_cleared_by_sync(tmp_path, monkeypatch):
     assert sync.apply(run, "ui") == []
 
 
-@nt_skip
 def test_two_greens_same_pass_sync_each_other_once(tmp_path, monkeypatch):
     # ui goes green first; api waits for that, then goes green too: api's push finds
     # ui green (a recheck), ui's push was queued for api while api was open
@@ -371,7 +363,6 @@ def answer_cwd(prompt, resumed, cwd):
 '''
 
 
-@nt_skip
 def test_sync_waits_while_peer_busy_then_one_followup_recheck(tmp_path, monkeypatch):
     run, root, fake, seen = _go(
         tmp_path, monkeypatch,
@@ -392,7 +383,6 @@ def test_sync_waits_while_peer_busy_then_one_followup_recheck(tmp_path, monkeypa
     assert run.parts["ui"].round == 1
 
 
-@nt_skip
 def test_check_result_records_tree_shas(tmp_path, monkeypatch):
     run, root, fake, seen = _go(
         tmp_path, monkeypatch,

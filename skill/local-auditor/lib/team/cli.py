@@ -29,12 +29,11 @@ import sys
 import time
 
 from lib import supervisor, testrun, watch
-from lib.swarm_engine import events as swarm_events, runlock
+from lib.swarm_engine import events as swarm_events, runlock, sandbox
 from lib.team import agents, finish, gitops, loop
 from lib.team import plan as plan_rules
 from lib.team import relay as relay_mod
 
-WINDOWS_MSG = "`--team` is not supported on Windows yet"
 USAGE = ("usage: qwen-agent --team PLAN [options] | qwen-agent --team --goal TEXT "
          "[-C DIR] | qwen-agent --team-clean RUN")
 DIRTY_MSG = "until-done: the working tree has uncommitted changes; commit them"
@@ -281,7 +280,33 @@ def parse_args(argv) -> Args:
         raise CliError("--rescue needs --roles: the rescue is a role of the role team")
     if positionals:
         args.plan = positionals[0]
+    # The launcher hands this argv over verbatim (MSYS conversion off), so a path a
+    # Git Bash user typed (/c/work/plan.md) arrives in its POSIX spelling.
+    for name in ("plan", "repo_dir", "run"):
+        val = getattr(args, name, None)
+        if isinstance(val, str):
+            setattr(args, name, native_path(val))
     return args
+
+
+def native_path(p: str) -> str:
+    """Windows: a Git Bash path (/c/x, /tmp/x) as the native path Python can open --
+    cygpath -w when it is there (it knows the MSYS mounts), else the /c/x drive form.
+    Anything else, and every path off Windows, is returned unchanged."""
+    if os.name != "nt" or not p.startswith("/") or p.startswith("//"):
+        return p
+    cyg = shutil.which("cygpath")
+    if cyg:
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
+            r = subprocess.run([cyg, "-w", p], capture_output=True, text=True,
+                               stdin=subprocess.DEVNULL, timeout=10)
+            out = r.stdout.strip()
+            if r.returncode == 0 and out:
+                return out
+    m = re.match(r"^/([A-Za-z])(/.*)?$", p)
+    if m:
+        return m.group(1).upper() + ":" + (m.group(2) or "/")
+    return p
 
 
 def exit_code(outcome: str) -> int:
@@ -344,6 +369,14 @@ def _agent_cmd() -> list:
         return list(cmd)
     single = (os.environ.get("QA_TEAM_AGENT") or "").strip()
     if single:
+        if os.name == "nt" and single.lower().endswith(".sh"):
+            # Windows cannot exec a script by its shebang: run it with the bash the
+            # launcher itself runs under (QA_TEAM_BASH, a native path).
+            bash = (os.environ.get("QA_TEAM_BASH") or "").strip()
+            if not bash:
+                raise CliError("QA_TEAM_BASH is unset: on Windows the launcher names "
+                               "the bash that runs %s" % single, 8)
+            return [bash, single]
         return [single]
     raise CliError("no agent command: QA_TEAM_AGENT_CMD (a JSON list) and "
                    "QA_TEAM_AGENT (the qwen-agent script) are both unset", 8)
@@ -450,7 +483,8 @@ def _preflight(plan_obj, repo: str, root: str, knobs) -> None:
                        % (plan_obj.test_cmd,
                           "no result before the timeout" if rc is None
                           else "exit %d" % rc))
-    shutil.rmtree(dest, ignore_errors=True)
+    with contextlib.suppress(OSError):
+        sandbox._rmtree(dest)      # read-only git objects on Windows
     with contextlib.suppress(OSError):
         os.remove(dest + ".base")
 
@@ -720,7 +754,7 @@ def _run_clean(args) -> int:
                        % (given, base))
     if runlock.is_live(real):
         raise CliError("%s: run is still live" % (os.path.basename(real),))
-    shutil.rmtree(real)
+    gitops.rmtree(real)
     print("removed %s" % real)
     return 0
 
@@ -733,12 +767,6 @@ def main(argv=None) -> int:
         args = parse_args(argv)
         if args.mode == "clean":
             return _run_clean(args)
-        if args.goal is None and os.name == "nt":
-            # The platform refusal belongs to the --team PLAN flow (the build
-            # writes clones and refs); --goal only runs the planner and prints
-            # its answer, so it is not gated.
-            print("team: %s" % WINDOWS_MSG, file=sys.stderr)
-            return 2
         knobs = resolve_knobs(args, os.environ)
         if args.goal is not None:
             return _run_goal(args, knobs)

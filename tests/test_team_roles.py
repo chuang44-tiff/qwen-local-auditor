@@ -9,7 +9,7 @@ import types
 import pytest
 
 from lib.team import loop, roles
-from test_team_loop import _HEAD, _coder_changes_done, _make, nt_skip
+from test_team_loop import _HEAD, _coder_changes_done, _make
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 
@@ -93,7 +93,6 @@ def test_request_blocked_not_stuck():
     assert st.stuck_streak == 1
 
 
-@nt_skip
 def test_count_round_false_keeps_round(tmp_path, monkeypatch):
     run, _root, _repo, _fake = _make(
         tmp_path, monkeypatch, roles={"team-coder": _coder_changes_done(1, 1)},
@@ -108,7 +107,6 @@ def test_count_round_false_keeps_round(tmp_path, monkeypatch):
     assert st.round == before + 1
 
 
-@nt_skip
 def test_no_progress_ignores_synced_files(tmp_path, monkeypatch):
     coder = _HEAD + '''
 def answer_cwd(prompt, resumed, cwd):
@@ -135,7 +133,6 @@ def answer_cwd(prompt, resumed, cwd):
     assert run.parts["api"].round == 2
 
 
-@nt_skip
 def test_stuck_part_with_episodes_left_still_ends_stopped(tmp_path, monkeypatch):
     coder = _HEAD + '''
 def answer_cwd(prompt, resumed, cwd):
@@ -175,7 +172,6 @@ def _runs(log):
     return len(log.read_text()) if log.exists() else 0
 
 
-@nt_skip
 def test_setup_reruns_on_manifest_change(tmp_path, monkeypatch):
     log = tmp_path / "setup.log"
     run, _root, _repo, _fake = _make(
@@ -209,7 +205,6 @@ def answer_cwd(prompt, resumed, cwd):
 '''
 
 
-@nt_skip
 def test_setup_failure_is_a_failing_check(tmp_path, monkeypatch):
     log = tmp_path / "setup.log"
     seen = []
@@ -225,7 +220,6 @@ def test_setup_failure_is_a_failing_check(tmp_path, monkeypatch):
     assert not run.parts["api"].setup_failed
 
 
-@nt_skip
 def test_setup_failure_counts_toward_stuck(tmp_path, monkeypatch):
     log = tmp_path / "setup.log"
     bad = _MANIFEST_CODER.replace('"bad\\n" if call == 1 else "good\\n"', '"bad\\n"')
@@ -239,7 +233,6 @@ def test_setup_failure_counts_toward_stuck(tmp_path, monkeypatch):
     assert "manifest is bad" in run.parts["api"].last_output
 
 
-@nt_skip
 def test_regenerated_lockfile_kept_only_when_owned(tmp_path, monkeypatch):
     log = tmp_path / "setup.log"
     run, _root, _repo, _fake = _make(
@@ -316,7 +309,6 @@ def answer_cwd(prompt, resumed, cwd):
 '''
 
 
-@nt_skip
 def test_setup_recovers_without_manifest_edit(tmp_path, monkeypatch):
     log = tmp_path / "setup.log"
     seen = []
@@ -329,7 +321,6 @@ def test_setup_recovers_without_manifest_edit(tmp_path, monkeypatch):
     assert api[0] == ["setup"] and api[-1] == []
 
 
-@nt_skip
 def test_setup_retried_on_recheck_path_while_failed(tmp_path, monkeypatch):
     log = tmp_path / "setup.log"
     run, _root, _repo, _fake = _make(
@@ -356,6 +347,9 @@ def answer_cwd(prompt, resumed, cwd):
 
 
 def _alive(pid):
+    if os.name == "nt":       # os.kill(pid, 0) would TERMINATE the process there
+        from lib.swarm_engine.runlock import pid_alive
+        return pid_alive(pid)
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -367,7 +361,6 @@ def _alive(pid):
         return False
 
 
-@nt_skip
 @pytest.mark.parametrize("roles_on", [True, False])
 def test_budget_seconds_kills_inflight_and_stops(tmp_path, monkeypatch, roles_on):
     import time
@@ -386,7 +379,6 @@ def test_budget_seconds_kills_inflight_and_stops(tmp_path, monkeypatch, roles_on
     assert not [p for p in pids if _alive(p)]
 
 
-@nt_skip
 def test_budget_seconds_closes_claude_procs(tmp_path, monkeypatch):
     run, *_ = _make(tmp_path, monkeypatch, roles={"team-coder": _SLEEPING_CODER},
                     knobs=loop.Knobs(roles=True, budget_seconds=3))
@@ -397,7 +389,6 @@ def test_budget_seconds_closes_claude_procs(tmp_path, monkeypatch):
 
 
 # ------------------------------------------------------- final-review fixes
-@nt_skip
 def test_roles_coder_prompt_carries_failing_checks_and_rule(tmp_path, monkeypatch):
     """C1: after a failing round the next coder turn is told which checks failed and
     why, plus the roles rule line."""
@@ -411,7 +402,6 @@ def test_roles_coder_prompt_carries_failing_checks_and_rule(tmp_path, monkeypatc
     assert "Other parts' files arrive when they go green" in text
 
 
-@nt_skip
 def test_after_recheck_on_already_reopened_part_counts_nothing(tmp_path, monkeypatch):
     """I2: a REQUEST reopened the part while its re-check ran: no second count and
     never a stop at the cap; the sync notes and failing output still ride along."""
@@ -428,7 +418,6 @@ def test_after_recheck_on_already_reopened_part_counts_nothing(tmp_path, monkeyp
     assert st.sync_notes == [("ui", ["src/ui/x.py"])] and st.sync_failure == "boom"
 
 
-@nt_skip
 def test_held_request_at_reopen_cap_is_refused_and_part_goes_green(tmp_path, monkeypatch):
     """I6: with the cap spent, a REQUEST held while the audit ran is refused like the
     direct-request path at the cap: no reopen, the part goes green."""
@@ -451,7 +440,6 @@ def test_held_request_at_reopen_cap_is_refused_and_part_goes_green(tmp_path, mon
     assert run.requests_log[0]["disposition"] == "owner was ready; reopen cap reached"
 
 
-@nt_skip
 def test_roles_mode_never_uses_live_tree_hand_over(tmp_path, monkeypatch):
     """I4: the green commit's sync is the only delivery in roles mode: no live-tree
     hand-over, so no duplicate "handed" listing next to the sync one."""
@@ -488,7 +476,6 @@ def answer_cwd(prompt, resumed, cwd):
     assert not run.parts["b"].pending_from
 
 
-@nt_skip
 def test_push_green_git_failure_stops_the_part_not_the_run(tmp_path, monkeypatch):
     """M4: a git exception while pinning a green commit is that part's error stop."""
     from lib.team import sync
@@ -507,7 +494,6 @@ def test_push_green_git_failure_stops_the_part_not_the_run(tmp_path, monkeypatch
     assert run.parts["ui"].ready
 
 
-@nt_skip
 def test_recheck_skipped_when_nothing_applied(tmp_path, monkeypatch):
     """M5: a re-check whose apply changed nothing (and no Setup failure) runs no checks."""
     run, _root, _repo, _fake = _make(
@@ -521,7 +507,6 @@ def test_recheck_skipped_when_nothing_applied(tmp_path, monkeypatch):
     assert seen == []
 
 
-@nt_skip
 def test_coder_returning_after_run_stop_runs_no_checks_or_setup(tmp_path, monkeypatch):
     """M6: once the run has stopped (budget expiry), a coder that comes back is not
     checked and never marked green on stale results."""

@@ -12,7 +12,7 @@ import os
 import re
 import threading
 
-from lib import advisor_mcp
+from lib import advisor_mcp, testrun
 from lib.team import finish, sync
 
 MAX_GUIDANCE = 4000
@@ -139,11 +139,7 @@ class ProcList:
 
 def _kill(p):
     try:
-        if os.name == "posix":
-            import signal
-            os.killpg(p.pid, signal.SIGKILL)
-        else:
-            p.kill()
+        testrun._kill_group(p)          # killpg on POSIX, taskkill /T on Windows
     except (OSError, ProcessLookupError):
         try:
             p.kill()

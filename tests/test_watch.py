@@ -736,12 +736,18 @@ def test_unit_progress_running_and_finished(tmp_path, monkeypatch):
 def test_killed_when_pid_dead_and_no_end(tmp_path):
     dead = subprocess.Popen([sys.executable, "-c", "pass"])
     dead.wait()
-    try:
-        os.kill(dead.pid, 0)
-    except ProcessLookupError:
-        pass
+    if os.name == "nt":
+        # os.kill(pid, 0) is TerminateProcess there, and "succeeds" on an exited one
+        from lib.swarm_engine.runlock import pid_alive
+        if pid_alive(dead.pid):
+            pytest.skip("pid %d was reused, it is not dead" % dead.pid)
     else:
-        pytest.skip("pid %d was reused, it is not dead" % dead.pid)
+        try:
+            os.kill(dead.pid, 0)
+        except ProcessLookupError:
+            pass
+        else:
+            pytest.skip("pid %d was reused, it is not dead" % dead.pid)
     run = tmp_path / "run"
     write_events(run, [
         ev("run_start", workflow="swarm", goal="g"),

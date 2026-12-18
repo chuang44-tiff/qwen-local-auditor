@@ -639,6 +639,7 @@ FAKE_TEAM_PY = ('#!/usr/bin/env bash\n'
                 '  printf "QWEN_TEAM_MAX_ROUNDS=%s\\n" "${QWEN_TEAM_MAX_ROUNDS-<unset>}"\n'
                 '  printf "QWEN_TEST_TIMEOUT=%s\\n" "${QWEN_TEST_TIMEOUT-<unset>}"\n'
                 '  printf "QA_TEAM_AGENT=%s\\n" "${QA_TEAM_AGENT-<unset>}"\n'
+                '  printf "QA_TEAM_BASH=%s\\n" "${QA_TEAM_BASH-<unset>}"\n'
                 '  printf "QA_CONFIG=%s\\n" "${QA_CONFIG-<unset>}"\n'
                 '} > "$FAKE_RECORD"\n')
 
@@ -650,7 +651,6 @@ def _fake_team_py(tmp_path):
     return p
 
 
-@pytest.mark.skipif(os.name == "nt", reason="POSIX launcher routing")
 def test_launcher_routes_team(tmp_path):
     fakepy = _fake_team_py(tmp_path)
     cfg = tmp_path / "config"
@@ -671,9 +671,10 @@ def test_launcher_routes_team(tmp_path):
     assert env["QWEN_TEST_TIMEOUT"] == "120"
     assert same_path(env["QA_TEAM_AGENT"]).endswith("qwen-agent.sh")
     assert env["QA_CONFIG"] != "<unset>"
+    # the bash the cli puts in front of the script on Windows (no shebang exec there)
+    assert env["QA_TEAM_BASH"] not in ("<unset>", "")
 
 
-@pytest.mark.skipif(os.name == "nt", reason="POSIX launcher routing")
 def test_team_must_come_first(tmp_path):
     fakepy = _fake_team_py(tmp_path)
     (tmp_path / "plan.md").write_text("# Goal\nx\n", encoding="utf-8")
