@@ -263,7 +263,8 @@ UNVERIFIED, never as done. A weak check (a test that does not exercise the item)
 a weak "done". Write the checks you would trust.
 
 Stops other than success: exit 11 at the round limit (default 8), a budget, or when the
-checks pass but the deviation audit was unusable twice (review the diff manually), exit 12
+checks pass but the deviation audit was unusable twice or its call failed (review the diff
+manually; a failed call puts its exit code in the stop reason and its stderr in the report), exit 12
 when the same checks fail and the working tree is unchanged two rounds in a row, exit 13
 for a dirty tree at the start (`--allow-dirty` overrides), exit 14 when another run holds
 the repo's lock. The report lists new (untracked) files and any denied tool calls: read

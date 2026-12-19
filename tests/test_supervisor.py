@@ -521,6 +521,23 @@ def test_audit_timeout_reason_says_timed_out(env):
     assert "deviation audit timed out" in report
 
 
+def test_audit_harness_failure_names_its_cause_and_is_not_retried(env):
+    # A launcher that could not start claude (exit 8 -- once "Argument list too long"
+    # for a ~30 KB audit prompt on Windows) already retried; the audit adds none,
+    # and the report says what failed instead of calling the reply unusable.
+    rc = _audited(env, [
+        {"result": "fixed", "write": {"value.txt": "good\n"}},
+        {"rc": 8, "result": "", "stderr": "qwen-agent: HARNESS FAILURE: claude binary could "
+                                          "not be executed (exit 126)\n  claude-stderr: timeout: "
+                                          "failed to run command 'claude': Argument list too long\n"},
+    ])
+    assert rc == 11
+    assert len(calls(env[2])) == 2        # coder + one audit call, no retry
+    report = next((env[2] / "state").rglob("report.md")).read_text(encoding="utf-8")
+    assert "deviation audit failed (agent exit 8)" in report
+    assert "## Agent stderr" in report and "Argument list too long" in report
+
+
 def test_audit_drops_mutation_flags_from_passthrough(env):
     repo, task, tmp = env
     script(tmp, [{"result": "fixed", "write": {"value.txt": "good\n"}}, {"result": "NO CONTRADICTIONS"}])

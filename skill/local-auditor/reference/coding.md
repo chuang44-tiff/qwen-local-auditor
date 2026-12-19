@@ -216,7 +216,7 @@ which must be outside the repo or the run exits 2.
 | 0 | every check passed, no unlogged deviation | review the diff (`local-auditor`), then commit |
 | 2 | usage error or refused flag | fix the command |
 | 4, 8 | server API error, or harness problem | run `qwen-agent --preflight-only` |
-| 11 | stopped at the round limit or a budget, or the checks pass but the deviation audit was unusable twice (partial; report written) | read the report; raise the limit, split the task, or review the diff manually |
+| 11 | stopped at the round limit or a budget, or the checks pass but the deviation audit was unusable twice or its call failed (partial; report written, with the failed call's stderr) | read the report; raise the limit, split the task, or review the diff manually |
 | 12 | no progress: the same checks failed two rounds in a row and the agent changed nothing | read the evidence, fix the task or do it yourself |
 | 13 | working tree dirty at start | commit, or pass `--allow-dirty` |
 | 14 | another `--until-done` run holds this repo's lock | wait, or remove a stale lock named in the message |

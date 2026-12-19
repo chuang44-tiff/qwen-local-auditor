@@ -33,6 +33,8 @@ fi
   for a in "$@"; do printf 'ARG:%s\n' "$a"; done
   env | grep -E '^(ANTHROPIC_|CLAUDE_|AWS_BEARER|QWEN_TEST_)' | sort
 } > "$FAKE_RECORD"
+# FAKE_STDIN: keep what arrived on stdin (a long prompt is fed there, not on argv).
+[ -z "${FAKE_STDIN:-}" ] || cat > "$FAKE_STDIN"
 ok='{"type":"result","subtype":"success","is_error":false,"num_turns":1,"duration_ms":5,"result":"fake answer","session_id":"fake-session-1","usage":{"input_tokens":10,"output_tokens":2},"permission_denials":[]}'
 case "${FAKE_MODE:-ok}" in
   ok)      printf '%s\n' "$ok" ;;
@@ -508,6 +510,29 @@ def test_resume_is_passed_through(tmp_path, server, fake):
     assert flag(argv, "--resume") == "abc-123"
     # the prompt still comes last, after the '--' guard
     assert argv[-2:] == ["--", "hi"]
+
+
+def test_a_long_prompt_goes_to_claude_on_stdin_not_argv(tmp_path, server, fake):
+    # Windows caps a command line at 32767 characters (Linux one argument at 128 KiB):
+    # a ~35 KB deviation-audit prompt on argv failed to exec ("Argument list too long").
+    prompt = "audit this\n" + "x" * 40000 + "\nend"
+    (tmp_path / "p.md").write_text(prompt, encoding="utf-8", newline="\n")
+    stdin_file = tmp_path / "stdin.txt"
+    r = run(tmp_path, ["--resume", "abc-123", "-f", posix(tmp_path / "p.md")], server, fake,
+            extra={"FAKE_STDIN": posix(stdin_file)})
+    assert r.returncode == 0, r.stderr
+    argv, _ = record(tmp_path)
+    assert flag(argv, "--resume") == "abc-123"
+    assert "--" not in argv and not any("x" * 1000 in a for a in argv)
+    assert stdin_file.read_text(encoding="utf-8") == prompt
+
+
+def test_a_short_prompt_stays_on_argv(tmp_path, server, fake):
+    stdin_file = tmp_path / "stdin.txt"
+    r = run(tmp_path, ["short question"], server, fake, extra={"FAKE_STDIN": posix(stdin_file)})
+    assert r.returncode == 0, r.stderr
+    assert record(tmp_path)[0][-2:] == ["--", "short question"]
+    assert stdin_file.read_text(encoding="utf-8") == ""
 
 
 def test_resume_needs_a_value(tmp_path, server, fake):
