@@ -4321,7 +4321,22 @@ run_claude_once() {
     # os.replace). Its stderr -- and claude's, which it inherits -- goes to $ERRF.
     env $SCRUB_ARGS "${CHILD_ENV[@]}" "${_drv[@]}" </dev/null >/dev/null 2>"$ERRF" &
   else
-    env $SCRUB_ARGS "${CHILD_ENV[@]}" "${RUN_ARGV[@]}" </dev/null >"$RAW" 2>"$ERRF" &
+    # A long prompt rides on claude's stdin, not its argv: Windows caps a whole
+    # command line at 32767 characters and Linux one argument at 128 KiB, and past
+    # either the exec fails ("Argument list too long", exit 126) before claude ever
+    # runs -- a deviation audit over a ~30 KB diff died that way on Git Bash. The
+    # prompt is the argv's LAST element after its `--` (the review round and the
+    # record call rebuild that tail), so both go and the file takes their place.
+    # A short prompt keeps today's argv byte for byte.
+    _n=${#RUN_ARGV[@]}
+    if [ "$_n" -ge 2 ] && [ "${RUN_ARGV[$((_n - 2))]}" = "--" ] \
+       && [ "${#RUN_ARGV[$((_n - 1))]}" -gt "${QWEN_PROMPT_ARGV_MAX:-8192}" ]; then
+      printf '%s' "${RUN_ARGV[$((_n - 1))]}" > "$TMPD/prompt.txt"
+      env $SCRUB_ARGS "${CHILD_ENV[@]}" "${RUN_ARGV[@]:0:$((_n - 2))}" \
+        <"$TMPD/prompt.txt" >"$RAW" 2>"$ERRF" &
+    else
+      env $SCRUB_ARGS "${CHILD_ENV[@]}" "${RUN_ARGV[@]}" </dev/null >"$RAW" 2>"$ERRF" &
+    fi
   fi
   CPID=$!
   if [ -n "$TIMEOUT" ] && [ -z "$TIMEOUT_BIN" ]; then

@@ -23,6 +23,8 @@ the launches from 1 in call order:
                          "list" of strings,
      "stdin_user_texts": the text of every stream-json user message read from stdin,
                          in order -- empty in argv mode,
+     "stdin_text":       argv mode only: everything read from stdin, raw ("" when the
+                         launcher gave it /dev/null; a long prompt arrives here),
      "env":              the environment it saw, as a dict}
 
 `--help` is the launcher's capability probe (qwen-agent.sh greps its answer for
@@ -106,6 +108,7 @@ def write_record():
             n += 1
         payload = {"argv": list(SEEN["argv"]),
                    "stdin_user_texts": list(SEEN["user_texts"]),
+                   **({"stdin_text": SEEN["stdin_text"]} if "stdin_text" in SEEN else {}),
                    "env": {k: v for k, v in os.environ.items()}}
         tmp = os.path.join(out_dir, ".%d.json.tmp.%d" % (n, os.getpid()))
         with open(tmp, "w", encoding="utf-8") as fh:
@@ -182,7 +185,9 @@ def run_stream():
 
 
 def run_argv():
-    """Today's launch: the prompt is the last argv element, the answer is one line."""
+    """Today's launch: the prompt is the last argv element -- or, past the launcher's
+    argv cap, the whole of stdin -- and the answer is one line."""
+    SEEN["stdin_text"] = sys.stdin.buffer.read().decode("utf-8", errors="replace")
     write_record()
     emit(result_event(1))
     _exit(0)

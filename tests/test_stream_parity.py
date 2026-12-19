@@ -453,7 +453,8 @@ def assert_parity(argv_rec, stream_rec, prompt, *, run_id=None, per_run=()):
 
 # ---------------------------------------------------------------- the launches
 
-def single_shot(tmp_path, models, args, *, stream, call, flag_file=None, expect=0):
+def single_shot(tmp_path, models, args, *, stream, call, flag_file=None, expect=0,
+                env=None):
     """One qwen-agent single-shot of the recording double, in one mode: (completed,
     its record -- None when `call` is None -- the watch id it registered).
 
@@ -475,6 +476,7 @@ def single_shot(tmp_path, models, args, *, stream, call, flag_file=None, expect=
                   "QWEN_BASE_URL": base_url(models)})
     if expect:
         extra["QWEN_EXEC_RETRY_BACKOFF"] = ""
+    extra.update(env or {})
     before = _pointers(tmp_path)
     r = run(tmp_path, ["--shallow", *args], None, None, extra=extra, timeout=120)
     assert r.returncode == expect, \
@@ -562,11 +564,12 @@ def test_parity_single_shot_prompt_file(tmp_path, server):                # noqa
     launch writes the same text to a prompt file and streams it, and it arrives whole.
     The byte-for-byte comparison of the two launches therefore runs on the same-shaped
     prompt at a size both paths can carry -- 96 KiB, but 24 KiB on Windows, where the
-    whole command line is capped at 32,767 characters (CreateProcess) and the argv-mode
-    launch could not carry 96 KiB plus the run's other flags; the 200 KiB one runs on
-    both paths and is asserted to reach only one of them -- and that last, exit-8 half
-    is a Linux-only premise (only Linux caps a single argument at MAX_ARG_STRLEN), so
-    it is gated on sys.platform while the streamed 200 KiB half runs everywhere."""
+    whole command line is capped at 32,767 characters (CreateProcess) -- with the
+    launcher's own argv cap (QWEN_PROMPT_ARGV_MAX) raised past it, so the argv launch
+    still puts that prompt on its argv. At the default cap a prompt that long goes to
+    claude's stdin instead, and the 200 KiB one runs both ways: the streamed launch
+    sends it as a stream-json line, the argv launch as the whole of stdin, with no
+    `--` and no prompt left on its argv."""
     head = ("Review the login flow, then answer.\n"
             "--this-line-starts-with-the-argv-guard\n"
             "“ünïcødé” ⚙ 漢字 🎯 – ño ã accéntos\n")
@@ -586,8 +589,11 @@ def test_parity_single_shot_prompt_file(tmp_path, server):                # noqa
     assert len(big_file.read_bytes()) == len(head.encode("utf-8")) + 200 * 1024
 
     args = ["-r", "auditor", "--json", "-f", posix(fits_file)]
-    _, argv_rec, argv_id = single_shot(tmp_path, server, args, stream=False, call=1)
-    _out, stream_rec, stream_id = single_shot(tmp_path, server, args, stream=True, call=2)
+    on_argv = {"QWEN_PROMPT_ARGV_MAX": str(1 << 20)}   # same for both: parity compares env
+    _, argv_rec, argv_id = single_shot(tmp_path, server, args, stream=False, call=1,
+                                       env=on_argv)
+    _out, stream_rec, stream_id = single_shot(tmp_path, server, args, stream=True, call=2,
+                                              env=on_argv)
 
     argv_prompt = argv_rec["argv"][-1]
     assert argv_rec["argv"][-2] == "--"
@@ -620,19 +626,18 @@ def test_parity_single_shot_prompt_file(tmp_path, server):                # noqa
     assert "“ünïcødé” ⚙ 漢字 🎯" in big_rec["stdin_user_texts"][0]
     launched(records_dir(tmp_path), ["1.json", "2.json", "3.json"])
 
-    # The argv launch cannot start claude with that prompt at all -- but that rests
-    # on Linux's MAX_ARG_STRLEN: the kernel caps ONE argument at 128 KiB, so execve
-    # fails with E2BIG ("Argument list too long") before claude runs. macOS and
-    # Windows have no such per-argument cap, so this half runs on Linux only; the
-    # streamed 200 KiB half above (and everything before it) runs on every platform.
-    if sys.platform.startswith("linux"):
-        big_argv, _none, _sid = single_shot(tmp_path, server, big_args,
-                                            stream=False, call=None, expect=8)
-        assert "Argument list too long" in big_argv.stderr, \
-            "the argv launch failed for some reason other than the kernel's per-argument " \
-            "cap, and this test's premise is wrong:\n%s" % big_argv.stderr
-        assert not (records_dir(tmp_path) / "4.json").exists(), \
-            "claude was started after all: the failure was not the exec"
+    # ...and the argv launch at the default cap: the prompt is far past it, so it goes
+    # on claude's stdin whole -- on every platform, where it once died in exec with
+    # "Argument list too long" (Linux's 128 KiB per-argument cap; Windows' 32,767-
+    # character command line hit it at ~30 KB) before claude ever ran.
+    big_out2, big_argv_rec, _sid = single_shot(tmp_path, server, big_args,
+                                               stream=False, call=4)
+    assert big_out2.returncode == 0, big_out2.stdout + big_out2.stderr
+    assert big_argv_rec["stdin_text"] == oversized.rstrip("\n")
+    assert big_argv_rec["stdin_user_texts"] == []
+    assert "--" not in big_argv_rec["argv"]
+    assert not any("x" * 1000 in a for a in big_argv_rec["argv"])
+    assert argv_rec["stdin_text"] == ""            # a prompt under the cap: argv only
 
 
 def reset_repo(repo):

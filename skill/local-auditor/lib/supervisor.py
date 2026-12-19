@@ -396,8 +396,9 @@ def deviation_audit(agent, repo, run_dir, task_text, log, start, passthrough):
         tokens += r["tokens"]
         _write(rpath, r["result"] or "")
         replies.append(rpath)
-        if rc in (AGENT_USAGE, AGENT_PREFLIGHT, AGENT_APIERR):
-            # Refused or dead: no retry can make this call parseable.
+        if rc in (AGENT_USAGE, AGENT_PREFLIGHT, AGENT_APIERR, AGENT_HARNESS):
+            # Refused or dead: no retry can make this call parseable. A harness failure
+            # (claude could not be started) was already retried by the launcher.
             return None, tokens, replies, rc, err
         # A timed-out call has no final result to parse; count it as unusable.
         got = None if rc == AGENT_TIMEOUT else parse_audit(r["result"], len(log))
@@ -1956,7 +1957,8 @@ def _run(o):
                 # refused call is "error", an unreadable reply twice over is "unusable",
                 # found contradictions are "deviations", none at all is "clean".
                 _emit_loop(run_dir, "audit_end", round=rounds,
-                           result=("error" if audit_rc in (AGENT_USAGE, AGENT_PREFLIGHT, AGENT_APIERR)
+                           result=("error" if audit_rc in (AGENT_USAGE, AGENT_PREFLIGHT,
+                                                           AGENT_APIERR, AGENT_HARNESS)
                                    else "unusable" if unlogged is None
                                    else "deviations" if unlogged else "clean"))
                 if audit_rc in (AGENT_PREFLIGHT, AGENT_APIERR):
@@ -1971,9 +1973,15 @@ def _run(o):
                     break
                 if unlogged is None:
                     # The coder cannot fix an unreadable audit; hand the diff to a human.
-                    why = "timed out" if audit_rc == AGENT_TIMEOUT else "unusable"
+                    why = ("timed out" if audit_rc == AGENT_TIMEOUT
+                           else "failed (agent exit %d)" % audit_rc if audit_rc
+                           else "unusable")
                     reason, code = ("checks pass; deviation audit %s "
                                     "\u2014 review the diff manually" % why), EXIT_PARTIAL
+                    if audit_rc and audit_err.strip():
+                        # Why the call failed is in the launcher's LAST lines (its
+                        # banner comes first); the report keeps those.
+                        agent_err = "\n".join(audit_err.strip().splitlines()[-20:])
                     notes += ["audit reply (unusable): %s" % p for p in audit_replies]
                     break
             now = frozenset(["item%d" % c.index for c in failing] + ["dev:%s" % u for u in unlogged])
