@@ -6,7 +6,7 @@ import sys
 import pytest
 
 from conftest import sigint_default
-from lib import supervisor
+from lib import notes, supervisor
 from lib.builders import history
 
 PY = sys.executable
@@ -1622,3 +1622,25 @@ def test_second_round_prompt_carries_the_do_this_now_steps(env):
     p1, p2 = _prompt_of(c[0]), _prompt_of(c[1])
     assert "RULES." in p1 and "5. End EVERY turn with visible text" in p1
     assert p2.startswith("Not done.") and "DO THIS NOW." in p2 and "TEST ALL FAILED" in p2
+
+
+def test_steering_rows_say_what_a_steer_stopped(tmp_path):
+    inbox = str(tmp_path / "inbox")
+    notes.init_inbox(inbox)
+    want = []
+    for state, reason, extra, label in [
+            ("delivered", None, {"urgent": True, "interrupted": True, "tool": "Bash"},
+             "delivered, steered now (stopped Bash)"),
+            ("delivered", None, {"urgent": True, "interrupted": True}, "delivered, steered now"),
+            ("delivered", None, {"urgent": True, "interrupted": False, "tool": "Bash"},
+             "delivered, steered now"),
+            ("delivered", "steer_interrupt_failed: nope", {"urgent": True, "interrupted": False},
+             "delivered, steered now: steer_interrupt_failed: nope"),
+            ("undelivered", "crashed", {"urgent": True}, "undelivered: crashed"),
+            ("delivered", None, None, "delivered"),
+            ("delivered", "side", None, "answered on the side"),
+            ("queued", "side", None, "queued: side")]:
+        nid = notes.queue_note(inbox, "a1b2c3d4e5f6", "go left")
+        notes.log_note(inbox, nid, "a1b2c3d4e5f6", "main", state, reason=reason, extra=extra)
+        want.append("%s  %s  go left" % (label, nid))
+    assert [row.split("  ", 1)[1] for row in supervisor._steering_rows(inbox)] == want

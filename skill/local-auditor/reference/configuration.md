@@ -259,6 +259,11 @@ A confined unit whose private temp folder cannot be made is dropped, never run u
 |---|---|---|
 | `QWEN_STREAM` | `1` | `0` turns messaging off: no inbox, no `share`/`reply`/`ask_main` tools, no `asks/` folder (so `--send`/`--ask` and `--next-ask`/`--amend` exit 3 against such a run) |
 | `QWEN_NOTE_MAX_PER_RUN` | `20` | notes delivered to one agent attempt, all kinds together; later notes are swept as `undelivered: cap` |
+| `QWEN_SIDE_ASK` | `1` | an `--ask` is answered by a side copy of the agent's session; `0` sends the question to the agent instead |
+| `QWEN_SIDE_ASK_TIMEOUT` | `120` | seconds one side answer may take; also the total time side answers may hold a finished run open |
+| `QWEN_SIDE_ASK_MAX` | `2` | side copies running at once for one agent, at least 1; more asks wait |
+| `QWEN_STEER_MAX` | `5` | urgent notes (`--send --now`, Steer now) one agent takes, clamped 0..20; `0` turns steer now off |
+| `QWEN_STEER_TIMEOUT` | `15` | seconds to wait for claude to answer an interrupt, and then for the stopped turn to end, before the note goes as an ordinary one; the same value decides when a note left unread after an interrupt is sent again or given up |
 | `QWEN_SHARE_MAX` | `3` | findings one unit may share per phase, clamped 0..5, a non-integer means 3 |
 | `QWEN_SHARE_IN_MAX` | `10` | share notes one unit receives per attempt, clamped 0..15, a non-integer means 10 |
 | `QWEN_ASK_MAIN_MAX` | `5` | questions from agents admitted per run, clamped 0..20; later ones are dropped and the agent decides for itself |
@@ -298,8 +303,12 @@ as the typed passcode's equal.
 Clicking an agent (in the office at the top of the page, or its row's Messages
 button) opens its thread: notes and asks you or the main session sent, with their delivery state;
 the agent's replies; shared findings sent and received; and its questions to the main session.
-Below it: **Send note** (the agent reads it at its next model call and keeps going) and **Ask**
-(the agent answers with its `reply` tool; the page waits for the answer and shows it). An open
+Below it is one box, a mode dropdown and one button that names the action. **Ask** (the default):
+a side copy of the agent's session answers, the agent keeps working and normally does not see it, and the
+thread marks the reply as a side answer. **Note** (**Send note**): the agent reads it at its next
+model call and keeps going. **Steer now** (**Stop & steer**): stops what the agent is doing and
+hands it the note; the option shows how many are left. The dropdown goes back to Ask after each
+successful send, and Ctrl/Cmd+Enter sends the selected mode. An open
 question shows its options; picking one or writing your own answer sends it as the answer. Only
 the first answer to a question goes: if the main session answered first, the page says
 `already answered by main at HH:MM`.

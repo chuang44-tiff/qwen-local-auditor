@@ -106,6 +106,7 @@ def _ask_while_round_runs(tmp, repo, task):
     envv = dict(os.environ,
                 PYTHONPATH=os.path.dirname(os.path.dirname(supervisor.__file__)),
                 QWEN_WATCH="1", QWEN_WATCH_NOSERVE="1",
+                QWEN_SIDE_ASK="0",              # with it on, a drain leaves asks alone
                 XDG_CACHE_HOME=str(tmp / "cache"))
     for name in ("QWEN_WATCH_CHILD", "QWEN_WATCH_PARENT", "QWEN_WATCH_ID",
                  "QWEN_WATCH_ACTIVITY"):

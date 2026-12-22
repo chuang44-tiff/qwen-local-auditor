@@ -32,10 +32,10 @@ the length, 60..3600 s.
 
 Whenever `--next-ask` returns, it first prints on stderr one line per action taken on that run
 from the watch page since the last return, e.g. `page: note to a1b2c3d4e5f6/alpha at 14:02
-(212 chars)`, `page: ask <id> to ...`, `page: answer q3 to ...`. Read the note text only if you
-need it (`qwen-agent --notes ADDRESS`, or `--answer ADDRESS ID` for an ask's reply). A run nobody
-listens to with `--next-ask` reports nothing; start a listener whenever you launch a run you may
-steer.
+(212 chars)`, `page: steer to ...`, `page: ask <id> to ...`, `page: answer q3 to ...`. Read the
+note text only if you need it (`qwen-agent --notes ADDRESS`, or `--answer ADDRESS ID` for an
+ask's reply). A run nobody listens to with `--next-ask` reports nothing; start a listener
+whenever you launch a run you may steer.
 
 Pick the helper's model per ask. Any model works: a cheap one is enough for a plain test
 failure, and a stronger one is worth it when the check itself looks wrong. Nothing in

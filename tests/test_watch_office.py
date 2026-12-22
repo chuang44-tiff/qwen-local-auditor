@@ -7,6 +7,7 @@ DOM node across the poll's HTML swap -- the canvas now, the composer later. The
 node checks evaluate the page's whole script under the same stub tests/test_watch.py
 prepares; the pure builders and the CSS are checked on its text."""
 import json
+import re
 import shutil
 
 import pytest
@@ -1333,12 +1334,19 @@ def test_flight_key_names_desks_and_solo_runs():
 
 # ------------------------------------------- task 13: send from the page
 
+def _composer_table():
+    """The one table of what each mode shows."""
+    text = page_text()
+    at = text.index("var COMPOSER_MODES=")
+    return text[at:text.index("\n};", at)]
+
+
 def _composer_src():
     """The send box's own code, as written: the kept node, the mode switch, the
     enable rule, the send, the ask's one-second listen and the option handler."""
     return "".join(_page_fn(n) for n in
-                   ("composerNode", "setComposerMode", "composerEnable",
-                    "sendFromComposer", "pollAsk", "optionClick"))
+                   ("composerNode", "setComposerMode", "composerSteer",
+                    "composerEnable", "sendFromComposer", "pollAsk", "optionClick"))
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
@@ -1371,12 +1379,13 @@ def test_composer_is_a_kept_node_not_html():
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
 def test_focus_and_caret_survive_the_swap():
-    """The textarea and the buttons carry data-fk (compose:text, compose:note,
-    compose:ask, compose:answer, compose:cancel); focusKey() records the caret
+    """The textarea, the mode dropdown and the button carry data-fk (compose:text,
+    compose:mode, compose:send, compose:cancel); focusKey() records the caret
     inside a focused textarea and refocus() puts the selection back with the
     focus -- the exact path paint() takes every poll through swap()'s fillSlots."""
     src = _page_fn("composerNode")
-    assert "compose:text" in src
+    for need in ("compose:text", "compose:mode", "compose:send"):
+        assert need in src, need
     assert _page_true(
         '(function(){'
         'document.activeElement={tagName:"TEXTAREA",hasAttribute:function(){return true},'
@@ -1395,25 +1404,32 @@ def test_focus_and_caret_survive_the_swap():
     assert _page_true(
         '(function(){'
         'document.activeElement={tagName:"BUTTON",hasAttribute:function(){return true},'
-        'getAttribute:function(){return "compose:note"}};'
+        'getAttribute:function(){return "compose:send"}};'
         'var k=focusKey();'
-        'if(!(k&&k.v==="compose:note"&&k.s0===undefined))return false;'
+        'if(!(k&&k.v==="compose:send"&&k.s0===undefined))return false;'
         'var n=0;'
         'app={querySelectorAll:function(){return ['
-        '{getAttribute:function(){return "compose:note"},focus:function(){n++}}]}};'
+        '{getAttribute:function(){return "compose:send"},focus:function(){n++}}]}};'
         'refocus(k);return n===1;})()')
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
 def test_composer_copy_and_limits():
-    """The box says what it does and holds the server's limits: Send note and Ask
-    side by side, an answer mode with its mode line and Cancel, the count against
-    the 8000 the textarea itself caps, and the placeholders that name the agent."""
+    """The box says what it does and holds the server's limits: one dropdown
+    (Ask, Note, Steer now) and one button that names the action, a hint per mode,
+    an answer mode with its mode line and Cancel, and the count against the 8000
+    the textarea itself caps."""
     src = _composer_src()
-    for need in ("Send note", "Ask", "Send answer", "Answering the question above.",
-                 "Cancel", "/ 8000", "maxLength=8000", "Write to ",
-                 "A note steers it; Ask waits for its reply.", "Your answer to "):
-        assert need in src, need
+    for need in ("Send note", "Ask", "Stop & steer", "Send answer", "Steer now",
+                 "How to send", "Answering the question above.", "Cancel",
+                 "/ 8000", "maxLength=8000", "Your answer to ",
+                 "Ask a question. It is answered on the side; ", " keeps working.",
+                 "Write a note to ", " what to do instead.",
+                 "Answered on the side in seconds; the agent keeps working and "
+                 "won't see it.",
+                 "The agent reads it at its next step.",
+                 "Stops what the agent is doing right now and hands it this note."):
+        assert need in page_text() and need in src + _composer_table(), need
 
 
 def test_post_json_sends_key_header():
@@ -1480,7 +1496,8 @@ def test_send_errors_shown_as_text():
 # attributes, stored event handlers (so a test can fire input/keydown/click/submit)
 _MINI_DOM = '''
 function _nd(tag){return {tag:tag,children:[],attrs:{},style:{},value:"",
-  placeholder:"",textContent:"",disabled:false,parentNode:null,firstChild:null,
+  placeholder:"",textContent:"",disabled:false,hidden:false,className:"",
+  parentNode:null,firstChild:null,
   appendChild:function(c){this.children.push(c);this.firstChild=this.children[0];
     c.parentNode=this;return c;},
   removeChild:function(c){var i=this.children.indexOf(c);
@@ -1504,15 +1521,28 @@ function _nd(tag){return {tag:tag,children:[],attrs:{},style:{},value:"",
 document.createElement=function(tag){return _nd(tag);};
 '''
 
+# the send path's stubs: every POST is recorded and left pending (pr[i]._f lands
+# it), what the screen reader is told lands in said
+_SEND_STUB = '''
+var calls=[],pr=[],said=[];
+postJson=function(p,b){calls.push([p,b]);var o={};
+  o.then=function(f,r){o._f=f;o._r=r;return o;};pr.push(o);return o;};
+flyFromMail=function(){};fetchThread=function(){};say=function(){};
+srSay=function(m){said.push(m);};pollAsk=function(){};
+var OK200={status:200,data:{ok:true,id:"n1",state:"queued",answered:null}};
+function pick(f,v){f._sel.value=v;f._sel._h.change();}
+function type(f,t){f._ta.value=t;f._ta._h.input();}
+function chord(f){f._ta._h.keydown({key:"Enter",ctrlKey:true,preventDefault:function(){}});}
+'''
+
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
 def test_composer_is_a_kept_node_and_switches_modes():
     """Driven under a mini DOM: one node per address (the same address reuses it,
-    another builds a fresh empty one), note mode carries Send note + Ask, answer
-    mode one Send answer behind its mode line, Cancel returns to note with the
-    draft kept, the count and the disabled buttons follow the box, and
-    Ctrl/Cmd+Enter submits the note -- never Ask -- as the default; an answer
-    mode submits the answer."""
+    another builds a fresh empty one in Ask mode), one dropdown and one button
+    whose word, class, placeholder and hint follow the mode, answer mode behind
+    its mode line with the dropdown hidden, and the count and the disabled button
+    follow the box."""
     assert _page_true(_MINI_DOM + '''
       (function(){
       var a=composerNode("r1/coder","coder");
@@ -1522,51 +1552,387 @@ def test_composer_is_a_kept_node_and_switches_modes():
         a.children[0].textContent==="Message to coder"&&
         a.children[1].tag==="textarea"&&a.children[1].maxLength===8000&&
         a.children[1].attrs["data-fk"]==="compose:text"&&
-        a.children[1].placeholder==="Write to coder. A note steers it; Ask waits for its reply."&&
         a.children[2].className==="m-bar"&&
-        a.children[2].children[0].className==="m-count"&&
-        a.children[2].children[0].textContent==="0 / 8000"&&
-        a.children[3].className==="m-err"&&a.children[3].attrs.role==="alert";
-      var bs=a.children[2].children[1].children;
-      ok=ok&&bs.length===2&&bs[0].textContent==="Send note"&&
-        bs[0].className==="m-btn"&&bs[0].attrs["data-fk"]==="compose:note"&&
-        bs[1].textContent==="Ask"&&bs[1].className==="m-btn primary"&&
-        bs[1].attrs["data-fk"]==="compose:ask"&&
-        bs[0].disabled===true&&bs[1].disabled===true;      // empty: no send
-      var sentKinds=[];sendFromComposer=function(k){sentKinds.push(k);};
+        a.children[3].className==="m-hint"&&
+        a.children[4].className==="m-err"&&a.children[4].attrs.role==="alert";
+      var bar=a.children[2],sl=bar.children[0],cnt=bar.children[1],
+          b=bar.children[2],hint=a.children[3];
+      ok=ok&&bar.children.length===3&&sl.tag==="select"&&sl.value==="ask"&&
+        sl.attrs["aria-label"]==="How to send"&&sl.attrs["data-fk"]==="compose:mode"&&
+        sl.attrs["aria-describedby"]===hint.id&&!!hint.id&&
+        sl.children.map(function(o){return o.value;}).join()==="ask,note,steer"&&
+        sl.children[0].textContent==="Ask"&&sl.children[1].textContent==="Note"&&
+        sl.children[2].disabled===true&&            // no steer data yet
+        cnt.textContent==="0 / 8000"&&
+        b.tag==="button"&&b.type==="submit"&&b.attrs["data-fk"]==="compose:send"&&
+        b.textContent==="Ask"&&b.className==="m-btn primary"&&b.disabled===true&&
+        a._ta.placeholder==="Ask a question. It is answered on the side; coder keeps working."&&
+        hint.textContent==="Answered on the side in seconds; the agent keeps working and won't see it.";
       a._ta.value="hi";a._ta._h.input();
-      ok=ok&&a._cnt.textContent==="2 / 8000"&&
-        a._note.disabled===false&&a._ask.disabled===false;
-      a._ta._h.keydown({key:"Enter",ctrlKey:true,preventDefault:function(){}});
-      ok=ok&&sentKinds.join()==="note";                     // Ask is NOT the default
+      ok=ok&&cnt.textContent==="2 / 8000"&&b.disabled===false;
+      setComposerMode("note");
+      ok=ok&&sl.value==="note"&&b.textContent==="Send note"&&b.className==="m-btn primary"&&
+        a._ta.placeholder==="Write a note to coder."&&
+        hint.textContent==="The agent reads it at its next step.";
+      setComposerMode("steer");
+      ok=ok&&sl.value==="steer"&&b.textContent==="Stop & steer"&&
+        b.className==="m-btn steer"&&
+        a._ta.placeholder==="Tell coder what to do instead."&&
+        hint.textContent==="Stops what the agent is doing right now and hands it this note.";
       setComposerMode("answer","q7","Use csv");             // an option was clicked
       var m=a.children[0];
       ok=ok&&m.className==="m-mode"&&
         m.textContent==="Answering the question above."&&
         m.children[0].textContent==="Cancel"&&m.children[0].type==="button"&&
         m.children[0].attrs["data-fk"]==="compose:cancel"&&
+        sl.hidden===true&&hint.hidden===true&&hint.textContent===""&&
         a._ta.placeholder==="Your answer to coder"&&a._ta.value==="Use csv"&&
-        a._btns.children.length===1&&
-        a._btns.children[0].textContent==="Send answer"&&
-        a._btns.children[0].attrs["data-fk"]==="compose:answer"&&
-        cMode==="answer"&&cQ==="q7";
-      a._ta._h.keydown({key:"Enter",metaKey:true,preventDefault:function(){}});
-      ok=ok&&sentKinds.join()==="note,answer";          // answer mode -> the answer
-      m.children[0]._h.click();                             // Cancel: note again, kept
-      ok=ok&&cMode==="note"&&a.children[0].tag==="label"&&
-        a._ta.value==="Use csv"&&a._btns.children.length===2;
-      var b=composerNode("r2/beta","beta");                 // other agent: new, empty
-      ok=ok&&b!==a&&COMPOSER===b&&KEPT["composer"]===b&&b._ta.value===""&&
-        b._ta.placeholder==="Write to beta. A note steers it; Ask waits for its reply.";
-      return ok;})()''')
+        b.textContent==="Send answer"&&b.className==="m-btn primary"&&
+        bar.children.length===3&&cMode==="answer"&&cQ==="q7";
+      var c=composerNode("r2/beta","beta");                 // other agent: new, empty
+      return ok&&c!==a&&COMPOSER===c&&KEPT["composer"]===c&&c._ta.value===""&&
+        cMode==="ask"&&c._sel.value==="ask"&&c._sel.hidden===false&&
+        c._send.textContent==="Ask";})()''')
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_ctrl_enter_sends_the_selected_mode():
+    """Ctrl/Cmd+Enter and the button send the mode the button shows: Ask by
+    default and no urgent key, Note a plain note, Steer now an urgent note, an
+    answer to /api/answer."""
+    assert _page_true(_MINI_DOM + _SEND_STUB + '''
+      (function(){
+      var a=composerNode("r1/coder","coder");
+      composerSteer(a,{left:3,max:5});
+      type(a,"  keep me  ");chord(a);
+      var b=calls[0][1];
+      var ok=calls[0][0]==="/api/send"&&b.kind==="ask"&&!("urgent" in b)&&
+        b.address==="r1/coder"&&b.text==="  keep me  ";
+      chord(a);                                  // in flight: no second send
+      ok=ok&&calls.length===1&&a._send.disabled===true;
+      pr[0]._f(OK200);
+      pick(a,"note");type(a,"n");a._h.submit({preventDefault:function(){}});
+      b=calls[1][1];
+      ok=ok&&calls[1][0]==="/api/send"&&b.kind==="note"&&!("urgent" in b);
+      pr[1]._f(OK200);
+      pick(a,"steer");type(a,"s");chord(a);
+      b=calls[2][1];
+      ok=ok&&calls[2][0]==="/api/send"&&b.kind==="note"&&b.urgent===true;
+      pr[2]._f(OK200);
+      setComposerMode("answer","q2","yes please");chord(a);
+      b=calls[3][1];
+      return ok&&calls[3][0]==="/api/answer"&&b.q==="q2"&&b.text==="yes please"&&
+        !("urgent" in b)&&!("kind" in b);})()''')
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_mode_resets_only_after_a_successful_send():
+    """A 200 takes the box back to Ask, empty; a refusal keeps the mode and every
+    word; another agent's box starts at Ask, and a late 200 for the old agent
+    leaves the new box's words and mode alone."""
+    assert _page_true(_MINI_DOM + _SEND_STUB + '''
+      (function(){
+      var a=composerNode("r1/coder","coder");
+      composerSteer(a,{left:3,max:5});
+      pick(a,"steer");type(a,"stop that");chord(a);
+      pr[0]._f({status:400,data:{ok:false,error:"no steers left"}});
+      var ok=cMode==="steer"&&a._sel.value==="steer"&&a._ta.value==="stop that"&&
+        a._send.textContent==="Stop & steer"&&a._err.textContent==="no steers left";
+      chord(a);pr[1]._r(new Error("viewer down"));
+      ok=ok&&cMode==="steer"&&a._ta.value==="stop that"&&
+        calls[1][1].urgent===true;
+      chord(a);pr[2]._f(OK200);
+      ok=ok&&cMode==="ask"&&a._sel.value==="ask"&&a._ta.value===""&&
+        a._send.textContent==="Ask"&&a._err.textContent==="";
+      pick(a,"steer");type(a,"again");chord(a);
+      var b=composerNode("r2/beta","beta");
+      ok=ok&&cMode==="ask"&&b._sel.value==="ask";
+      composerSteer(b,{left:5,max:5});pick(b,"note");type(b,"mine");
+      var n=said.length;
+      pr[3]._f(OK200);
+      return ok&&cMode==="note"&&b._ta.value==="mine"&&b._sel.value==="note"&&
+        said.length===n;})()''')
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_cancel_answer_returns_to_ask_with_the_draft():
+    assert _page_true(_MINI_DOM + '''
+      (function(){
+      var a=composerNode("r1/coder","coder");
+      setComposerMode("answer","q7","Use csv");
+      if(a._sel.hidden!==true)return false;
+      a.children[0].children[0]._h.click();
+      return cMode==="ask"&&cQ===null&&a.children[0].tag==="label"&&
+        a._sel.hidden===false&&a._sel.value==="ask"&&a._ta.value==="Use csv"&&
+        a._send.textContent==="Ask";})()''')
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_steer_option_counts_down_and_disables():
+    """The option says how many steers are left and says why it is off; a box in
+    Steer now whose option goes off falls back to Ask, says so, keeps the text."""
+    assert _page_true(_MINI_DOM + _SEND_STUB + '''
+      (function(){
+      var a=composerNode("r1/coder","coder"),o=a._sel.children[2];
+      composerSteer(a,{left:3,max:5});
+      var ok=o.textContent==="\\u200bSteer now (3 left)"&&o.disabled===false&&!o.title;
+      composerSteer(a,{left:0,max:5});
+      ok=ok&&o.textContent==="\\u200bSteer now (0 left)"&&o.disabled===true&&
+        o.title==="All 5 steers for this run are used";
+      composerSteer(a,{left:0,max:0});
+      ok=ok&&o.disabled===true&&o.title==="Steer now is turned off";
+      composerSteer(a,null);               // messages cannot be sent: no claim
+      ok=ok&&o.disabled===true&&!o.title&&o.textContent==="\\u200bSteer now"&&
+        said.length===0&&cMode==="ask";
+      composerSteer(a,{left:1,max:5});pick(a,"steer");type(a,"stop");
+      composerSteer(a,{left:0,max:5});
+      return ok&&cMode==="ask"&&a._sel.value==="ask"&&a._ta.value==="stop"&&
+        a._send.textContent==="Ask"&&said[said.length-1]==="Ask selected";})()''')
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_paint_keeps_the_steer_option_current_and_never_leaves_it_armed():
+    """paint() feeds the option from the thread; a thread that cannot be sent to,
+    or another agent being picked, takes an armed Steer now back to Ask."""
+    assert _page_true(_MINI_DOM + _SEND_STUB + '''
+      (function(){
+      swap=function(){};officeModel=function(){return [];};officeUpdate=function(){};
+      topbar=function(){return "";};overview=function(){return "";};
+      sel="r1/coder";KEY_OK=true;
+      var t={name:"coder",can_send:true,steer:{left:2,max:5},items:[]};
+      threads[sel]=t;
+      function go(){paint({runs:[]},"");}
+      go();var a=COMPOSER,o=a._sel.children[2];
+      var ok=o.textContent==="\\u200bSteer now (2 left)"&&o.disabled===false;
+      pick(a,"steer");type(a,"words");go();
+      ok=ok&&cMode==="steer";
+      t.can_send=false;t.steer={left:0,max:5};go();
+      ok=ok&&cMode==="ask"&&o.disabled===true&&!o.title&&a._ta.value==="words";
+      t.can_send=true;t.steer={left:2,max:5};go();pick(a,"steer");
+      sel=null;go();                               // unpicked
+      ok=ok&&cMode==="ask"&&a._send.textContent==="Ask"&&a._ta.value==="words";
+      sel="r1/coder";go();pick(a,"steer");
+      sel="r2/beta";go();                          // another, its thread not in yet
+      return ok&&cMode==="ask"&&a._sel.value==="ask";})()''')
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_mode_change_is_announced():
+    assert _page_true(_MINI_DOM + '''
+      (function(){
+      var sr={textContent:""};
+      document.getElementById=function(){return sr;};
+      var pr=[];
+      postJson=function(){var o={};o.then=function(f){o._f=f;return o;};pr.push(o);return o;};
+      flyFromMail=function(){};fetchThread=function(){};pollAsk=function(){};
+      var a=composerNode("r1/coder","coder");
+      composerSteer(a,{left:3,max:5});
+      a._sel._h.mousedown({});a._sel.value="steer";a._sel._h.change();
+      var ok=sr.textContent==="Steer now selected"&&a._ta._focused===true;
+      a._sel.value="note";a._sel._h.change();
+      ok=ok&&sr.textContent==="Note selected";
+      a._ta.value="x";a._h.submit({preventDefault:function(){}});
+      pr[0]._f({status:200,data:{ok:true,id:"n1"}});
+      ok=ok&&sr.textContent==="Ask selected";
+      // a reset by switching agents is said too, so the next pick is news again
+      a._sel.value="steer";a._sel._h.change();
+      var b=composerNode("r2/beta","beta");
+      ok=ok&&sr.textContent==="Ask selected"&&cMode==="ask";
+      composerSteer(b,{left:3,max:5});b._sel.value="steer";b._sel._h.change();
+      setComposerMode("answer","q1","");
+      b.children[0].children[0]._h.click();                    // Cancel
+      return ok&&sr.textContent==="Ask selected";})()''')
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_enter_on_the_dropdown_never_submits():
+    """Some browsers submit the form on Enter in a closed select: with Steer now
+    picked by the arrow keys that would stop the agent, so a submit that arrives
+    with the dropdown focused sends nothing."""
+    assert _page_true(_MINI_DOM + _SEND_STUB + '''
+      (function(){
+      var a=composerNode("r1/coder","coder");
+      composerSteer(a,{left:3,max:5});pick(a,"steer");type(a,"stop");
+      document.activeElement=a._sel;
+      a._h.submit({preventDefault:function(){}});
+      var ok=calls.length===0&&a._ta.value==="stop";
+      document.activeElement=a._send;
+      a._h.submit({preventDefault:function(){}});
+      return ok&&calls.length===1&&calls[0][1].urgent===true;})()''')
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_typing_on_the_dropdown_picks_nothing():
+    """"Steer now" is the one option that starts with s: type-ahead on the focused
+    dropdown would arm it mid-sentence, so a typed character is eaten there. Space
+    (opens the list), the navigation keys and the browser's shortcuts pass."""
+    assert _page_true(_MINI_DOM + '''
+      (function(){
+      var a=composerNode("r1/coder","coder");
+      function eaten(e){var n=0;e.preventDefault=function(){n++;};
+        a._sel._h.keydown(e);return n===1;}
+      var ok=eaten({key:"s"})&&eaten({key:"S",shiftKey:true})&&eaten({key:"n"})&&
+        eaten({key:"?"});
+      [" ","Enter","Tab","Escape","ArrowDown","Home","End","PageDown","F5"]
+        .forEach(function(k){ok=ok&&!eaten({key:k});});
+      return ok&&!eaten({key:"s",ctrlKey:true})&&!eaten({key:"r",metaKey:true})&&
+        !eaten({key:"d",altKey:true});})()''')
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_type_ahead_cannot_reach_steer_now():
+    """In the open list no key reaches the page, and Escape, Tab or a click away
+    commit what type-ahead highlighted. So the option's text starts with a
+    character nobody types: a zero-width space, which shows nothing."""
+    assert _page_true(_MINI_DOM + '''
+      (function(){
+      var a=composerNode("r1/coder","coder"),o=a._sel.children[2];
+      function guarded(){return o.textContent.charCodeAt(0)===0x200b&&
+        o.textContent.trim().charCodeAt(0)===0x200b&&
+        o.textContent.indexOf("Steer now")===1;}
+      var ok=guarded();                          // before any thread data
+      composerSteer(a,{left:3,max:5});ok=ok&&guarded();
+      composerSteer(a,{left:0,max:5});return ok&&guarded();})()''')
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_a_held_ctrl_enter_sends_once():
+    """Key repeat must not send again: not the urgent note that just failed, and
+    not an empty Ask after one that landed."""
+    assert _page_true(_MINI_DOM + _SEND_STUB + '''
+      (function(){
+      var a=composerNode("r1/coder","coder"),eaten=0;
+      composerSteer(a,{left:3,max:5});pick(a,"steer");type(a,"stop");
+      function held(){a._ta._h.keydown({key:"Enter",ctrlKey:true,repeat:true,
+        preventDefault:function(){eaten++;}});}
+      chord(a);pr[0]._f({status:400,data:{ok:false,error:"no"}});
+      held();
+      var ok=calls.length===1&&eaten===1;
+      chord(a);pr[1]._f(OK200);
+      held();
+      return ok&&calls.length===2&&eaten===2;})()''')
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_a_change_from_a_box_left_behind_does_nothing():
+    assert _page_true(_MINI_DOM + _SEND_STUB + '''
+      (function(){
+      var a=composerNode("r1/coder","coder");
+      var b=composerNode("r2/beta","beta");
+      a._sel.value="note";a._sel._h.mousedown({});a._sel._h.change();
+      return cMode==="ask"&&b._sel.value==="ask"&&said.length===0&&
+        !a._ta._focused;})()''')
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_repaint_waits_while_the_dropdown_is_open():
+    """A swap would close the open dropdown: paint() waits after a mousedown or an
+    opening key, until change, blur or 15 s."""
+    assert _page_true(_MINI_DOM + '''
+      (function(){
+      var now=1000000,n=0;Date.now=function(){return now;};
+      srSay=function(){};swap=function(){n++;};
+      officeModel=function(){return [];};officeUpdate=function(){};
+      topbar=function(){return "";};overview=function(){return "";};
+      function go(){var was=n;paint({runs:[]},"");return n>was;}
+      sel="r1/coder";KEY_OK=true;
+      threads[sel]={name:"coder",can_send:true,steer:{left:2,max:5},items:[]};
+      var ok=go(),a=COMPOSER,h=a._sel._h;
+      h.mousedown({});ok=ok&&!go();
+      a._sel.value="note";h.change();
+      ok=ok&&go()&&a._ta._focused===true;       // picked with the pointer
+      // picked with the keys: the focus stays on the dropdown, so the arrows
+      // go on from Ask to Note to Steer now -- even after an earlier pointer pick
+      a._ta._focused=false;
+      var v=["ask","note","steer"];
+      for(var j=0;j<v.length;j++){
+        h.keydown({key:"ArrowDown",preventDefault:function(){}});
+        a._sel.value=v[j];h.change();
+        ok=ok&&cMode===v[j]&&a._ta._focused===false&&go();}
+      var keys=["Enter"," ","ArrowUp","ArrowDown"];
+      for(var i=0;i<keys.length;i++){
+        h.keydown({key:keys[i],preventDefault:function(){}});
+        ok=ok&&!go();h.blur();ok=ok&&go();}
+      h.keydown({key:"Tab",preventDefault:function(){}});ok=ok&&go();
+      // Alt+Left/Right is the browser's Back and Forward; Alt+Down, Alt+Up and F4
+      // open a closed select on Windows
+      ["ArrowLeft","ArrowRight"].forEach(function(k){
+        h.keydown({key:k,altKey:true,preventDefault:function(){}});ok=ok&&go();});
+      [{key:"ArrowDown",altKey:true},{key:"ArrowUp",altKey:true},{key:"F4"}]
+        .forEach(function(e){e.preventDefault=function(){};h.keydown(e);
+          ok=ok&&!go();h.blur();ok=ok&&go();});
+      h.mousedown({});now+=14999;ok=ok&&!go();now+=1;
+      return ok&&go();})()''')
+
+
+def test_steer_button_contrast():
+    """The warning button's dark text reads at 4.5:1 on --warn in every theme."""
+    text = page_text()
+    ink = re.search(r"\.m-btn\.steer\{background:var\(--warn\);"
+                    r"border-color:var\(--warn\);color:(#[0-9a-fA-F]{6})\}", text).group(1)
+    warns = re.findall(r"--warn:(#[0-9a-fA-F]{6})", text)
+    assert len(warns) == 3                      # light and both dark blocks
+
+    def lum(colour):
+        parts = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, b = [p / 12.92 if p <= 0.04045 else ((p + 0.055) / 1.055) ** 2.4
+                   for p in parts]
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    for warn in warns:
+        hi, lo = sorted((lum(warn), lum(ink)), reverse=True)
+        assert (hi + 0.05) / (lo + 0.05) >= 4.5, warn
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_thread_copy_for_side_and_steer():
+    def msg(**kw):
+        item = {"key": "k", "id": "i", "t": 1700000000, "who": "you", "text": "x",
+                "cut": False, "state": "delivered", "state_t": 1700000001,
+                "reason": None}
+        item.update(kw)
+        return _page_html("msgHtml(%s,'coder')" % json.dumps(item))
+
+    side = msg(kind="reply", who="coder", via="side")
+    assert ", side answer</span>" in side
+    assert "Side answer: the agent didn't see this" in side
+    plain = msg(kind="reply", who="coder", via=None)
+    assert ", reply</span>" in plain and "Side answer" not in plain
+
+    waiting = msg(kind="ask", state="queued", reason="side", reply="waiting")
+    assert "Answering on the side…" in waiting and 'data-fmt="mss"' in waiting
+    assert "waiting for a reply" not in waiting and ">queued<" not in waiting
+    assert "the first answer on a long session can take up to 30 s" in waiting
+    fresh = _page_html('msgHtml({kind:"ask",id:"i",t:Date.now()/1000,text:"x",'
+                       'state:"queued",reason:"side",reply:"waiting"},"coder")')
+    assert "Answering on the side…" in fresh and "up to 30 s" not in fresh
+    answered = msg(kind="ask", reason="side", reply="answered")
+    assert "delivered" not in answered          # the agent never got it
+
+    failed = msg(kind="ask", reason="side_ask_failed: <b>exit 1</b>", reply="waiting")
+    assert "The side answer failed, so the agent was asked directly" in failed
+    assert "waiting for a reply" in failed and "<b>" not in failed
+
+    steered = msg(kind="note", urgent=True, interrupted=True, tool="Bash")
+    assert "Stopped Bash and steered" in steered and "delivered" in steered
+    no_tool = msg(kind="note", urgent=True, interrupted=True, tool=None)
+    assert "Stopped the agent and steered" in no_tool
+    hostile = msg(kind="note", urgent=True, interrupted=True, tool="<img>")
+    assert "<img>" not in hostile and "Stopped &lt;img&gt; and steered" in hostile
+    stuck = msg(kind="note", urgent=True, interrupted=False, tool="Bash",
+                reason="steer_interrupt_failed: <b>nope</b>")
+    assert "Couldn't stop it; delivered as a note" in stuck and "<b>" not in stuck
+    assert "steered" not in stuck
+    unread = msg(kind="note", state="undelivered", reason="not_read_after_interrupt",
+                 urgent=True, interrupted=False, tool=None)
+    assert "The agent did not read this note" in unread
+    assert "not_read_after_interrupt" not in unread and "stopped" not in unread.lower()
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
 def test_send_uses_the_two_paths_and_reports_refusals():
-    """The submits post /api/send for note and ask (untrimmed text, the address)
-    and /api/answer for an answer (with its question id); in flight the buttons
-    are disabled; a refusal keeps every typed word and shows the viewer's own
-    error in m-err; a 200 clears the box, back to note mode, flies the words,
+    """In flight the button is disabled; a refusal keeps every typed word and
+    shows the viewer's own error in m-err; a 200 clears the box, flies the words,
     refetches the thread and gives an ask its pending id and listening chain."""
     assert _page_true(_MINI_DOM + '''
       (function(){
@@ -1579,42 +1945,36 @@ def test_send_uses_the_two_paths_and_reports_refusals():
       sel="r1/coder";KEY_OK=true;
       var a=composerNode("r1/coder","coder");
       a._ta.value="  keep me  ";a._ta._h.input();
-      a._h.submit({preventDefault:function(){},submitter:a._note});
-      var ok=calls.length===1&&calls[0][0]==="/api/send"&&
-        calls[0][1].address==="r1/coder"&&calls[0][1].kind==="note"&&
-        calls[0][1].text==="  keep me  "&&
-        a._note.disabled===true&&a._ask.disabled===true;        // in flight
+      a._h.submit({preventDefault:function(){}});
+      var ok=calls.length===1&&a._send.disabled===true;       // in flight
       pr[0]._f({status:409,data:{ok:false,error:"run not running (it ended): r1/coder"}});
       ok=ok&&a._err.textContent==="run not running (it ended): r1/coder"&&
-        a._ta.value==="  keep me  "&&a._note.disabled===false;  // draft kept
-      a._h.submit({preventDefault:function(){},submitter:a._ask});
+        a._ta.value==="  keep me  "&&a._send.disabled===false;  // draft kept
+      a._h.submit({preventDefault:function(){}});
       pr[1]._f({status:200,data:{ok:true,id:"n5",state:"queued",answered:null}});
-      ok=ok&&calls[1][0]==="/api/send"&&calls[1][1].kind==="ask"&&
+      ok=ok&&calls[1][1].kind==="ask"&&
         pendingAsk["r1/coder"]==="n5"&&qs.length===1&&qs[0][0]===1000&&
         flew.length===1&&flew[0][0]==="r1/coder"&&flew[0][1]==="  keep me  "&&
-        a._ta.value===""&&a._err.textContent===""&&cMode==="note";
-      setComposerMode("answer","q2","yes please");
-      a._h.submit({preventDefault:function(){},submitter:a._ans});
-      pr[2]._f({status:200,data:{ok:true,id:"n6",state:"queued",answered:"q2"}});
-      ok=ok&&calls[2][0]==="/api/answer"&&calls[2][1].q==="q2"&&
-        calls[2][1].text==="yes please"&&pendingAsk["r1/coder"]==="n5";
+        a._ta.value===""&&a._err.textContent==="";
+      setComposerMode("note");a._ta.value="a note";a._ta._h.input();
+      a._h.submit({preventDefault:function(){}});
+      pr[2]._f({status:200,data:{ok:true,id:"n6",state:"queued",answered:null}});
+      ok=ok&&pendingAsk["r1/coder"]==="n5";          // only an ask is listened for
+      // an empty box still SUBMITS from the keyboard (the disabled button cannot
+      // be clicked); the server refuses it
       a._ta._h.keydown({key:"Enter",ctrlKey:true,preventDefault:function(){}});
-      // an empty box still SUBMITS from the keyboard (the disabled buttons cannot be
-      // clicked; requestSubmit on a disabled submitter would throw InvalidStateError):
-      ok=ok&&calls[3][0]==="/api/send"&&calls[3][1].kind==="note"&&
-        calls[3][1].text==="";                             // note, never Ask
+      ok=ok&&calls.length===4&&calls[3][1].text==="";
       pr[3]._f({status:400,data:{ok:false,error:"note text is empty after strip"}});
       ok=ok&&a._err.textContent==="note text is empty after strip";
       a._ta.value="draft kept";a._ta._h.input();
-      a._h.submit({preventDefault:function(){},submitter:a._note});
+      a._h.submit({preventDefault:function(){}});
       a._ta._h.keydown({key:"Enter",ctrlKey:true,preventDefault:function(){}});
-      // mid-flight the chord is stopped by sendFromComposer's guard -- no throw,
-      // no second send: exactly one /api/send beyond the empty one
+      // mid-flight the chord is stopped by sendFromComposer's guard
       pr[4]._r(new Error("viewer down"));                  // the viewer died mid-send:
-      return ok&&calls.length===5&&calls[4][0]==="/api/send"&&   // unstranded buttons,
+      return ok&&calls.length===5&&                        // unstranded button,
         a._err.textContent==="Could not reach the viewer."&&     // said in the error,
-        a._ta.value==="draft kept"&&a._note.disabled===false&&   // draft kept,
-        COMPOSER===a&&cMode==="note";})()''')
+        a._ta.value==="draft kept"&&a._send.disabled===false&&   // draft kept
+        COMPOSER===a;})()''')
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
@@ -1768,14 +2128,14 @@ def test_switching_agent_mid_send_reenables_new_box():
         sel=addr;
         var a=composerNode(addr,"u");
         a._ta.value="words";a._ta._h.input();
-        a._h.submit({preventDefault:function(){},submitter:a._note});
-        if(a._note.disabled!==true)return false;              // in flight
+        a._h.submit({preventDefault:function(){}});
+        if(a._send.disabled!==true)return false;              // in flight
         var b=composerNode(addr+"2","v");                     // away mid-send
-        if(!(b._note.disabled===true&&b._ask.disabled===true))return false;
+        if(b._send.disabled!==true)return false;
         b._ta.value="typing";b._ta._h.input();                // typed: only the
-        if(b._note.disabled!==true)return false;              // landing may free it
+        if(b._send.disabled!==true)return false;              // landing may free it
         land(pr[pr.length-1]);
-        return b._note.disabled===false&&b._ask.disabled===false&&cBusy===0;}
+        return b._send.disabled===false&&cBusy===0;}
       return one("r1/a",function(o){o._f({status:200,data:{ok:true,id:"n1",
           state:"queued",answered:null}});})&&
         one("r2/b",function(o){o._f({status:409,data:{ok:false,error:"no"}});})&&
@@ -1823,25 +2183,25 @@ def test_focus_returns_to_textarea_after_send():
       var a=composerNode("r1/coder","coder");
       a._ta.value="hello";a._ta._h.input();
       document.activeElement=a._ta;a._ta._focused=false;     // caret inside
-      a._h.submit({preventDefault:function(){},submitter:a._note});
+      a._h.submit({preventDefault:function(){}});
       document.activeElement=null;                           // the rebuild drops it
       pr[0]._f({status:200,data:{ok:true,id:"n1",state:"queued",answered:null}});
       if(a._ta._focused!==true)return false;                 // back in the box
       var b=composerNode("r2/beta","beta");
       b._ta.value="hi";b._ta._h.input();
       document.activeElement=null;b._ta._focused=false;      // no caret anywhere
-      b._h.submit({preventDefault:function(){},submitter:b._note});
+      b._h.submit({preventDefault:function(){}});
       pr[1]._f({status:200,data:{ok:true,id:"n2",state:"queued",answered:null}});
       if(b._ta._focused)return false;                        // the quiet box stays quiet
       var c=composerNode("r3/gamma","gamma");
       c._ta.value="x";c._ta._h.input();
       document.activeElement=c._ta;c._ta._focused=false;     // caret in C ...
-      c._h.submit({preventDefault:function(){},submitter:c._note});
+      c._h.submit({preventDefault:function(){}});
       var d=composerNode("r4/d","d");                        // ... switched before 200
       pr[2]._f({status:200,data:{ok:true,id:"n3",state:"queued",answered:null}});
       var e=composerNode("r5/eps","eps");
       e._ta.value="y";e._ta._h.input();
-      document.activeElement=e._note;                        // caret on a button:
-      e._h.submit({preventDefault:function(){},submitter:e._note});  // inside too
+      document.activeElement=e._send;                        // caret on a button:
+      e._h.submit({preventDefault:function(){}});  // inside too
       pr[3]._f({status:200,data:{ok:true,id:"n4",state:"queued",answered:null}});
       return c._ta._focused===false&&d._ta._focused!==true&&e._ta._focused===true;})()''')

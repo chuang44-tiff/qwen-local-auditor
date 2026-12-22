@@ -76,6 +76,16 @@ def test_page_line_formats():
                                       % (RUN_ID, clock))
 
 
+def test_a_steer_from_the_page_is_told(tmp_path, monkeypatch):
+    run = make_run(tmp_path, monkeypatch)
+    rec = {"t": 1764600000.1, "action": "steer", "address": RUN_ID, "id": "1-a",
+           "len": 7}
+    write_audit(rec)
+    clock = time.strftime("%H:%M", time.localtime(rec["t"]))
+    assert asks.page_lines(run, RUN_ID) == [
+        "page: steer to %s at %s (7 chars)" % (RUN_ID, clock)]
+
+
 # ------------------------------------------------------------------- page_lines
 
 def test_page_lines_filter_run_and_advance_cursor(tmp_path, monkeypatch):

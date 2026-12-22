@@ -125,7 +125,7 @@ if [ -n "${WRAP_RECORDER:-}" ]; then
   exec bash "$WRAP_RECORDER" "$@"
 fi
 for a in "$@"; do
-  if [ "$a" = stream-json ]; then
+  if [ "$a" = stream-json ] || [ "$a" = --fork-session ]; then
     exec "${FAKE_PY:-python3}" "${FAKE_STREAM_PATH}" "$@"
   fi
 done
@@ -372,6 +372,35 @@ def test_stream_off_keeps_todays_argv_and_makes_no_inbox(tmp_path, server):   # 
 
 # ================================================== the sender CLI, live (4.4/K9/P8)
 
+def test_a_timeout_during_the_side_hold_keeps_the_finished_answer(tmp_path, server):   # noqa: F811
+    fake, _witness = witness_fake(tmp_path)
+    markers, gates, lines = fake_dirs(tmp_path)
+    extra = {"QWEN_WATCH": "1", "QWEN_WATCH_NOSERVE": "1", "FAKE_SIDE_MODE": "hang",
+             "QWEN_SIDE_ASK_TIMEOUT": "300", "XDG_CACHE_HOME": posix(watch_cache(tmp_path)),
+             "QWEN_BASE_URL": base_url(server), "QWEN_CLAUDE_BIN": posix(fake)}
+    extra.update(stream_env(markers, gates, lines, gated=True))
+    proc = subprocess.Popen([BASH, posix(AGENT), "--warn-denials", "--timeout", "30",
+                             "fix the thing"], env=_base_env(tmp_path, extra),
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8",
+                            errors="replace", cwd=str(tmp_path))
+    try:
+        rid, _pointer = wait_pointer(tmp_path)
+        wait_for(lambda: (markers / "m_tool_waited").exists(), timeout=60)
+        notes.queue_note(str(inbox_dir_for(tmp_path, rid)), rid, "how far?", kind="ask")
+        wait_for(lambda: (markers / "m_side").exists(), timeout=60)
+        for gate in ("g_tool", "g_result1"):
+            (gates / gate).touch()
+        out, err = proc.communicate(timeout=90)
+    finally:
+        with contextlib.suppress(Exception):
+            if proc.poll() is None:
+                proc.kill()
+                proc.communicate(timeout=10)
+    assert proc.returncode == 0, out + err
+    assert "answer turn 1" in out and "TIMEOUT" not in err
+    assert "only side answers were still running" in err
+
+
 def test_single_shot_send_wait_notes_end_to_end(tmp_path, server):   # noqa: F811
     fake, _witness = witness_fake(tmp_path)
     markers, gates, lines = fake_dirs(tmp_path)
@@ -396,11 +425,10 @@ def test_single_shot_send_wait_notes_end_to_end(tmp_path, server):   # noqa: F81
         assert r.returncode == 0, r.stderr
         nid1 = r.stdout.strip()
         assert NOTE_ID_RE.fullmatch(nid1), repr(nid1)
-        assert (inbox / "new" / ("%s.json" % nid1)).exists()
+        assert any((inbox / d / ("%s.json" % nid1)).exists()     # a fast driver took it
+                   for d in ("new", "delivered"))
 
-        # --notes: the row with the preview (K9). The parked fake keeps draining and
-        # echoing notes while it waits at its gate, so on a fast runner the driver may
-        # have forwarded the note before we look: the row is `queued` or already
+        # --notes: the row with the preview (K9). The row is `queued` or already
         # `delivered` (both logged bare, so the state column sits between the row's
         # two-space field separators -- matching the bare word would let an
         # `undelivered: ...` row sneak through). The guarantees below (echo marker,
@@ -410,22 +438,28 @@ def test_single_shot_send_wait_notes_end_to_end(tmp_path, server):   # noqa: F81
         assert nid1 in r.stdout and ("  queued  " in r.stdout or "  delivered  " in r.stdout)
         assert "use the utf8 reader" in r.stdout
 
-        # release the tool: the driver forwards, the parked fake echoes -> delivered
+        # release the tool once the note is there: its echo comes when the call returns
+        wait_for(lambda: (markers / "m_note_got").exists(), timeout=60,
+                 message="the note never reached the agent")
         (gates / "g_tool").touch()
-        wait_for(lambda: (markers / "m_note_echoed").exists(), timeout=60,
-                 message="the note was never echoed")
         wait_for(lambda: any(x.get("id") == nid1 and x["state"] == "delivered"
                              for x in notes.read_log(str(inbox))), timeout=30,
                  message="no delivered log line")
 
-        # --send --wait: the outcome line arrives while the fake parks at result 1
-        r = cli(tmp_path, env, "--send", rid, "--wait", "30", "and mind the tail")
+        # --send --wait: the note waits for the reply being written, then opens turn 2
+        def finish_the_reply():
+            wait_for(lambda: len(received_lines(lines)) == 3, timeout=30)
+            (gates / "g_result1").touch()
+
+        finisher = threading.Thread(target=finish_the_reply, daemon=True)
+        finisher.start()
+        r = cli(tmp_path, env, "--send", rid, "--wait", "60", "and mind the tail")
+        finisher.join(60)
         assert r.returncode == 0, r.stdout + r.stderr
         out_lines = r.stdout.splitlines()
         nid2 = out_lines[0]
         assert NOTE_ID_RE.fullmatch(nid2) and out_lines[1].startswith("delivered at ")
 
-        (gates / "g_result1").touch()
         out, err = proc.communicate(timeout=90)
         assert proc.returncode == 0, out + err
     finally:

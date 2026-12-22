@@ -954,11 +954,13 @@ def _drain_inbox(inbox, reason, msg_dir=None):
     that closes an open ask_main question; `share` and `harness` bodies are
     rendered but neither marked nor counted. Neither the marker nor the counter
     can fail the drain: an error there costs a line of reporting, never the
-    round."""
+    round. While the side lane is on (it needs the msg dir) an ask is not drained
+    at all: it stays in new/ for the round's driver, which answers it on the side."""
     if inbox is None:
         return ""
+    side = msg_dir is not None and notes.side_ask_on()
     try:
-        taken = notes.take_pending(inbox, reason)
+        taken = notes.take_pending(inbox, reason, skip_kinds=("ask",) if side else ())
     except (notes.NotesError, OSError):     # a drain that cannot read (a symlinked or
         return ""                           # otherwise unusable inbox) must not eat
                                             # the round it was draining for
@@ -1023,17 +1025,20 @@ def _close_run_inbox(inbox):
 
 def _steering_rows(inbox):
     """The `## Steering notes` rows for report.md (K5): one per note ever logged, its
-    latest state (with its reason), the local time, the id and the 80-character
-    preview. Empty when the inbox holds no log at all -- then the section is absent."""
+    latest state (with its reason, and for an urgent note what it stopped), the local
+    time, the id and the 80-character preview. Empty when the inbox holds no log at all -- then the section is absent."""
     if inbox is None:
         return []
     states, order = notes.latest_states(inbox)
     rows = []
     for note_id in order:
         rec = states[note_id]
-        state = rec.get("state") if rec.get("state") in notes.STATES else "undelivered"
-        reason = rec.get("reason")
-        label = "%s: %s" % (state, reason) if reason else state
+        label = notes.state_label(rec)
+        if rec.get("state") == "delivered" and rec.get("urgent") is True:
+            steered = "delivered, steered now"
+            if rec.get("interrupted") is True and isinstance(rec.get("tool"), str):
+                steered += " (stopped %s)" % rec["tool"]
+            label = steered + label[len("delivered"):]
         rows.append("%s  %s  %s  %s" % (notes.fmt_clock(rec.get("t") or time.time()),
                                         label, note_id,
                                         notes.preview(notes.note_text(inbox, note_id))))
@@ -1856,14 +1861,13 @@ def _run(o):
                 pending["reply"] = (r.get("result") or "")[:1500]
                 flush_pending()
             # A round killed in the middle of an ask leaves the advisor's lock in the
-            # state dir, and advisor_mcp breaks a stale one only after wait + 60 s
-            # (~660 s with the default timeout): every later round would sit on it that
-            # long before it could ask. This call_agent has returned, so the round's
+            # state dir. advisor_mcp takes it over at once only when it can tell that the
+            # recorded holder is dead; otherwise every later round would sit on it (up
+            # to ~660 s with the default timeout) before it could ask. This call_agent has returned, so the round's
             # agent process is gone and no ask can be in flight -- a lock here is dead.
             for d in (advisor_dir, rescue_dir):
                 if d is not None:
-                    with contextlib.suppress(OSError):
-                        os.rmdir(os.path.join(d, "lock"))
+                    advisor_mcp._unlock(d)
             # The tree as the agent left it, taken once and before any check runs:
             # a `cmd` check runs in the live repo, so one that writes a file would
             # otherwise make a round that changed nothing look like progress.

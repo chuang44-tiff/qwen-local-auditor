@@ -514,6 +514,11 @@ STEERING  (send a note to a RUNNING local agent; it arrives as a plain user
                        start with a dash. Exits 0 queued, 2 on a usage error, 3
                        when the target is not there to receive it (no such run,
                        not running, closed, dead).
+      --now            With --send: stop what the agent is doing right now and
+                       hand it this note at once. The tool call it was running is
+                       lost; edits already made stay. At most QWEN_STEER_MAX
+                       (default 5) per agent: each swarm, research or team unit
+                       has its own allowance.
       --wait SECONDS   With --send: also wait up to SECONDS (1..3600) for the
                        outcome. Prints the id, then 'delivered at HH:MM:SS'
                        (exit 0), 'still queued' (10), 'undelivered: <reason>'
@@ -521,8 +526,12 @@ STEERING  (send a note to a RUNNING local agent; it arrives as a plain user
       --notes ADDRESS  One row per note that agent ever received or missed:
                        'HH:MM:SS  state[: reason]  id  first 80 characters'.
       --ask ADDRESS TEXT
-                       Ask a running agent a question; --wait S prints its
-                       reply (default 600 s).
+                       Ask a running agent a question. A side copy of its
+                       session answers in seconds; the agent is not disturbed
+                       and does not see it. If that side copy is off
+                       (QWEN_SIDE_ASK=0) or fails while the agent works, the
+                       agent gets the question itself. --wait S caps the wait
+                       (default 600 s).
       --answer ADDRESS ID
                        Print the reply to an earlier --ask (works after the
                        run ended).
@@ -4543,9 +4552,22 @@ PY
 }
 
 # Returns one of the QA_* codes; leaves the payload in $RAW.
+# The agent had finished when the run was stopped: the stream driver marks the record it
+# writes before it waits for side answers (lib/stream_driver.py, side_hold).
+finished_before_stop() {
+  "$QA_PY" - "$RAW" 2>/dev/null <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8", errors="replace") as fh:
+    rec = json.load(fh)
+sys.exit(0 if rec.get("side_hold") is True and not rec.get("is_error") else 1)
+PY
+}
+
 classify() {
   local rc="$1"
-  if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+  if { [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; } && finished_before_stop; then
+    note "stopped (exit $rc): the agent had finished, only side answers were still running"
+  elif [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
     die "TIMEOUT after ${TIMEOUT}s — no result. Raise --timeout or shrink the task."
     return $QA_TIMEOUT
   fi

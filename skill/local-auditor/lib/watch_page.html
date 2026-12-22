@@ -450,9 +450,10 @@ p.offline{background:var(--warn-bg);color:var(--ink);box-shadow:inset 3px 0 var(
 .m-chip.ask{background:var(--warn-bg);color:var(--warn-ink);font-weight:600}
 /* the composer (task 13): the send box under the selected agent's thread, the
    mockup's composer ported under the m- prefix -- the mode line, the box, the
-   bar of count and buttons, and the error line. The node is built once by DOM
-   calls and kept across the poll (keepAlive), so these rules style that one
-   live node; the words in it are always text, never markup. */
+   bar of mode dropdown, count and button, the hint and the error line. The node
+   is built once by DOM calls and kept across the poll (keepAlive), so these
+   rules style that one live node; the words in it are always text, never
+   markup. */
 .m-composer{margin-top:10px;display:grid;gap:8px}
 .m-mode{font-size:13px;color:var(--warn-ink);display:flex;gap:8px;align-items:center}
 .m-mode button{border:0;background:none;color:var(--muted);text-decoration:underline;
@@ -461,12 +462,16 @@ p.offline{background:var(--warn-bg);color:var(--ink);box-shadow:inset 3px 0 var(
   border-radius:10px;padding:9px 11px;background:var(--paper);color:var(--ink);
   font:inherit;font-size:14px}
 .m-composer textarea:focus-visible{outline:2px solid var(--run);outline-offset:0}
-.m-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-.m-count{font-size:12px;color:var(--muted)}
-.m-btns{display:flex;gap:8px}
+.m-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.m-bar select{border:1px solid var(--line);border-radius:9px;padding:6px 8px;
+  background:var(--panel);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.m-bar select:focus-visible{outline:2px solid var(--run);outline-offset:0}
+.m-count{font-size:12px;color:var(--muted);margin-left:auto}
+.m-hint{font-size:13px;color:var(--muted)}
 .m-btn{border-radius:9px;padding:7px 14px;font-size:14px;font-weight:600;cursor:pointer;
   border:1px solid var(--line);background:var(--panel)}
 .m-btn.primary{background:var(--run);border-color:var(--run);color:#fff}
+.m-btn.steer{background:var(--warn);border-color:var(--warn);color:#14181d}
 .m-btn:disabled{opacity:.45;cursor:not-allowed}
 .m-err{font-size:13px;color:var(--bad-ink)}
 </style>
@@ -1965,22 +1970,46 @@ function markThreadSeen(address){
 function hm(t){return clock(t).slice(0,5);}
 /* the delivery line of a note, an ask or a received share, worded as the log put
    it: queued, delivered at HH:MM:SS, deferred to the next round, or undelivered
-   with its reason in the bad ink. */
+   with its reason in the bad ink (one reason is worded for the reader). */
 function msgStateHtml(m){
   if(m.state==="queued")return '<span class="m-state wait">queued</span>';
   if(m.state==="delivered")
     return '<span class="m-state ok">✓ delivered '+esc(clock(m.state_t))+"</span>";
   if(m.state==="deferred")return '<span class="m-state">deferred to the next round</span>';
   if(m.state==="undelivered")
-    return '<span class="m-state bad">undelivered: '+esc(m.reason)+"</span>";
+    return '<span class="m-state bad">'+(m.reason==="not_read_after_interrupt"?
+      "The agent did not read this note":"undelivered: "+esc(m.reason))+"</span>";
   return "";}
+/* what a Steer now did to the agent, under its note's delivery line: the turn it
+   stopped, or that it could not stop it and the note went as an ordinary one. */
+function steerStateHtml(m){
+  if(m.interrupted===true)
+    return '<span class="m-state">'+esc("Stopped "+(m.tool||"the agent")+" and steered")+"</span>";
+  if(m.state==="delivered"&&String(m.reason).indexOf("steer_interrupt_failed")===0)
+    return '<span class="m-state bad">Couldn\'t stop it; delivered as a note</span>';
+  return "";}
+/* an ask's lines. One answered on the side (reason "side") never reached the
+   agent, so it says no delivery: only that the side answer is coming. */
+function askStateHtml(m){
+  var side=m.reason==="side",waiting=m.reply==="waiting",h=side?"":msgStateHtml(m);
+  if(String(m.reason).indexOf("side_ask_failed")===0&&m.state!=="undelivered")
+    h+='<span class="m-state">The side answer failed, so the agent was asked directly</span>';
+  if(waiting)
+    h+='<span class="m-state wait"><span class="m-typing"><i></i><i></i><i></i></span>'+
+      (side&&m.state==="queued"?"Answering on the side… ":"waiting for a reply, ")+
+      tickSpan(m.t,"mss")+"</span>";
+  if(waiting&&side&&m.state==="queued"&&Date.now()/1000-m.t>=5)
+    h+='<span class="m-state">the first answer on a long session can take up to 30 s</span>';
+  if(m.reply==="ended")h+='<span class="m-state">ended without answering</span>';
+  return h;}
 /* one thread item, the mockup's chat ported: the who line, the bubble (a cut one
    ends with its Show full button), the delivery state, an ask's waiting line with
-   its live mss timer and typing dots, and the question card with its option
-   buttons. Every word a message carries goes through esc(); every button the poll
-   can re-render carries a data-fk, so refocus finds it again after the swap. */
+   its live mss timer and typing dots, what a steer stopped, the side-answer
+   mark, and the question card with its option buttons. Every word a message
+   carries goes through esc(); every button the poll can re-render carries a
+   data-fk, so refocus finds it again after the swap. */
 function msgHtml(m,name){
-  var k=m.kind,when=hm(m.t),cls,whoText="",state="",reply="";
+  var k=m.kind,when=hm(m.t),cls,whoText="",state="";
   if(k==="question"){
     var openq=m.qstate==="open",
         h='<div class="m-question'+(openq?"":" closed")+'">'+
@@ -2004,14 +2033,11 @@ function msgHtml(m,name){
     whoText=(m.who==="main"?"Main session":"You")+", "+when;
     if(k==="ask")whoText+=", asked";
     if(m.answers)whoText+=", answered the question";
-    state=msgStateHtml(m);
-    if(k==="ask"&&m.reply==="waiting")
-      reply='<span class="m-state wait"><span class="m-typing"><i></i><i></i><i></i></span>'+
-        "waiting for a reply, "+tickSpan(m.t,"mss")+"</span>";
-    else if(k==="ask"&&m.reply==="ended")
-      reply='<span class="m-state">ended without answering</span>';
+    state=k==="ask"?askStateHtml(m):msgStateHtml(m)+steerStateHtml(m);
   }else if(k==="reply"){
-    cls="agent";whoText=name+", "+when+", reply";
+    cls="agent";whoText=name+", "+when+(m.via==="side"?", side answer":", reply");
+    if(m.via==="side")
+      state='<span class="m-state">Side answer: the agent didn\'t see this</span>';
   }else if(k==="share_out"){
     cls="share";
     whoText=name+" shared with "+(Array.isArray(m.to)?m.to:[]).join(", ")+", "+when;
@@ -2022,7 +2048,7 @@ function msgHtml(m,name){
   return '<div class="m-msg '+cls+'"><span class="m-who">'+esc(whoText)+"</span>"+
     '<div class="m-bubble">'+esc(m.text)+
     (m.cut?'<button type="button" class="m-full" data-full="'+esc(m.key)+
-      '" data-fk="full:'+esc(m.key)+'">Show full</button>':"")+"</div>"+state+reply+"</div>";}
+      '" data-fk="full:'+esc(m.key)+'">Show full</button>':"")+"</div>"+state+"</div>";}
 /* the whole thread: its head (whose NAME it is, how many messages), the items in a
    scrolling log, and what sits under them -- the composer's slot when the agent can
    receive, the reason it cannot when it can't, the read-only line when this tab has
@@ -2106,27 +2132,45 @@ document.addEventListener("click",function(e){
     },function(){});});
 /* ---------- the composer: send from the page (task 13)
    The send box under the selected agent's thread, the mockup's composer ported:
-   a note (the agent reads it and keeps going) and an Ask (the agent is asked to
-   answer with its reply tool, and the page polls its thread every second until
-   the answer arrives). The box is one kept node -- built by DOM calls, parked in
-   the slot threadHtml leaves -- so the 2.5 s poll rewrites the page around it
-   while the draft, the caret and the focus stay exactly where the user left
-   them. When the agent has an open question, its option buttons turn the box
-   into an answer box; a note is the default submit, Ask never is. */
-var COMPOSER=null, cMode="note", cQ=null, pendingAsk={};
+   one mode dropdown and one button that names the action. Ask (the default) is
+   answered on the side, and the page polls the thread every second until the
+   answer arrives; a Note is read at the agent's next step; Steer now stops what
+   the agent is doing and hands it the note. The mode goes back to Ask after every
+   send that lands and whenever another agent is picked, so nothing stays armed to
+   stop an agent. The box is one kept node -- built by DOM calls, parked in the
+   slot threadHtml leaves -- so the 2.5 s poll rewrites the page around it while
+   the draft, the caret and the focus stay exactly where the user left them. When
+   the agent has an open question, its option buttons turn the box into an answer
+   box. */
+var COMPOSER=null, cMode="ask", cQ=null, pendingAsk={};
 var cBusy=0,pollChain={};   /* a send in flight, and the one ask chain per address */
+/* when the mode dropdown was opened (0: not open): a swap would take the kept node
+   out of the page for a moment and close it, so paint() waits, 15 s at most */
+var COMPOSER_OPEN=0;
+/* what each mode shows: the dropdown's word (none for answer, which hides it),
+   the button, the placeholder around the agent's name, and the hint */
+var COMPOSER_MODES={
+  ask:{option:"Ask",button:"Ask",
+    before:"Ask a question. It is answered on the side; ",after:" keeps working.",
+    hint:"Answered on the side in seconds; the agent keeps working and won't see it."},
+  note:{option:"Note",button:"Send note",before:"Write a note to ",after:".",
+    hint:"The agent reads it at its next step."},
+  steer:{option:"Steer now",button:"Stop & steer",before:"Tell ",after:" what to do instead.",
+    hint:"Stops what the agent is doing right now and hands it this note."},
+  answer:{button:"Send answer",before:"Your answer to ",after:"",hint:""}
+};
 /* the send box for one agent, built by DOM calls (every word a textContent, the
    user's own typing always kept as data) and parked in the keep-alive slot: the
    same address keeps its node -- draft and all -- across every poll; another
    address builds a new one, and the old node leaves with its draft (switching
-   agents starts empty). */
+   agents starts empty, in Ask mode). */
 function composerNode(address,name){
   if(COMPOSER&&COMPOSER.getAttribute("data-addr")===address)return COMPOSER;
   var f=document.createElement("form");
   f.className="m-composer";f.noValidate=true;
   f.setAttribute("data-addr",address);
   COMPOSER=f;keepAlive("composer",f);
-  cMode="note";cQ=null;
+  COMPOSER_OPEN=0;
   var lab=document.createElement("label");
   lab.className="sr-only";lab.textContent="Message to "+name;lab.htmlFor="m-msg";
   var ta=document.createElement("textarea");
@@ -2136,35 +2180,72 @@ function composerNode(address,name){
     f._cnt.textContent=ta.value.length+" / 8000";composerEnable(f);});
   ta.addEventListener("keydown",function(e){
     if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){       // the box's one submit key:
-      e.preventDefault();                              // note mode sends the note,
-      /* NOT f.requestSubmit: its submitter must be enabled, and the buttons are
+      e.preventDefault();                              // it sends the mode shown
+      if(e.repeat)return;       // held down: not again after a failure or a 200
+      /* NOT f.requestSubmit: its submitter must be enabled, and the button is
          disabled while the box is empty or a send is in flight -- a disabled
          submitter throws instead of submitting. The in-flight chord is stopped
          by sendFromComposer's own guard; an empty one the server refuses. */
-      sendFromComposer(cMode==="answer"?"answer":"note");}});   // answer sends the answer
+      sendFromComposer(cMode);}});
   var bar=document.createElement("div");bar.className="m-bar";
+  var sl=document.createElement("select");
+  sl.setAttribute("aria-label","How to send");
+  sl.setAttribute("aria-describedby","m-hint");
+  sl.setAttribute("data-fk","compose:mode");
+  ["ask","note","steer"].forEach(function(v){
+    var o=document.createElement("option");
+    o.value=v;o.textContent=COMPOSER_MODES[v].option;sl.appendChild(o);
+    if(v==="steer")f._steer=o;});
+  var byPointer=false;          // was the dropdown last used with the pointer?
+  sl.addEventListener("mousedown",function(){byPointer=true;COMPOSER_OPEN=Date.now();});
+  sl.addEventListener("keydown",function(e){
+    byPointer=false;
+    /* type-ahead: "Steer now" is the one option starting with s, so a sentence
+       typed with the dropdown focused would arm it */
+    if(e.key.length===1&&e.key!==" "&&!e.ctrlKey&&!e.metaKey&&!e.altKey)
+      e.preventDefault();
+    if(e.altKey&&/^Arrow(Left|Right)$/.test(e.key))return;   // Back and Forward
+    if(e.key==="Enter"||e.key===" "||e.key==="F4"||/^Arrow/.test(e.key))
+      COMPOSER_OPEN=Date.now();});
+  sl.addEventListener("blur",function(){COMPOSER_OPEN=0;});
+  sl.addEventListener("change",function(){
+    if(COMPOSER!==f)return;               // a box another agent's has replaced
+    COMPOSER_OPEN=0;
+    setComposerMode(sl.value);
+    // to the textarea after a pointer pick only: with the keys the focus stays,
+    // so the arrows can go on from Ask to Note to Steer now
+    if(byPointer)ta.focus({preventScroll:true});});
   var cnt=document.createElement("span");cnt.className="m-count";
   cnt.textContent="0 / 8000";
-  var btns=document.createElement("div");btns.className="m-btns";
-  bar.appendChild(cnt);bar.appendChild(btns);
+  var btn=document.createElement("button");
+  btn.type="submit";btn.setAttribute("data-fk","compose:send");
+  bar.appendChild(sl);bar.appendChild(cnt);bar.appendChild(btn);
+  var hint=document.createElement("div");hint.className="m-hint";hint.id="m-hint";
   var err=document.createElement("div");err.className="m-err";
   err.setAttribute("role","alert");
-  f.appendChild(lab);f.appendChild(ta);f.appendChild(bar);f.appendChild(err);
+  f.appendChild(lab);f.appendChild(ta);f.appendChild(bar);f.appendChild(hint);
+  f.appendChild(err);
   f.addEventListener("submit",function(e){
     e.preventDefault();
-    var k=(e.submitter&&e.submitter.getAttribute("data-k"))||"note";
-    sendFromComposer(k);});
-  f._nm=String(name);f._ta=ta;f._cnt=cnt;f._btns=btns;f._err=err;
-  setComposerMode("note");
+    /* Enter in a closed select submits the form in some browsers: with Steer now
+       reached by the arrow keys that would stop the agent unasked. A submit with
+       the dropdown focused is never the button's. */
+    if(document.activeElement===sl)return;
+    sendFromComposer(cMode);});
+  f._nm=String(name);f._ta=ta;f._sel=sl;f._cnt=cnt;f._send=btn;f._hint=hint;f._err=err;
+  setComposerMode("ask");
+  composerSteer(f,null);
   return f;}
-/* note <-> answer, in place: only the mode line, the placeholder and the buttons
-   are rebuilt -- the textarea element itself, and its value unless a draft is
-   handed in, ride through untouched, so the user's words never move under them. */
+/* a mode, in place: the mode line, the placeholder, the hint and the button's
+   word and look change -- the textarea element itself, and its value unless a
+   draft is handed in, ride through untouched, so the user's words never move
+   under them. A change of the dropdown's mode is told to the screen reader. */
 function setComposerMode(mode,q,draft){
   if(!COMPOSER)return;
-  var f=COMPOSER,mk,m,x;
-  cMode=mode==="answer"?"answer":"note";
+  var f=COMPOSER,m,x,c,was=cMode;
+  cMode=COMPOSER_MODES.hasOwnProperty(mode)?mode:"ask";
   cQ=cMode==="answer"?String(q==null?"":q):null;
+  c=COMPOSER_MODES[cMode];
   if(f._mode){f.removeChild(f._mode);f._mode=null;}
   if(cMode==="answer"){
     m=document.createElement("div");m.className="m-mode";
@@ -2172,51 +2253,55 @@ function setComposerMode(mode,q,draft){
     x=document.createElement("button");
     x.type="button";x.textContent="Cancel";
     x.setAttribute("data-fk","compose:cancel");
-    // Cancel is the way out that costs nothing: note mode again, draft kept
-    x.addEventListener("click",function(){setComposerMode("note");});
+    // Cancel is the way out that costs nothing: Ask mode again, draft kept
+    x.addEventListener("click",function(){setComposerMode("ask");});
     m.appendChild(x);
     f.insertBefore(m,f.firstChild);f._mode=m;}
-  f._ta.placeholder=cMode==="answer"?
-    "Your answer to "+f._nm:
-    "Write to "+f._nm+". A note steers it; Ask waits for its reply.";
+  f._sel.hidden=f._hint.hidden=cMode==="answer";
+  if(cMode!=="answer")f._sel.value=cMode;
+  f._ta.placeholder=c.before+f._nm+c.after;
+  f._hint.textContent=c.hint;
+  f._send.textContent=c.button;
+  f._send.className="m-btn "+(cMode==="steer"?"steer":"primary");
   if(draft!=null)f._ta.value=String(draft);
-  while(f._btns.firstChild)f._btns.removeChild(f._btns.firstChild);
-  f._note=null;f._ask=null;f._ans=null;
-  mk=function(label,cls,k,fk){
-    var b=document.createElement("button");
-    b.type="submit";b.className=cls;b.textContent=label;
-    b.setAttribute("data-k",k);b.setAttribute("data-fk",fk);
-    f._btns.appendChild(b);return b;};
-  if(cMode==="answer"){
-    f._ans=mk("Send answer","m-btn primary","answer","compose:answer");}
-  else{
-    f._note=mk("Send note","m-btn","note","compose:note");
-    f._ask=mk("Ask","m-btn primary","ask","compose:ask");}
   f._cnt.textContent=f._ta.value.length+" / 8000";
-  composerEnable(f);}
-/* the buttons answer only to real words and to nothing already in flight */
+  composerEnable(f);
+  if(cMode!==was&&c.option)srSay(c.option+" selected");}
+/* the Steer now option from the thread's {left,max}; null when the agent cannot
+   be sent to, which says nothing about steers used. A box whose option goes off
+   falls back to Ask with its text. */
+function composerSteer(f,steer){
+  var o=f._steer,max=steer?steer.max:null,left=steer&&steer.left>0?steer.left:0;
+  /* the zero-width space keeps type-ahead off this option: in the open list no
+     key reaches the page, and Escape, Tab or a click away commit what a typed
+     "s" highlighted */
+  o.textContent="\u200b"+COMPOSER_MODES.steer.option+(steer?" ("+left+" left)":"");
+  o.disabled=!left;
+  o.title=left?"":max===0?"Steer now is turned off":
+    max>0?"All "+max+" steers for this run are used":"";
+  if(!left&&f===COMPOSER&&cMode==="steer")setComposerMode("ask");}
+/* the button answers only to real words and to nothing already in flight */
 function composerEnable(f){
-  var off=f._ta.value.trim()===""||!!cBusy;
-  if(f._note)f._note.disabled=off;
-  if(f._ask)f._ask.disabled=off;
-  if(f._ans)f._ans.disabled=off;}
-/* one POST and the truth of it: 200 clears the box, sends the words flying and
-   asks for the thread again (an Ask also starts its one-second listen); anything
-   else keeps every typed word and shows the viewer's own reason in the error line
-   -- through textContent, because those words are data, not markup. A 403 has
-   already retired the key inside postJson; the next paint shows the read-only
-   line. Whichever way the send lands, BOTH boxes answer again when the user
-   switched agents mid-flight: the one that sent, and the one now on the page --
-   it was built disabled with cBusy up, and only this completion frees it. */
+  f._send.disabled=f._ta.value.trim()===""||!!cBusy;}
+/* one POST and the truth of it: 200 clears the box, goes back to Ask, sends the
+   words flying and asks for the thread again (an Ask also starts its one-second
+   listen); anything else keeps every typed word and the mode, and shows the
+   viewer's own reason in the error line -- through textContent, because those
+   words are data, not markup. A 403 has already retired the key inside postJson;
+   the next paint shows the read-only line. Whichever way the send lands, BOTH
+   boxes answer again when the user switched agents mid-flight: the one that sent,
+   and the one now on the page -- it was built disabled with cBusy up, and only
+   this completion frees it. */
 function sendFromComposer(kind){
   var f=COMPOSER;
   if(!f||cBusy)return;
   var address=f.getAttribute("data-addr"),text=f._ta.value,
       path=kind==="answer"?"/api/answer":"/api/send",
       body=kind==="answer"?{address:address,q:cQ,text:text}
-                          :{address:address,kind:kind,text:text},
+                          :{address:address,kind:kind==="ask"?"ask":"note",text:text},
       wasIn=f.contains(document.activeElement);   // the caret inside THIS box at
-                                          // the send: the 200 rebuild gives it back
+                                          // the send: the 200 gives it back
+  if(kind==="steer")body.urgent=true;
   cBusy=1;composerEnable(f);
   postJson(path,body).then(function(r){
     cBusy=0;
@@ -2225,9 +2310,9 @@ function sendFromComposer(kind){
       f._ta.value="";
       if(errEl)errEl.textContent="";
       if(COMPOSER===f){
-        setComposerMode("note");
-        // the rebuild dropped the focus to the body: back to the textarea the
-        // user was typing in (the same preventScroll call the options make)
+        setComposerMode("ask");
+        // the disabled button dropped the focus to the body: back to the textarea
+        // the user was typing in (the same preventScroll call the options make)
         if(wasIn)f._ta.focus({preventScroll:true});}
       flyFromMail(address,text);
       fetchThread(address);
@@ -2450,12 +2535,18 @@ function render(){
    owns only the HTML -- so a later repaint (a thread that arrived, the office) can
    call paint(lastData,lastId) without ever touching what the viewer is said to be. */
 function paint(d,id){
+  // the mode dropdown is open: the poll has stored its answer, the next one paints
+  if(COMPOSER_OPEN&&Date.now()-COMPOSER_OPEN<15000)return;
   var fk=focusKey();
   /* the send box is built -- kept node or fresh one -- while the HTML about to be
      swapped already holds its slot (threadHtml leaves it when the agent can send):
      fillSlots, swap's last act, grafts the node into whatever slot the swap left */
   if(sel&&KEY_OK&&threads[sel]&&threads[sel].can_send)
     composerNode(sel,String(threads[sel].name==null?sel:threads[sel].name));
+  if(COMPOSER){
+    // another agent picked (or none): nothing stays armed in the box left behind
+    if(COMPOSER.getAttribute("data-addr")!==sel)setComposerMode("ask");
+    else composerSteer(COMPOSER,threads[sel]&&threads[sel].can_send?threads[sel].steer:null);}
   if(id){ if(d.missing) swap(topbar(0)+'<div data-sec="back"><a class="back" href="#" data-fk="back">← All runs</a></div><div data-sec="gone"><p class="note">This run is no longer on the page. Finished runs leave after a while.</p></div>');
     else { swap(topbar(outcome(d)==="running")+detail(d)); document.title=titleFor(d); }
     srCheck(d); }

@@ -163,22 +163,84 @@ def build_brief(question, context, files):
 
 
 def _lock(state, wait):
-    lk = os.path.join(state, "lock")
-    t0 = time.time()
+    """Take the run's one advisor lock: the folder `lock`, with the holder's pid beside it
+    in `lock.pid`. An agent stopped in the middle of a call leaves both behind."""
+    t0, denied = time.time(), None
     while True:
         try:
-            os.mkdir(lk)
-            return lk
+            os.mkdir(os.path.join(state, "lock"))
+        except PermissionError:
+            # Windows, while the folder just released is still being deleted. A state
+            # folder we may not write in looks the same, so only for a moment.
+            denied = denied or time.monotonic()
+            if os.name != "nt" or time.monotonic() - denied > 2:
+                raise
+            time.sleep(0.05)
+            continue
         except FileExistsError:
-            try:
-                if time.time() - os.path.getmtime(lk) > wait + 60:    # a crashed holder
-                    os.rmdir(lk)
-                    continue
-            except OSError:
-                pass
+            denied = None
+            if _break_dead_lock(state, wait):
+                continue
             if time.time() - t0 > wait:
                 raise Unavailable("another advisor call is still running")
             time.sleep(0.5)
+            continue
+        try:
+            with open(os.path.join(state, "lock.pid"), "w", encoding="utf-8") as fh:
+                fh.write(str(os.getpid()))
+        except OSError:
+            pass                                 # without a pid the age rule applies
+        return
+
+
+def _unlock(state):
+    """Drop the lock, the pid first: a pid on disk always names the holder of the folder
+    beside it, never the one before. Emptied, then deleted: Windows refuses to delete a
+    file that a waiter is reading."""
+    pid_file = os.path.join(state, "lock.pid")
+    for step in (lambda: os.truncate(pid_file, 0), lambda: os.unlink(pid_file),
+                 lambda: os.rmdir(os.path.join(state, "lock"))):
+        try:
+            step()
+        except OSError:
+            pass
+
+
+def _break_dead_lock(state, wait):
+    """Remove the lock when its holder is dead or, with no pid on record, when it is older
+    than any call can be. True when it is gone. Judged and removed under an OS lock, which
+    one waiter holds at a time: a second one would otherwise judge the dead holder, pause,
+    and then remove the lock the first has just taken."""
+    try:
+        from lib import notes, testrun
+    except ImportError:                          # run as a bare script, like _ledger
+        import notes
+        import testrun
+    try:
+        fd = os.open(os.path.join(state, "lock.takeover"), os.O_RDWR | os.O_CREAT, 0o600)
+    except OSError:
+        return False
+    try:
+        if not testrun._try_lock(fd):
+            return False
+        try:
+            try:
+                with open(os.path.join(state, "lock.pid"), encoding="utf-8") as fh:
+                    pid = int(fh.read())
+            except (OSError, ValueError):
+                age = time.time() - os.path.getmtime(os.path.join(state, "lock"))
+                dead = age > wait + 60
+            else:
+                dead = not notes.pid_alive(pid)
+            if dead:
+                _unlock(state)
+            return dead
+        finally:
+            testrun._unlock(fd)
+    except OSError:                              # released in the meantime, or no flock here
+        return False
+    finally:
+        os.close(fd)
 
 
 def _count(state):
@@ -329,7 +391,7 @@ def ask(question, context, paths, env, root, limit=MAX_CONTEXT, procs=None):
         brief = brief.replace(BRIEF_HEAD, BRIEF_HEAD.replace(
             "You cannot run anything or see anything beyond what is below. ", "") + TOOLS_NOTE, 1)
     call = env.get("QA_CLAUDE_CALL") or "ask"      # which Claude call this is: ask, plan, rescue
-    lk = _lock(state, timeout)
+    _lock(state, timeout)
     try:
         n = _count(state)
         if n >= budget:
@@ -349,10 +411,7 @@ def ask(question, context, paths, env, root, limit=MAX_CONTEXT, procs=None):
                         "seconds": round(time.time() - t0, 1), "cost_usd": cost, "unavailable": None,
                         "tools": bool(read_root), "turns": turns}, env)
     finally:
-        try:
-            os.rmdir(lk)
-        except OSError:
-            pass
+        _unlock(state)
     _log(env.get("QA_ADVISOR_LOG"), n + 1, budget, used, question, context, notes, answer)
     tail = ("\n\nNot attached: " + "; ".join(notes)) if notes else ""
     return "ADVICE (%s, call %d of %d):\n%s%s" % (used, n + 1, budget, answer, tail)

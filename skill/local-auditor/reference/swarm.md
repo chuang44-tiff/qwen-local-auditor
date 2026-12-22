@@ -212,8 +212,8 @@ round 2. A `parse` that raises `ValueError` makes the answer unusable: one repai
 then the unit's retries.
 
 Determinism: resume re-runs `run(wf)` from the start and every finished unit returns its
-cached answer (except a unit that received a shared finding, or a `--send` note or `--ask`
-question, in its attempt: its answer was steered, so it is rerun; see
+cached answer (except a unit that received a shared finding, a `--send` note, or an `--ask`
+question the agent itself received: its answer was steered, so it is rerun; see
 [`messaging.md`](messaging.md)), so the script must make the same calls in the same order
 given the same answers. Never read the clock, randomness, the environment or files outside `wf.load`.
 An exception in `workflow.py` is exit 8 with the traceback in `RUN/error.log`; fix the

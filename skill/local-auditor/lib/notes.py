@@ -17,8 +17,9 @@ match. `--send` resolves an address through the watch registry pointer
 Inbox layout (spec 4.2): `new/` pending, `delivered/`, `undelivered/`, `notes.jsonl`
 (the log for THIS agent only), `.closed` (sentinel: no more notes accepted). A note is
 one file `new/<id>.json`, `id = <t_ns>-<rand6 hex>` (the stem sorts by time), body
-{"id","t","from","to","kind","text"} plus "role"/"paths" for kind "share" and optional
-"reply_to"/"hop" (reserved; ignored). `kind` is one of KINDS (note|ask|share|harness);
+{"id","t","from","to","kind","text"} plus "role"/"paths" for kind "share", "urgent": true
+for a steer-now note (kind "note" only) and optional "reply_to"/"hop" (reserved;
+ignored). `kind` is one of KINDS (note|ask|share|harness);
 a body without one is a phase 1 "note", and `from` pairs with it ("main" for note and
 ask, "harness" for harness, "unit <name>" for share). The ONE text the model sees is
 built by render_note (the stream driver and the between-rounds drain both call it), and
@@ -28,7 +29,8 @@ swarm_engine/events.py. Files land by tmp + os.replace; readers match only
 ^\\d+-[0-9a-f]{6}\\.json$; reads AND writes refuse symlinks (islink checks plus
 O_NOFOLLOW where available); directories are 0700 and files 0600 on POSIX.
 
-The log line is {"t","id","to","from","state","reason"?,"len"} with state in
+The log line is {"t","id","to","from","state","reason"?,"len","via"?} plus, for urgent
+notes and what they cut off, "urgent"/"interrupted"/"tool", with state in
 queued | delivered | deferred | undelivered, appended with ONE os.write on an
 O_WRONLY|O_CREAT|O_APPEND|O_BINARY fd (mode 0600), each line under 4 KiB -- the note
 text is never in the log. `close_inbox(inbox, reason)` is the owner's end-of-run sweep
@@ -43,7 +45,8 @@ Text limits: non-empty after strip, at most 8,000 Unicode characters and 32 KiB 
 CLI (spec 4.4/K9 and 11.2; qwen-agent.sh dispatches `--send`/`--notes`/`--ask`/
 `--answer`/`--answer-question` here before preflight):
 
-  python lib/notes.py send ADDRESS [--wait SECONDS] [-f FILE | -f -] [--] TEXT
+  python lib/notes.py send ADDRESS [--now] [--wait SECONDS] [-f FILE | -f -]
+      [--] TEXT
   python lib/notes.py notes ADDRESS
   python lib/notes.py ask ADDRESS [--wait SECONDS] [-f FILE | -f -] [--] TEXT
   python lib/notes.py answer ADDRESS NOTE_ID [--wait SECONDS]
@@ -62,14 +65,19 @@ never-swept inbox reports `undelivered: closed`). `notes` prints one row per not
 exit 0 for a run whose pointer exists (running or ended), exit 3 for none; the preview
 is the first 80 characters with control characters shown as spaces.
 
-`ask` (spec 11.2) is `send` with kind `ask`: the same grammar and the same
+`--now` (send only, before TEXT) queues the note urgent: stop what the agent is doing
+and hand it over at once. A run takes at most QWEN_STEER_MAX of them (default 5,
+0..20; 0 turns it off); one more is refused with exit 2 and nothing is queued.
+
+`ask` (spec 11.2) is `send` with kind `ask`: the same grammar (no `--now`) and the same
 refusals, but it queues `kind="ask"`, prints `asked <id>`, and --wait SECONDS (1..3600;
 absent means 600) polls the agent's msg dir (single-shot `<watch_dir>/<id>.msg`,
 until-done `<RUN>/msg`, swarm/research unit `<RUN>/msg/units/<unit>`) once a second
 for its `reply` tool answer: `answer from <address> (HH:MM:SS):` then the text (over
-4000 characters is printed cut, with a last line `... (cut at 4000 characters)`),
-exit 0; `the agent ended without answering` on stderr and 11 when the inbox closes
-with no reply; `no answer yet: <id>` on stderr and 10 when the wait runs out.
+4000 characters is printed cut, with a line `... (cut at 4000 characters)`; a reply
+from the side copy ends with `(side answer; the agent did not see this)`), exit 0;
+`the agent ended without answering` on stderr and 11 when the inbox closes with no
+reply; `no answer yet: <id>` on stderr and 10 when the wait runs out.
 `answer ADDRESS NOTE_ID [--wait SECONDS]` (0..3600, absent means 0: one look) fetches
 a reply later -- even after the run ended (resolve with require_running=False: no
 running, pid or closed checks): an id with neither an inbox note (in `delivered/`,
@@ -83,9 +91,10 @@ RUN/asks/answered/<q> (lib/asks.py): the first answer queues its note and flips 
 marker to sent; a second answerer is refused with `already answered by <main|you> at
 HH:MM` and exit 13 (EXIT_ANSWERED); a q the asker never admitted -- or a run with no
 asks layout at all, a single-shot agent -- is `no open question <q> for <address>`
-and 3; a malformed q is 2. A plain --send/--ask to an asker with open questions takes
+and 3; a malformed q is 2. A plain --send to an asker with open questions takes
 the oldest one's marker too (that first note IS the answer); losing that race is not
-an error, just a plain note. `via="page"` marks a note the watch page sent: the
+an error, just a plain note. An --ask never takes a marker: a question about the run
+answers nothing. `via="page"` marks a note the watch page sent: the
 queued log line carries `"via": "page"` -- never the note body, the agent reads the
 same text either way -- and `notes` prints those rows with `(page)` before the
 preview.
@@ -113,7 +122,8 @@ SHARE_FROM_RE = re.compile(r"^unit [A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 ROLE_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 MAX_PATHS = 10                                       # a share carries at most 10 ...
 MAX_PATH_CHARS = 200                                 # ... paths of at most 200 chars
-HEADER_PREFIXES = ("[Note from", "[Question from", "[Shared finding from")
+HEADER_PREFIXES = ("[Note from", "[Question from", "[Shared finding from",
+                   "[Urgent note from", "[Side question from")
 MAX_CHARS = 8000                       # Unicode characters of one note's text
 MAX_BYTES = 32 * 1024                  # and its UTF-8 size
 MAX_LINE = 4096                        # bytes, newline included: every log line stays under it
@@ -123,6 +133,8 @@ NEW, DELIVERED, UNDELIVERED = "new", "delivered", "undelivered"
 CLOSED = ".closed"
 LOG_FILE = "notes.jsonl"
 STATES = ("queued", "delivered", "deferred", "undelivered")
+LOG_EXTRA_KEYS = ("urgent", "interrupted", "tool")   # what log_note's `extra` may add
+STEER_MAX_DEFAULT, STEER_MAX_LIMIT = 5, 20           # urgent notes per run (QWEN_STEER_MAX)
 SENDER = "main"                        # phase 1: every note comes from the main session
 
 EXIT_OK, EXIT_USAGE, EXIT_UNAVAILABLE = 0, 2, 3
@@ -165,6 +177,23 @@ def _chmod_dir(path):
     if os.name == "posix":
         with contextlib.suppress(OSError):
             os.chmod(path, DIR_MODE)
+
+
+# ---------------------------------------------------------------- settings
+def side_ask_on():
+    """True unless QWEN_SIDE_ASK is 0: an ask is answered by a side copy of the
+    agent's session instead of by the agent."""
+    return str(watch._setting("QWEN_SIDE_ASK", "1")).strip() != "0"
+
+
+def steer_max():
+    """How many urgent notes one run takes: QWEN_STEER_MAX clamped to 0..20, the
+    default 5 when unset or not an integer."""
+    try:
+        value = int(watch._setting("QWEN_STEER_MAX", STEER_MAX_DEFAULT))
+    except ValueError:
+        return STEER_MAX_DEFAULT
+    return max(0, min(value, STEER_MAX_LIMIT))
 
 
 # ---------------------------------------------------------------- ids, times, text
@@ -232,7 +261,7 @@ def _fit_line(rec):
     if len(line) < MAX_LINE:
         return line
     rec = dict(rec)
-    for key in ("reason", "to", "from", "id"):
+    for key in ("reason", "tool", "to", "from", "id"):
         value = rec.get(key)
         if isinstance(value, str) and len(value) > 8:
             rec[key] = value[:8] + "...[cut]"
@@ -265,16 +294,21 @@ def append_log(inbox, rec):
 
 
 def log_note(inbox, note_id, to_addr, sender, state, reason=None, text_len=None,
-             via=None):
+             via=None, extra=None):
     """One log line: {"t","id","to","from","state","reason"?,"len","via"?}. The text
     is never here; `len` is len(text) in Unicode characters. `via` ("page" for a
-    watch-page send, 11.3) rides only the line this function writes."""
+    watch-page send, 11.3) rides only the line this function writes. `extra` is
+    merged into the line and may name only LOG_EXTRA_KEYS."""
+    unknown = sorted(set(extra or ()) - set(LOG_EXTRA_KEYS))
+    if unknown:
+        raise NotesError("unknown log key(s): %s" % ", ".join(unknown), EXIT_USAGE)
     rec = {"t": _now_t(), "id": note_id, "to": to_addr, "from": sender,
            "state": state, "len": int(text_len or 0)}
     if reason:
         rec["reason"] = str(reason)
     if via is not None:
         rec["via"] = str(via)
+    rec.update(extra or {})
     if rec["state"] not in STATES:
         raise NotesError("unknown note state %r" % state, EXIT_USAGE)
     append_log(inbox, rec)
@@ -317,6 +351,22 @@ def latest_states(inbox):
     return states, order
 
 
+def steers_used(inbox):
+    """How many urgent notes this inbox has taken: the distinct ids with a `queued`
+    line marked urgent (a note's later lines never count again)."""
+    return len({rec.get("id") for rec in read_log(inbox)
+                if rec.get("state") == "queued" and rec.get("urgent") is True})
+
+
+def queued_via(inbox, note_id):
+    """The `via` of the id's first log line ("page", or None for the CLI and for an
+    id the log does not know)."""
+    for rec in read_log(inbox):
+        if rec.get("id") == note_id:
+            return rec.get("via")
+    return None
+
+
 # ---------------------------------------------------------------- note files
 def validate_note_body(body, stem):
     """A note file as the reader must accept it: a JSON object, `id` matching the name
@@ -324,7 +374,8 @@ def validate_note_body(body, stem):
     `kind` one of KINDS (a body without one is a phase 1 "note"), `from` "main" for
     note and ask, "harness" for harness, "unit <name>" (SHARE_FROM_RE) for share; a
     share's `role` matches ROLE_RE and its `paths`, when present, are at most
-    MAX_PATHS strings of at most MAX_PATH_CHARS characters; a `reply_to`, when
+    MAX_PATHS strings of at most MAX_PATH_CHARS characters; `urgent`, when present,
+    is true and only on a note; a `reply_to`, when
     present, is a note id. Raises NotesError on anything else (the caller sweeps the
     file invalid_note)."""
     if not isinstance(body, dict):
@@ -378,6 +429,9 @@ def validate_note_body(body, stem):
                     raise NotesError("share path %r spans lines or carries a "
                                      "control character" % (path,),
                                      EXIT_UNAVAILABLE)
+    if "urgent" in body and (kind != "note" or body["urgent"] is not True):
+        raise NotesError("urgent is only ever true, on a main note (got %r on kind %s)"
+                         % (body["urgent"], kind), EXIT_UNAVAILABLE)
     reply_to = body.get("reply_to")
     if reply_to is not None and (not isinstance(reply_to, str)
                                  or not NOTE_ID_RE.fullmatch(reply_to)):
@@ -437,13 +491,15 @@ def _header_clock(body, now_t):
     return fmt_clock(stamp)
 
 
-def render_note(body, now_t=None):
+def render_note(body, now_t=None, interrupted=False):
     """The ONE text the model sees for one note -- the stream driver and the
     between-rounds drain both build it here, so a streamed note and a deferred note
     look the same: the kind's header, a newline, and the text. A share quotes every
     text line with "> " and, when it names paths, adds one "> paths: a, b" line.
     Control characters other than newline are removed from the text, the role and
-    every path. now_t names the header clock only when t is not numeric."""
+    every path. now_t names the header clock only when t is not numeric.
+    `interrupted` says something was really stopped for this note: a main note then
+    gets the urgent header."""
     kind = body.get("kind")
     if kind not in KINDS:
         kind = "note"                                # a phase 1 body is a plain note
@@ -460,6 +516,9 @@ def render_note(body, now_t=None):
                   "weigh it against your own evidence]" % (name, role, clock))
     elif kind == "harness":
         header = "[Note from the harness at %s]" % clock
+    elif interrupted:
+        header = ("[Urgent note from main at %s local time -- your previous action was "
+                  "stopped so you could read this]" % clock)
     else:
         header = "[Note from main at %s local time]" % clock
     if kind != "share":
@@ -545,13 +604,14 @@ def is_closed(inbox):
 
 
 def queue_note(inbox, to_addr, text, sender=SENDER, reply_to=None, hop=None,
-               kind="note", role=None, paths=None, via=None):
+               kind="note", role=None, paths=None, via=None, urgent=False):
     """Queue one note: validate the text, write new/<id>.json.tmp with O_EXCL|O_NOFOLLOW
     and os.replace it into place, log `queued`. Returns the id. Refused (NotesError 3)
     when the inbox has no `new/` (its owner never made one) or is closed. The body
     carries its `kind`; `role` and `paths` ride only on a share (spec 12.1). `via`
     marks the sender on the queued log line only (11.3, the watch page's sends) --
-    the note BODY never gets one: what the agent reads must not change."""
+    the note BODY never gets one: what the agent reads must not change. `urgent`
+    marks both the body and the queued line, and only when true."""
     new_dir = os.path.join(inbox, NEW)
     _reject_link(inbox, "inbox")
     _reject_link(new_dir, "inbox folder")
@@ -570,6 +630,8 @@ def queue_note(inbox, to_addr, text, sender=SENDER, reply_to=None, hop=None,
         body["reply_to"] = reply_to
     if hop is not None:
         body["hop"] = hop
+    if urgent:
+        body["urgent"] = True
     final = os.path.join(new_dir, "%s.json" % note_id)
     tmp = "%s.tmp" % final
     data = (json.dumps(body, ensure_ascii=False) + "\n").encode("utf-8", "replace")
@@ -580,7 +642,8 @@ def queue_note(inbox, to_addr, text, sender=SENDER, reply_to=None, hop=None,
     finally:
         os.close(fd)
     os.replace(tmp, final)
-    log_note(inbox, note_id, to_addr, sender, "queued", text_len=len(text), via=via)
+    log_note(inbox, note_id, to_addr, sender, "queued", text_len=len(text), via=via,
+             extra={"urgent": True} if urgent else None)
     return note_id
 
 
@@ -695,16 +758,19 @@ def close_inbox(inbox, reason):
     return swept
 
 
-def take_pending(inbox, reason):
+def take_pending(inbox, reason, skip_kinds=()):
     """The supervisor's between-rounds drain (K5): every valid pending note in time
     order, moved to delivered/ and logged `delivered: <reason>`; an invalid file goes
-    to undelivered/ with reason invalid_note instead. Returns the note bodies."""
+    to undelivered/ with reason invalid_note instead. A valid note whose kind is in
+    `skip_kinds` stays in new/, unlogged. Returns the note bodies."""
     taken = []
     for path, note_id in list_new(inbox):
         try:
             body = load_note(path)
         except NotesError:
             _move_invalid(inbox, path, note_id)
+            continue
+        if (body.get("kind") or "note") in skip_kinds:
             continue
         dst = os.path.join(inbox, DELIVERED, "%s.json" % note_id)
         if not move_note(path, dst):
@@ -914,7 +980,7 @@ def resolve_address(address, require_running=True):
 
 
 # ---------------------------------------------------------------- the CLI (4.4, K9, P8)
-USAGE_SEND = ("usage: qwen-agent --send ADDRESS [--wait SECONDS] "
+USAGE_SEND = ("usage: qwen-agent --send ADDRESS [--now] [--wait SECONDS] "
               "[-f FILE | -f -] [--] TEXT")
 USAGE_NOTES = "usage: qwen-agent --notes ADDRESS"
 USAGE_ASK = ("usage: qwen-agent --ask ADDRESS [--wait SECONDS] "
@@ -939,7 +1005,7 @@ def _read_text_source(spec):
     return data.decode("utf-8", "replace")
 
 
-def _parse_send(argv, allow_trailing_wait=False):
+def _parse_send(argv, allow_trailing_wait=False, flags=None):
     """The K9 grammar, hand-rolled so every wrong shape exits 2 with a reason:
     ADDRESS, then options (--wait SECONDS, -f FILE|-), then at most one TEXT (a `--`
     lets TEXT start with a dash, and options must come before it). With
@@ -947,7 +1013,9 @@ def _parse_send(argv, allow_trailing_wait=False):
     after TEXT as well -- even after the `--`, where an option otherwise never
     parses: when the LAST two tokens of argv are `--wait` and an integer they are
     the wait (`--ask ADDR -- -TEXT --wait 30` asks, and waits). A non-integer there
-    is TEXT, not a broken wait; every other option still has to come before it."""
+    is TEXT, not a broken wait; every other option still has to come before it.
+    `flags` is a set only for --send: --now is then accepted before TEXT and adds
+    "now" to it; everywhere else it is an unknown option."""
     wait = None
     file_spec = None
     positional = []
@@ -959,6 +1027,10 @@ def _parse_send(argv, allow_trailing_wait=False):
             positional.append(token)
         elif token == "--":
             rest = True
+        elif token == "--now" and flags is not None:
+            if len(positional) > 1:
+                raise NotesError("--now must come before TEXT", EXIT_USAGE)
+            flags.add("now")
         elif token == "--wait":
             if len(positional) > 1 and not allow_trailing_wait:
                 raise NotesError("--wait must come before TEXT", EXIT_USAGE)
@@ -973,7 +1045,7 @@ def _parse_send(argv, allow_trailing_wait=False):
             i += 1
         elif token.startswith("--wait="):
             return _parse_send(argv[:i] + ["--wait", token[len("--wait="):]] + argv[i + 1:],
-                               allow_trailing_wait)
+                               allow_trailing_wait, flags)
         elif token == "-f" or token.startswith("-f") and len(token) > 2:
             if len(positional) > 1:              # options must come before TEXT (K9)
                 raise NotesError("-f must come before TEXT", EXIT_USAGE)
@@ -1074,15 +1146,26 @@ def _outcome_of(rec, inbox, note_id):
 
 
 def cmd_send(argv):
-    address, wait, text = _parse_send(argv)
+    flags = set()
+    address, wait, text = _parse_send(argv, flags=flags)
     if not valid_address(address):
         raise NotesError("malformed address: %r" % address, EXIT_USAGE)
-    res = queue_main_note(address, text)
+    res = queue_main_note(address, text, urgent="now" in flags)
     print(res["id"])
     sys.stdout.flush()
     if wait is None:
         return EXIT_OK
     return _wait_for_note(res["inbox"], res["pointer"], res["id"], wait)
+
+
+def state_label(rec):
+    """One note's latest state for a person: `<state>[: <reason>]`. An ask that a side copy
+    answered never reached the agent, so it is not called delivered."""
+    state = rec.get("state") if rec.get("state") in STATES else "undelivered"
+    reason = rec.get("reason")
+    if state == "delivered" and reason == "side":
+        return "answered on the side"
+    return "%s: %s" % (state, reason) if reason else state
 
 
 def cmd_notes(argv):
@@ -1097,10 +1180,8 @@ def cmd_notes(argv):
     page_ids = {rec["id"] for rec in read_log(inbox) if rec.get("via") == "page"}
     for note_id in order:
         rec = states[note_id]
-        state = rec.get("state") if rec.get("state") in STATES else "undelivered"
-        reason = rec.get("reason")
         stamp = fmt_clock(rec.get("t") or time.time())
-        label = "%s: %s" % (state, reason) if reason else state
+        label = state_label(rec)
         row = preview(note_text(inbox, note_id))
         if note_id in page_ids:
             print("%s  %s  %s  (page) %s" % (stamp, label, note_id, row))
@@ -1134,7 +1215,8 @@ def _answered_msg(marker):
         time.strftime("%H:%M", time.localtime(marker["t"])))
 
 
-def queue_main_note(address, text, kind="note", via=None, answer_q=None):
+def queue_main_note(address, text, kind="note", via=None, answer_q=None,
+                    urgent=False):
     """The ONE door a main-session note goes through (11.3): resolve the address to
     a running inbox, take the answer marker of the asker's open ask_main question
     while queuing, and queue the note. A pointer whose run folder holds an asks
@@ -1144,13 +1226,27 @@ def queue_main_note(address, text, kind="note", via=None, answer_q=None):
     run with no asks) is 3, a marker someone holds already is EXIT_ANSWERED 13
     (`already answered by <main|you> at HH:MM`), and losing the take race is 13
     too. Without it the note answers the asker's oldest open question if its marker
-    can be taken -- a lost race is not an error, just a plain note. `by` is "page"
+    can be taken -- a lost race is not an error, just a plain note. An ask never
+    touches a marker. `urgent` (steer now) is for a plain note only, never an answer,
+    and is refused with usage 2 once the run has used up steer_max() of them. `by`
+    is "page"
     for a note the watch page sent (`via="page"`, which rides the queued log line
     only), else "main". A queue failure releases the taken marker: a note that
     never landed answers nothing. Returns {"id","inbox","pointer","unit",
     "answered"} -- `answered` the q taken, or None."""
     validate_text(text)                              # a bad text never touches a marker
+    if urgent and (kind != "note" or answer_q is not None):
+        raise NotesError("only a plain note can be urgent, never an ask or an answer",
+                         EXIT_USAGE)
     inbox, pointer, unit = resolve_address(address, require_running=True)
+    if urgent:
+        limit = steer_max()
+        if not limit:
+            raise NotesError("steer now is turned off (QWEN_STEER_MAX=0)", EXIT_USAGE)
+        used = steers_used(inbox)
+        if used >= limit:
+            raise NotesError("steer limit reached: %d of %d used in this run"
+                             % (used, limit), EXIT_USAGE)
     asks = _asks()
     run_dir = None
     if pointer.get("kind") in asks.ASKS_KINDS:
@@ -1177,12 +1273,12 @@ def queue_main_note(address, text, kind="note", via=None, answer_q=None):
             raise NotesError(_answered_msg(marker) if marker is not None
                              else "already answered", EXIT_ANSWERED)
         taken = answer_q
-    elif run_dir is not None:
+    elif run_dir is not None and kind != "ask":
         open_ = asks.open_questions(run_dir, address)
         if open_ and asks.take_marker(run_dir, open_[0], by):
             taken = open_[0]                         # lost the race: a plain note
     try:
-        note_id = queue_note(inbox, address, text, kind=kind, via=via)
+        note_id = queue_note(inbox, address, text, kind=kind, via=via, urgent=urgent)
     except BaseException:
         if taken is not None:
             asks.release_marker(run_dir, taken)      # never raises (11.3)
@@ -1219,7 +1315,7 @@ def msg_dir_for(pointer, unit):
 def _print_reply(address, reply):
     """One answer on stdout (spec 4.3): `answer from <address> (HH:MM:SS):` from the
     reply's own stamp, then the text; more than REPLY_MAX characters is printed cut,
-    the cut notice as the last line."""
+    with the cut notice after it. A side answer says so on the last line."""
     print("answer from %s (%s):" % (address, fmt_clock(reply.get("t") or time.time())))
     text = reply.get("text")
     if not isinstance(text, str):
@@ -1231,6 +1327,8 @@ def _print_reply(address, reply):
         print("... (cut at %d characters)" % REPLY_MAX)
     else:
         print(text)
+    if reply.get("via") == "side":
+        print("(side answer; the agent did not see this)")
 
 
 def _ask_note_exists(inbox, note_id):

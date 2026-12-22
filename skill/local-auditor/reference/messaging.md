@@ -1,33 +1,33 @@
 # Agents talking back: share, ask, ask_main, confinement
 
-A run is not silent. The main session can steer an agent, ask it how far along it is, and
-answer its questions; units of one swarm phase can tell each other what they have found;
-swarm units that run Bash are confined so they cannot plant notes for their siblings. This
-page is the map of those channels, their limits, and what confinement cannot do.
+A run is not silent. The main session can steer an agent, ask it how far along it is, and answer its questions;
+units of one swarm phase can tell each other what they have found; swarm units that run Bash are confined so they
+cannot plant notes for their siblings. This page maps those channels, their limits, and what confinement cannot do.
 
 ## The four directions
 
-**Main to agent** -- `qwen-agent --send ADDRESS TEXT` queues a note; the agent reads it as a
-plain user message at its next model call and keeps working. The address is the 12-hex run
-id the `watch:` line prints, or `<run id>/<unit>` for a swarm unit
+**Main to agent** -- `qwen-agent --send ADDRESS TEXT` queues a note; the agent reads it as a plain user message at its
+next model call and keeps working. With `--now` (steer now) its running tool call or reply is stopped first and that
+work is lost. The address is the 12-hex run id the `watch:` line prints, or `<run id>/<unit>` for a swarm unit
 (`reference/qwen-agent.md`, "Steer a running agent").
 
-**Main asks an agent** -- `qwen-agent --ask ADDRESS TEXT` queues a question and prints the
-agent's answer when it comes:
+**Main asks an agent** -- `qwen-agent --ask ADDRESS TEXT` queues a question and prints the answer when it comes:
 
     qwen-agent --ask 1a2b3c4d5e6f "how far along are you?"
     asked 1750953101234567890-ab12cd
     answer from 1a2b3c4d5e6f (14:02:11):
     Two of five probes are done; a shared finding settled the third.
+    (side answer; the agent did not see this)
 
-The answer is what the agent sends with its `reply` tool; one that never calls it never answers.
+A side copy of the agent's session answers. It has no tools and cannot act, and the agent never sees the question, so
+an instruction belongs in a note. With the side copy off (`QWEN_SIDE_ASK=0`), or failing while the agent works, the
+agent gets the question and answers only if it calls its `reply` tool. A side copy that fails or is late after the finish is exit 11.
 Exits: 0 the answer was printed · 10 no answer yet (the wait ran out; it may come later) ·
-11 the agent ended without answering · 3 the run or address is unavailable · 2 usage.
-`--wait SECONDS` (1..3600, default 600) caps the wait; it goes before or after the address and text
-(`--ask --wait 300 ADDRESS TEXT`, `--ask ADDRESS TEXT --wait 300`). `qwen-agent --answer ADDRESS
-NOTE_ID` fetches the answer later by the ask's id, also after the run ended; an unknown id exits 3.
+11 the agent ended without answering · 3 the run or address is unavailable · 2 usage. An Ask made between two rounds
+waits for the next round's agent (side copy off: it goes into that round's prompt). `--wait SECONDS` (1..3600, default 600) caps the wait, before or after address and
+text. `qwen-agent --answer ADDRESS NOTE_ID` fetches the answer later, also after the run ended (unknown id: exit 3).
 
-**From the watch page** -- the same notes, asks and question answers go from the page: free on localhost,
+**From the watch page** -- the same notes, asks, steers and question answers go from the page: free on localhost,
 a routable viewer types the passcode once per browser (`qwen-agent --watch-passcode` prints it; the send
 link `python lib/watch.py url --send` carries it); its notes are main notes; `configuration.md` has details.
 
@@ -52,7 +52,7 @@ Two caps bound sharing: `QWEN_SHARE_MAX` (default 3, 0..5) is each sender's find
 phase, and `QWEN_SHARE_IN_MAX` (default 10, 0..15) is each receiver's share-note budget per attempt.
 Every note of every kind -- shared findings, harness notes and main's own -- counts against one
 per-attempt delivery budget (`QWEN_NOTE_MAX_PER_RUN`, default 20); past it the rest move to
-`undelivered/` with reason `cap`; under the defaults about ten slots stay for main. A finding is text,
+`undelivered/` with reason `cap`; under the defaults about ten slots stay for main; a side answer uses none. A finding is text,
 nothing more: it stops nothing, grants nothing, and a sibling weighs it against its own evidence. Text
 sizes are capped too: a finding 1500 characters (sharing the identical text twice is refused), a reply
 4000, a question 800 with at most four options of 80 characters, a note 8000 characters / 32 KiB.
@@ -60,8 +60,8 @@ sizes are capped too: a finding 1500 characters (sharing the identical text twic
 ## Sharing and the cache
 
 A unit that RECEIVED a shared finding is not cached: its answer was steered by text that
-arrived mid-run, so its next run is a real rerun. The same holds for an attempt that received a
-`--send` note or an `--ask` question (harness notes alone do not count); a share sticks across
+arrived mid-run, so its next run is a real rerun. The same holds for an attempt that received a `--send` note, or an `--ask`
+question the agent itself received (harness notes alone do not count); a share sticks across
 the unit's retries, main-note steering clears on a clean retry. A unit that only SENT findings
 is cached normally. On `--resume`, an opted phase replays its findings as backlog to every
 rerunning unit -- an early share can make most of that phase rerun once.

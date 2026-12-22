@@ -126,10 +126,24 @@ def test_plain_send_after_marker_still_queues(ask_run, tmp_path):
     assert marker["note"] == page["id"]
 
 
-def test_ask_takes_marker_too(ask_run):
-    """--ask's door is the same door: kind "ask" answers the open question."""
+@pytest.mark.parametrize("side", ["1", "0"])
+def test_ask_never_takes_the_marker(ask_run, monkeypatch, side):
+    """A question about the run is not the answer to the agent's question, with
+    the side lane on or off: the marker stays free."""
     addr, _inbox, run, _env = ask_run
+    monkeypatch.setenv("QWEN_SIDE_ASK", side)
     res = notes.queue_main_note(addr, "how far?", kind="ask")
+    assert res["answered"] is None
+    assert asks.read_marker(run, "q1") is None
+    assert asks.open_questions(run, addr) == ["q1"]
+
+
+@pytest.mark.parametrize("urgent", [False, True])
+def test_note_after_an_ask_still_takes_the_marker(ask_run, monkeypatch, urgent):
+    addr, _inbox, run, _env = ask_run
+    monkeypatch.delenv("QWEN_STEER_MAX", raising=False)
+    notes.queue_main_note(addr, "how far?", kind="ask")
+    res = notes.queue_main_note(addr, "use None", urgent=urgent)
     assert res["answered"] == "q1"
     marker = asks.read_marker(run, "q1")
     assert marker["state"] == "sent" and marker["by"] == "main"

@@ -78,7 +78,8 @@ def _make(tmp_path, monkeypatch, *, with_relay=False, roles=None, events=None,
     return run, root, pathlib.Path(repo), pathlib.Path(fake["FAKE_SWARM_DIR"]), r
 
 
-def test_relay_admits_question_and_drains_answer(tmp_path):
+def test_relay_admits_question_and_drains_answer(tmp_path, monkeypatch):
+    monkeypatch.setenv("QWEN_SIDE_ASK", "0")        # with it on, a drain leaves asks alone
     root = tmp_path / "run"
     r = relay.TeamRelay(str(root), RUN_ID)
     _live_lease(root)

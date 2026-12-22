@@ -1976,6 +1976,33 @@ def test_activity_fold_follows_one_agent_through_its_states(tmp_path):
     assert watch.activity_fold(str(p4), 400.0)["state"] == "done"
 
 
+@pytest.mark.parametrize("stopped", [{"stopped_t": 110.5}, {}])
+def test_activity_fold_a_steer_closes_the_call_it_stopped(tmp_path, stopped):
+    """Claude runs no hook for a call an interrupt cut: the steer's own line closes it. The
+    line comes with the next turn's first output, so a call of that turn may be older in
+    the file, but it began after the stop and stays open."""
+    def note(t, **kw):
+        return dict({"ev": "note", "t": t, "id": "n", "from": "main", "len": 3}, **kw)
+
+    cut = dict(stopped, urgent=True, interrupted=True, tool="Bash")
+    start = [act("pre", 100.0, tool="Bash", target="sleep 100")]
+    p = act_lines(tmp_path / "a.jsonl", start + [note(111.0, **cut)])
+    f = watch.activity_fold(str(p), 115.0)
+    assert f["state"] == "thinking" and f["since"] == stopped.get("stopped_t", 111.0)
+    assert f["tool"] is None and f["calls"][-1]["abandoned"] is True
+    for kw in ({}, {"urgent": True, "interrupted": False}):    # nothing was stopped
+        p = act_lines(tmp_path / "b.jsonl", start + [note(111.0, **kw)])
+        assert watch.activity_fold(str(p), 112.0)["tool"] == "Bash"
+    if stopped:
+        p = act_lines(tmp_path / "c.jsonl", start + [
+            act("pre", 110.8, tool="Read", target="a.py"), note(111.0, **cut)])
+        f = watch.activity_fold(str(p), 112.0)
+        assert (f["state"], f["tool"], f["since"]) == ("tool", "Read", 110.8)
+        assert [c["tool"] for c in f["calls"]] == ["Bash"]
+    p = act_lines(tmp_path / "d.jsonl", [note(111.0, **cut)])
+    assert watch.activity_fold(str(p), 112.0) is None
+
+
 def test_activity_fold_pairs_answers_with_their_calls_and_keeps_ten(tmp_path):
     """A finished call is a pre and its post: its seconds are the gap between them, its
     ok is the answer's, and the list the card offers is the last ten, oldest first. Two

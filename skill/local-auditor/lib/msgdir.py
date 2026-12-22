@@ -12,6 +12,7 @@ for a single-shot)::
                                here too, so it is never read again)
     M/replies/<id>.json        the reply to ask <id>, published once, body
                                {"note_id","t","source":"reply","text"}
+                               plus "via" ("side": a side copy answered)
     M/replies/.<id>.<pid>.tmp  the tmp a publish is landing; stale ones swept
     M/replies/.<id>.lock       the Windows publish lock (no reliable links)
     M/seen/ask-<id>            the driver delivered ask <id> to this agent
@@ -432,7 +433,7 @@ def clear_open_question(M) -> None:
 
 
 # ----------------------------------------------------------------- replies
-def publish_reply(M, note_id: str, text: str) -> bool:
+def publish_reply(M, note_id: str, text: str, via: str | None = None) -> bool:
     """Publish the one reply to ask <note_id> (spec 12.2): write the whole
     body {"note_id","t","source","text"} to replies/.<note_id>.<pid>.tmp and
     fsync it, then os.link it onto replies/<note_id>.json -- the link fails
@@ -441,6 +442,7 @@ def publish_reply(M, note_id: str, text: str) -> bool:
     published, False when it was already answered; the tmp always goes. On
     Windows (no reliable hard links) the claim is instead an O_EXCL lock file
     replies/.<note_id>.lock plus a rename onto a name checked absent.
+    `via`, when given, is stored in the body (who answered, if not the agent).
     MsgError only for a malformed id or a folder/write the layout refuses."""
     _check_note_id(note_id)
     if _is_link(M):
@@ -453,6 +455,8 @@ def publish_reply(M, note_id: str, text: str) -> bool:
     tmp = os.path.join(replies, ".%s.%d.tmp" % (note_id, os.getpid()))
     final = os.path.join(replies, "%s.json" % note_id)
     body = {"note_id": note_id, "t": _now_t(), "source": SHARE_SOURCE, "text": text}
+    if via is not None:
+        body["via"] = via
     try:
         fd = os.open(tmp, _FLAGS, FILE_MODE)
     except FileExistsError:
@@ -489,13 +493,17 @@ def publish_reply(M, note_id: str, text: str) -> bool:
             raise MsgError("cannot lock %s (%s)" % (lock, e)) from e
         os.close(fd)
         try:
-            if os.path.lexists(final):
-                return False                       # already answered
-            try:
-                os.rename(tmp, final)
-            except OSError as e:
-                raise MsgError("cannot publish %s (%s)" % (final, e)) from e
-            return True
+            # move_note's backoff, for the file something else holds open a moment
+            for delay in (0.05, 0.1, 0.2, 0.4, None):
+                if os.path.lexists(final):
+                    return False                   # already answered
+                try:
+                    os.rename(tmp, final)          # never replaces an existing name here
+                    return True
+                except OSError as e:
+                    if delay is None or not isinstance(e, PermissionError):
+                        raise MsgError("cannot publish %s (%s)" % (final, e)) from e
+                time.sleep(delay)
         finally:
             _discard(tmp)                          # gone by the rename, if it worked
             _discard(lock)                         # the lock is held, not kept

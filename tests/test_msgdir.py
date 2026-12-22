@@ -227,6 +227,42 @@ def test_reply_publish_race(tmp_path):
     assert msgdir.read_reply(M, NOTE_ID)["text"] == winners[0]
 
 
+@pytest.mark.skipif(os.name != "nt", reason="POSIX publishes with os.link")
+def test_reply_publish_survives_a_briefly_locked_file(tmp_path, monkeypatch):
+    M = make_msgdir(tmp_path)
+    real, failures = os.rename, [2]
+
+    def locked(src, dst):
+        if failures[0]:
+            failures[0] -= 1
+            raise PermissionError(13, "in use")
+        real(src, dst)
+
+    monkeypatch.setattr(msgdir.os, "rename", locked)
+    monkeypatch.setattr(msgdir.time, "sleep", lambda _s: None)
+    assert msgdir.publish_reply(M, NOTE_ID, "late but whole") is True
+    assert msgdir.read_reply(M, NOTE_ID)["text"] == "late but whole"
+    assert os.listdir(os.path.join(M, "replies")) == [NOTE_ID + ".json"]
+
+    # a reply that appears between two tries is never overwritten
+    other = "1700000000125000000-bbbbbb"
+    final = os.path.join(M, "replies", other + ".json")
+    failures[0] = 1
+
+    def meanwhile(_s):
+        with open(final, "w", encoding="utf-8") as fh:
+            fh.write('{"text": "first"}')
+
+    monkeypatch.setattr(msgdir.time, "sleep", meanwhile)
+    assert msgdir.publish_reply(M, other, "second") is False
+    assert msgdir.read_reply(M, other)["text"] == "first"
+
+    monkeypatch.setattr(msgdir.time, "sleep", lambda _s: None)
+    failures[0] = 1000                                  # locked for good: an error, no hang
+    with pytest.raises(msgdir.MsgError, match="cannot publish"):
+        msgdir.publish_reply(M, "1700000000125000000-cccccc", "never")
+
+
 def test_reply_stale_tmp_swept(tmp_path):
     M = make_msgdir(tmp_path)
     replies = os.path.join(M, "replies")
