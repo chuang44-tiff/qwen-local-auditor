@@ -269,6 +269,82 @@ def test_thread_questions_open_answered_dropped(tmp_path):
     assert ("question:%s" % rid_foreign) not in [it["key"] for it in res["items"]]
 
 
+def test_thread_reports_steers_left(tmp_path, monkeypatch):
+    monkeypatch.setenv("QWEN_STEER_MAX", "3")
+    addr, inbox = live_agent(tmp_path / "cache")
+    assert watch_msg.thread(addr, time.time())["steer"] == {"left": 3, "max": 3}
+    nid = notes.queue_note(str(inbox), addr, "stop", urgent=True)
+    # the driver's later lines for the same note never count a second steer
+    notes.log_note(str(inbox), nid, addr, "main", "delivered", text_len=4,
+                   extra={"urgent": True, "interrupted": True})
+    assert watch_msg.thread(addr, time.time())["steer"] == {"left": 2, "max": 3}
+    # more used than a lowered cap allows: never negative
+    monkeypatch.setenv("QWEN_STEER_MAX", "0")
+    assert watch_msg.thread(addr, time.time())["steer"] == {"left": 0, "max": 0}
+    # nothing left to steer once the inbox is closed, or where there is none
+    monkeypatch.setenv("QWEN_STEER_MAX", "3")
+    notes.close_inbox(str(inbox), "finished")
+    assert watch_msg.thread(addr, time.time())["steer"] == {"left": 0, "max": 3}
+    other = "0123456789ab"
+    write_pointer(tmp_path / "cache", other, kind="agent")     # no .inbox dir
+    assert watch_msg.thread(other, time.time())["steer"] == {"left": 0, "max": 3}
+
+
+def test_thread_marks_steered_notes_and_side_replies(tmp_path):
+    """The stream driver's own line shapes: a steer's delivered line carries
+    urgent/interrupted/tool, a failed stop adds its reason, and a note sent twice
+    has two delivered lines -- the last one that speaks of the stop wins."""
+    addr, inbox = live_agent(tmp_path / "cache")
+    msg = watch_msg.agent_paths(addr)["msg"]
+    msgdir.init_msgdir(msg)
+    box = str(inbox)
+
+    def log(nid, state="delivered", reason=None, **extra):
+        notes.log_note(box, nid, addr, "main", state, reason=reason, text_len=4,
+                       extra=extra)
+
+    plain = notes.queue_note(box, addr, "plain")
+    log(plain)
+    waiting = notes.queue_note(box, addr, "wait", urgent=True)
+    stopped = notes.queue_note(box, addr, "stop", urgent=True)
+    log(stopped, urgent=True, interrupted=True, tool="Bash")
+    failed = notes.queue_note(box, addr, "fail", urgent=True)
+    log(failed, reason="steer_interrupt_failed: nope", urgent=True,
+        interrupted=False, tool="Read")
+    twice = notes.queue_note(box, addr, "late", urgent=True)
+    log(twice, reason="steer_interrupt_failed: no result in 15 s", urgent=True,
+        interrupted=False)
+    log(twice, urgent=True, interrupted=True, tool="Bash")
+    kept = notes.queue_note(box, addr, "kept", urgent=True)
+    log(kept, urgent=True, interrupted=True, tool="Edit")
+    log(kept)                                       # says nothing of the stop
+    side = notes.queue_note(box, addr, "how far?", kind="ask")
+    log(side, state="queued", reason="side")
+    assert item_by_key(watch_msg.thread(addr, time.time()),
+                       "ask:%s" % side)["reply"] == "waiting"
+    assert msgdir.publish_reply(msg, side, "halfway", via="side")
+    log(side, reason="side")
+    own = notes.queue_note(box, addr, "and now?", kind="ask")
+    assert msgdir.publish_reply(msg, own, "done")
+
+    res = watch_msg.thread(addr, time.time())
+
+    def marks(nid):
+        it = item_by_key(res, "note:%s" % nid)
+        return it["urgent"], it["interrupted"], it["tool"], it["reason"]
+
+    assert marks(plain) == (False, False, None, None)
+    assert marks(waiting) == (True, False, None, None)
+    assert marks(stopped) == (True, True, "Bash", None)
+    assert marks(failed) == (True, False, "Read", "steer_interrupt_failed: nope")
+    assert marks(twice) == (True, True, "Bash", None)
+    assert marks(kept) == (True, True, "Edit", None)
+    ask = item_by_key(res, "ask:%s" % side)
+    assert (ask["state"], ask["reason"]) == ("delivered", "side")
+    assert item_by_key(res, "reply:%s" % side)["via"] == "side"
+    assert item_by_key(res, "reply:%s" % own)["via"] is None
+
+
 def test_thread_cuts_text_and_full_fetch(tmp_path):
     """2500 characters arrive as 2000 plus the `cut` mark; full=<key> builds the
     same item UNCUT and returns just it; a key no item has is a LookupError."""

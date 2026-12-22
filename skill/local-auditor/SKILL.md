@@ -84,22 +84,22 @@ the page off its local-only default so another machine can view it; `QWEN_WATCH=
 
 ```bash
 qwen-agent --send <run id> "check the retry path too"      # queues a note, prints its id
+qwen-agent --send <run id> --now "stop; fix the test first"  # steer now: stops the running call, delivers at once
 qwen-agent --send <id>/<unit> --wait 60 -f note.md          # queue and wait for the outcome
 qwen-agent --notes <run id>                                  # what that agent received or missed
-qwen-agent --ask <run id> "how far along are you?"           # asks it, prints the reply (0 answered · 10 no answer yet · 11 ended without answering)
+qwen-agent --ask <run id> "how far along are you?"           # side answer (0 answered · 10 no answer yet · 11 ended without answering)
 qwen-agent --answer <id>/<unit> NOTE_ID                      # fetches the reply later, also after the run ended
 ```
 
-A note reaches one running agent as a plain user message at its next model call; it keeps its
-context and its work. ADDRESS is the 12-hex id the run's `watch:` line prints (sweep batch ids
-live in each batch's `bNN/stderr.txt`); swarm/research units are `<id>/<unit>`. Options come
-before TEXT, and `--` allows a text starting with a dash. Exit 0 queued; with `--wait` it also
-prints `delivered at HH:MM:SS` (0), `still queued` (10), `undelivered: <reason>` (11) or `deferred to the next round` (12);
-exit 2 usage, 3 unavailable. A note never grants anything: no permissions, budget or tools, and it never ends a run early;
-at most `QWEN_NOTE_MAX_PER_RUN` (20) notes per agent attempt are delivered, the rest report `undelivered: cap`. An until-done
-loop carries a missed note into the next round's prompt, and report.md lists every note sent to the loop under `## Steering notes`.
-`QWEN_STREAM=0` restores the old launch and creates no inbox: `--send` and `--ask` are refused (exit 3), `--next-ask` and
-`--amend` exit 3 against such a loop, and swarm units lose share/reply/ask_main (`reference/qwen-agent.md`, "Steer a running agent").
+A note reaches one running agent as a plain user message at its next model call; it keeps its context and work. `--now` loses
+the running tool call (edits stay), `QWEN_STEER_MAX` (5) times per agent. A side copy that cannot act answers an `--ask`; the
+agent normally never sees it, so send instructions as notes. ADDRESS is the 12-hex id the run's `watch:` line prints (sweep batch ids
+are in each batch's `bNN/stderr.txt`); swarm/research units are `<id>/<unit>`. Options come before TEXT; `--` allows a text
+starting with a dash. Exit 0 queued; `--wait` also prints `delivered at HH:MM:SS` (0), `still queued` (10), `undelivered: <reason>`
+(11) or `deferred to the next round` (12); 2 usage, 3 unavailable. A note never grants anything and never ends a run early; at
+most `QWEN_NOTE_MAX_PER_RUN` (20) per agent attempt are delivered. An until-done loop carries a missed note into the next
+round's prompt; report.md lists its notes under `## Steering notes`. `QWEN_STREAM=0` creates no inbox: `--send`/`--ask` (and
+`--next-ask`/`--amend` against such a loop) exit 3, and swarm units lose share/reply/ask_main (`reference/qwen-agent.md`).
 
 An `--until-done` loop can ask the main session when a round fails, and it keeps looping while it
 does. Run `qwen-agent --next-ask ID` in the background; on exit 0 it prints the claimed ask's

@@ -83,23 +83,30 @@ def _status(e) -> int:
 
 def send(body: dict) -> tuple[int, dict]:
     """The page's `--send`/`--ask` (11.3): queue a main note of kind `note` or `ask`
-    for `address` with `via="page"`, and audit the one that landed. Losing the answer
+    for `address` with `via="page"`, and audit the one that landed. A note with
+    `urgent: true` is `--send --now` (steer now), audited as `steer`. Losing the answer
     race is not an error here: a plain note whose marker went to the CLI still sends,
     `answered` just says None."""
     address = body.get("address")
     kind = body.get("kind")
     text = body.get("text")
+    urgent = body.get("urgent", False)
     if not isinstance(address, str) or not notes.valid_address(address):
         return _fail(400, "malformed address")
     if kind not in ("note", "ask"):
         return _fail(400, "kind must be note or ask")
+    if not isinstance(urgent, bool):
+        return _fail(400, "urgent must be true or false")
+    if urgent and kind != "note":
+        return _fail(400, "only a note can steer now")
     if not isinstance(text, str):
         return _fail(400, "text must be a string")
     try:
-        res = notes.queue_main_note(address, text, kind=kind, via="page")
+        res = notes.queue_main_note(address, text, kind=kind, via="page",
+                                    urgent=urgent)
     except notes.NotesError as e:
         return _fail(_status(e), str(e))
-    audit(kind, address, res["id"], len(text), q=res["answered"])
+    audit("steer" if urgent else kind, address, res["id"], len(text), q=res["answered"])
     return (200, {"ok": True, "id": res["id"], "state": "queued",
                   "answered": res["answered"]})
 
@@ -325,6 +332,9 @@ def thread(address, now, full=None) -> dict:
     -- "you" for a page send, "main" for the CLI), the agent's replies to those
     asks, the findings it shared (with the relay's receivers) and the share notes
     it received, and its ask_main questions (open, answered by whom, or dropped).
+    A note also says whether it was `urgent`, and whether a turn was `interrupted`
+    for it and in which `tool`; a reply's `via` is "side" when a side copy answered;
+    `steer` is how many urgent notes this run still takes, 0 when it takes none.
     Every text is cut to TEXT_CUT (`cut` says so); the answer keeps the last
     THREAD_MAX items of `total`. With full=<key> the items are built the same way
     UNCUT and that one item comes back (LookupError when no item has the key).
@@ -398,6 +408,7 @@ def thread(address, now, full=None) -> dict:
     # read from whichever state folder still holds it (a harness note is the
     # harness's voice, never part of the conversation)
     first, last, order = {}, {}, []
+    stops = {}                            # id -> the last line that says what was cut
     for rec in notes.read_log(inbox):
         nid = rec.get("id")
         if not isinstance(nid, str) or not notes.NOTE_ID_RE.fullmatch(nid):
@@ -406,6 +417,8 @@ def thread(address, now, full=None) -> dict:
             first[nid] = rec
             order.append(nid)
         last[nid] = rec
+        if "interrupted" in rec:
+            stops[nid] = rec
     for nid in order:
         body = None
         for folder in (notes.NEW, notes.DELIVERED, notes.UNDELIVERED):
@@ -431,6 +444,12 @@ def thread(address, now, full=None) -> dict:
                         answers=answers.get(nid))
             if body_kind == "ask":
                 ask_items.append(item)
+            else:
+                stop = stops.get(nid, {})
+                tool = stop.get("tool")
+                item.update(urgent=body.get("urgent") is True,
+                            interrupted=stop.get("interrupted") is True,
+                            tool=tool if isinstance(tool, str) else None)
             items.append(item)
         elif body_kind == "share" and isinstance(frm, str) \
                 and frm.startswith("unit "):
@@ -449,7 +468,8 @@ def thread(address, now, full=None) -> dict:
             items.append({"key": "reply:%s" % item["id"], "kind": "reply",
                           "id": item["id"], "reply_to": item["id"],
                           "t": _num_t(reply.get("t"), now), "who": name,
-                          "text": text, "cut": cut})
+                          "text": text, "cut": cut,
+                          "via": "side" if reply.get("via") == "side" else None})
 
     # -- the findings this unit shared out (a swarm/research unit only): the
     # phase findings it sent, with the receivers off the relay's share_queued
@@ -486,9 +506,13 @@ def thread(address, now, full=None) -> dict:
                 return {"item": item}
         raise LookupError("no such thread item: %r" % (full,))
     total = len(items)
+    can_send = running and inbox_exists and not closed
+    limit = notes.steer_max()
+    left = max(0, limit - notes.steers_used(inbox)) if can_send else 0
     return {"address": address, "name": name, "running": running,
             "inbox": inbox_exists,
-            "can_send": running and inbox_exists and not closed,
+            "can_send": can_send,
+            "steer": {"left": left, "max": limit},
             "why": "messaging off" if not inbox_exists else (
                 "finished" if not running else None),
             "items": items[-THREAD_MAX:], "total": total}

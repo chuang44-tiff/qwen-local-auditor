@@ -16,7 +16,7 @@ import time
 
 import pytest
 
-from lib import notes
+from lib import asks, notes
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 NOTES_PY = ROOT / "skill" / "local-auditor" / "lib" / "notes.py"
@@ -797,3 +797,201 @@ def test_send_cli_matches_api(note_env, tmp_path):
     assert res.returncode == 0, res.stderr
     rows = res.stdout.rstrip("\n").split("\n")
     assert len(rows) == 2 and nid in rows[0] and nid2 in rows[1]
+
+
+# ================================================================ urgent notes, the cap
+
+@pytest.fixture
+def steer_run(note_env, monkeypatch):
+    """A live single-shot run and its inbox, with no developer steer settings."""
+    cache, env = note_env
+    monkeypatch.delenv("QWEN_STEER_MAX", raising=False)
+    monkeypatch.delenv("QWEN_SIDE_ASK", raising=False)
+    addr, inbox = live_agent(cache)
+    return addr, str(inbox), env
+
+
+def new_bodies(inbox):
+    return [notes.load_note(path) for path, _ in notes.list_new(inbox)]
+
+
+def test_urgent_is_refused_outside_main_notes():
+    nid = "1700000000125000000-abcdef"
+    body = {"id": nid, "t": 0.0, "from": "main", "kind": "note", "text": "x",
+            "urgent": True}
+    assert notes.validate_note_body(body, nid) is body
+    for kind, extra in (("ask", {}), ("harness", {"from": "harness"}),
+                        ("share", {"from": "unit a", "role": "prober"})):
+        with pytest.raises(notes.NotesError, match="urgent"):
+            notes.validate_note_body(dict(body, kind=kind, **extra), nid)
+    for value in ("yes", 1, False):
+        with pytest.raises(notes.NotesError, match="urgent"):
+            notes.validate_note_body(dict(body, urgent=value), nid)
+
+
+def test_queue_note_urgent_rides_body_and_log(steer_run):
+    addr, inbox, _env = steer_run
+    notes.queue_note(inbox, addr, "now", urgent=True)
+    notes.queue_note(inbox, addr, "later")
+    first, second = new_bodies(inbox)
+    assert first["urgent"] is True and "urgent" not in second
+    lines = read_log_lines(inbox)
+    assert lines[0]["urgent"] is True and "urgent" not in lines[1]
+
+
+def test_log_note_extra_refuses_unknown_keys(tmp_path):
+    inbox = str(tmp_path / "inbox")
+    notes.init_inbox(inbox)
+    with pytest.raises(notes.NotesError, match="text"):
+        notes.log_note(inbox, "1-abcdef", ADDR, "main", "delivered", extra={"text": "x"})
+    assert read_log_lines(inbox) == []
+    notes.log_note(inbox, "1-abcdef", ADDR, "main", "delivered",
+                   extra={"tool": "Bash", "interrupted": True, "urgent": True})
+    (line,) = read_log_lines(inbox)
+    assert line["tool"] == "Bash" and line["interrupted"] is True
+    assert line["urgent"] is True
+
+
+def test_log_note_long_tool_name_keeps_the_line(tmp_path):
+    inbox = str(tmp_path / "inbox")
+    notes.init_inbox(inbox)
+    notes.log_note(inbox, "1-abcdef", ADDR, "main", "delivered",
+                   extra={"tool": "t" * 8000, "urgent": True})
+    (line,) = read_log_lines(inbox)
+    assert line["state"] == "delivered" and line["urgent"] is True
+    assert line["tool"].endswith("...[cut]")
+
+
+def test_steers_used_counts_ids_not_lines(steer_run):
+    addr, inbox, _env = steer_run
+    assert notes.steers_used(inbox) == 0
+    nid = notes.queue_note(inbox, addr, "now", urgent=True)
+    notes.queue_note(inbox, addr, "calm")
+    notes.log_note(inbox, nid, addr, "main", "delivered", extra={"urgent": True})
+    assert notes.steers_used(inbox) == 1
+
+
+def test_queued_via_is_the_first_line_of_the_id(steer_run):
+    addr, inbox, _env = steer_run
+    page = notes.queue_note(inbox, addr, "a", via="page")
+    cli = notes.queue_note(inbox, addr, "b")
+    notes.log_note(inbox, page, addr, "main", "delivered")
+    assert notes.queued_via(inbox, page) == "page"
+    assert notes.queued_via(inbox, cli) is None
+    assert notes.queued_via(inbox, "1-abcdef") is None
+
+
+def test_steer_cap_refuses_at_queue_time(steer_run, monkeypatch):
+    addr, inbox, _env = steer_run
+    monkeypatch.setenv("QWEN_STEER_MAX", "1")
+    notes.queue_main_note(addr, "one", urgent=True)
+    with pytest.raises(notes.NotesError) as err:
+        notes.queue_main_note(addr, "two", urgent=True)
+    assert err.value.code == notes.EXIT_USAGE
+    assert str(err.value) == "steer limit reached: 1 of 1 used in this run"
+    assert [b["text"] for b in new_bodies(inbox)] == ["one"]
+    notes.queue_main_note(addr, "a plain note still goes")
+    monkeypatch.setenv("QWEN_STEER_MAX", "0")
+    with pytest.raises(notes.NotesError) as err:
+        notes.queue_main_note(addr, "three", urgent=True)
+    assert err.value.code == notes.EXIT_USAGE
+    assert str(err.value) == "steer now is turned off (QWEN_STEER_MAX=0)"
+
+
+def test_over_cap_steer_leaves_the_answer_marker_free(note_env, tmp_path, monkeypatch):
+    cache, _env = note_env
+    run = tmp_path / "run"
+    monkeypatch.delenv("QWEN_STREAM", raising=False)
+    monkeypatch.setenv("QWEN_STEER_MAX", "0")
+    assert asks.init_asks_only(str(run)) is True
+    addr, inbox = live_agent(cache, kind="until-done", run_path=str(run))
+    asks.log_event(str(run), "question_admitted", q="q1", asker=addr,
+                   id="1700000000125000000-aaaaaa")
+    assert asks.open_questions(str(run), addr) == ["q1"]
+    with pytest.raises(notes.NotesError, match="turned off"):
+        notes.queue_main_note(addr, "stop", urgent=True)
+    assert asks.read_marker(str(run), "q1") is None
+    assert new_bodies(str(inbox)) == []
+    assert notes.queue_main_note(addr, "a plain note")["answered"] == "q1"
+
+
+@pytest.mark.parametrize("kwargs", [{"kind": "ask"}, {"kind": "share"},
+                                    {"kind": "harness"}, {"answer_q": "q1"}])
+def test_queue_main_note_urgent_only_for_plain_notes(steer_run, kwargs):
+    addr, inbox, _env = steer_run
+    with pytest.raises(notes.NotesError, match="urgent") as err:
+        notes.queue_main_note(addr, "x", urgent=True, **kwargs)
+    assert err.value.code == notes.EXIT_USAGE
+    assert new_bodies(inbox) == []
+
+
+def test_steer_max_clamps(note_env, monkeypatch):
+    for raw, want in (("99", 20), ("-3", 0), ("abc", 5), ("7", 7)):
+        monkeypatch.setenv("QWEN_STEER_MAX", raw)
+        assert notes.steer_max() == want, raw
+    monkeypatch.delenv("QWEN_STEER_MAX")
+    assert notes.steer_max() == 5
+
+
+def test_side_ask_on_only_zero_turns_it_off(note_env, monkeypatch):
+    for raw, want in (("0", False), ("1", True), ("nonsense", True)):
+        monkeypatch.setenv("QWEN_SIDE_ASK", raw)
+        assert notes.side_ask_on() is want, raw
+    monkeypatch.delenv("QWEN_SIDE_ASK")
+    assert notes.side_ask_on() is True
+
+
+def test_take_pending_leaves_skipped_kinds(steer_run):
+    addr, inbox, _env = steer_run
+    ask = notes.queue_note(inbox, addr, "how far?", kind="ask")
+    note = notes.queue_note(inbox, addr, "go left")
+    taken = notes.take_pending(inbox, "next_round", skip_kinds=("ask",))
+    assert [b["id"] for b in taken] == [note]
+    assert [nid for _, nid in notes.list_new(inbox)] == [ask]
+    assert [r["state"] for r in read_log_lines(inbox) if r["id"] == ask] == ["queued"]
+
+
+@pytest.mark.parametrize("args,text", [
+    (["--now", "{a}", "stop"], "stop"),
+    (["{a}", "--now", "stop"], "stop"),
+    (["{a}", "--now", "--wait=1", "stop"], "stop"),
+])
+def test_send_now_queues_urgent(steer_run, tmp_path, args, text):
+    addr, inbox, env = steer_run
+    res = run_cli(env, tmp_path, ["send"] + [a.format(a=addr) for a in args])
+    assert res.returncode in (0, 10), res.stderr         # 10: --wait, nobody drains
+    (body,) = new_bodies(inbox)
+    assert body["urgent"] is True and body["text"] == text
+
+
+def test_send_dashdash_now_is_text(steer_run, tmp_path):
+    addr, inbox, env = steer_run
+    res = run_cli(env, tmp_path, ["send", addr, "--", "--now"])
+    assert res.returncode == 0, res.stderr
+    (body,) = new_bodies(inbox)
+    assert body["text"] == "--now" and "urgent" not in body
+
+
+@pytest.mark.parametrize("args", [
+    ["send", "{a}", "stop", "--now"],
+    ["ask", "{a}", "--now", "stop"],
+    ["answer-question", "{a}", "q1", "--now", "stop"],
+], ids=["after-text", "ask", "answer-question"])
+def test_send_now_refused(steer_run, tmp_path, args):
+    addr, inbox, env = steer_run
+    res = run_cli(env, tmp_path, [a.format(a=addr) for a in args])
+    assert res.returncode == 2, res.stdout + res.stderr
+    assert "--now" in res.stderr
+    assert new_bodies(inbox) == []
+
+
+def test_notes_list_says_a_side_answer_is_no_delivery(tmp_path, monkeypatch, capsys):
+    box = str(tmp_path / "inbox")
+    notes.init_inbox(box)
+    for reason in ("side", "side_ask_failed: timeout", None):
+        nid = notes.queue_note(box, "a1b2c3d4e5f6", "how far?", kind="ask")
+        notes.log_note(box, nid, "a1b2c3d4e5f6", "main", "delivered", reason=reason)
+    monkeypatch.setattr(notes, "resolve_address", lambda *_a, **_k: (box, {}, None))
+    assert notes.cmd_notes(["a1b2c3d4e5f6"]) == 0
+    assert [row.split("  ")[1] for row in capsys.readouterr().out.splitlines()] == [
+        "answered on the side", "delivered: side_ask_failed: timeout", "delivered"]

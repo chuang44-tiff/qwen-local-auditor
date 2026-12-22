@@ -258,3 +258,36 @@ def test_answer_strips_escape_sequences(tmp_path, monkeypatch, capsys):
     joined = "\n".join(out)
     assert "\x1b" not in joined and "\x07" not in joined
     assert "line2" in joined
+
+
+# ================================================================ side answers
+
+SIDE_LINE = "(side answer; the agent did not see this)"
+
+
+def test_side_answer_says_the_agent_did_not_see_it(note_env, tmp_path):
+    cache, env = note_env
+    addr, inbox = live_agent(cache)
+    m = init_agent_msgdir()
+    with ask_child(env, tmp_path, ["ask", addr, "--wait", "20", "how far?"]) as p:
+        nid = next_line(p, "the asked line")[len("asked "):]
+        assert msgdir.publish_reply(m, nid, "halfway", via="side") is True
+        out, err = p.communicate(timeout=30)
+    assert p.returncode == 0, err
+    assert out.splitlines()[1:] == ["halfway", SIDE_LINE]
+    assert msgdir.read_reply(m, nid)["via"] == "side"
+
+    res = run_cli(env, tmp_path, ["answer", addr, nid], timeout=60)
+    assert res.returncode == 0, res.stderr
+    assert res.stdout.splitlines()[1:] == ["halfway", SIDE_LINE]
+
+    cut = notes.queue_note(str(inbox), addr, "everything", kind="ask")
+    assert msgdir.publish_reply(m, cut, "x" * 4001, via="side") is True
+    res = run_cli(env, tmp_path, ["answer", addr, cut], timeout=60)
+    assert res.stdout.splitlines()[-2:] == ["... (cut at 4000 characters)", SIDE_LINE]
+
+    plain = notes.queue_note(str(inbox), addr, "and now?", kind="ask")
+    assert msgdir.publish_reply(m, plain, "done") is True
+    assert "via" not in msgdir.read_reply(m, plain)
+    res = run_cli(env, tmp_path, ["answer", addr, plain], timeout=60)
+    assert res.stdout.splitlines()[1:] == ["done"]

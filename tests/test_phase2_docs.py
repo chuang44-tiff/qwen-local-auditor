@@ -69,3 +69,19 @@ def test_skill_docs_within_limits():
         assert grew <= limit, "%s grew by %d lines (limit %d)" % (rel, grew, limit)
         for needle in needles:
             assert needle in cur, "%s never mentions %s" % (rel, needle)
+
+
+def test_side_ask_and_steer_are_documented():
+    base = ROOT / "skill" / "local-auditor"
+
+    def text(rel):
+        return (base / rel).read_text(encoding="utf-8")
+
+    for rel in ("reference/messaging.md", "reference/qwen-agent.md"):
+        for needle in ("--now", "side answer"):
+            assert needle in text(rel), "%s: %s" % (rel, needle)
+    configuration = text("reference/configuration.md")
+    for name in ("QWEN_SIDE_ASK", "QWEN_SIDE_ASK_TIMEOUT", "QWEN_SIDE_ASK_MAX",
+                 "QWEN_STEER_MAX", "QWEN_STEER_TIMEOUT"):
+        assert "| `%s` |" % name in configuration, name
+    assert "--send <run id> --now" in text("SKILL.md")

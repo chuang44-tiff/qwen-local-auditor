@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -426,3 +427,130 @@ def test_advisor_answers_when_the_watch_ledger_cannot_be_written_or_imported(adv
     out = am.ask("q again", "", None, adv["env"], str(adv["root"]))
     assert out.startswith("ADVICE (")
     assert len(records(adv["state"])) == 2
+
+
+# ---------------------------------------------------------------- the lock and a dead holder
+
+def dead_pid():
+    p = subprocess.Popen([sys.executable, "-c", ""])
+    p.wait()
+    return p.pid
+
+
+def plant_lock(state, pid=None, age=0):
+    lock = state / "lock"
+    lock.mkdir(parents=True)
+    if pid is not None:
+        (state / "lock.pid").write_text(str(pid))
+    os.utime(lock, (time.time() - age,) * 2)
+
+
+def test_a_dead_holders_lock_is_taken_over_at_once(tmp_path):
+    plant_lock(tmp_path, dead_pid())
+    (tmp_path / "count").write_text("1")
+    t0 = time.monotonic()
+    am._lock(str(tmp_path), 20)
+    assert time.monotonic() - t0 < 2
+    assert (tmp_path / "lock.pid").read_text() == str(os.getpid())
+    assert am._count(str(tmp_path)) == 1                   # the cut call stays spent
+    am._unlock(str(tmp_path))
+    assert not (tmp_path / "lock").exists() and not (tmp_path / "lock.pid").exists()
+
+
+def test_a_live_holders_lock_is_waited_for(tmp_path):
+    plant_lock(tmp_path, os.getpid(), age=3600)
+    with pytest.raises(am.Unavailable, match="still running"):
+        am._lock(str(tmp_path), 1)
+    assert (tmp_path / "lock").exists()
+
+
+@pytest.mark.parametrize("pid", [None, ""])
+def test_a_lock_without_a_pid_goes_by_its_age(tmp_path, pid):
+    plant_lock(tmp_path / "young", pid)
+    with pytest.raises(am.Unavailable, match="still running"):
+        am._lock(str(tmp_path / "young"), 1)
+    plant_lock(tmp_path / "old", pid, age=62)
+    am._lock(str(tmp_path / "old"), 1)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="POSIX deletes a folder at once")
+def test_a_lock_folder_still_being_deleted_is_retried(tmp_path, monkeypatch):
+    real, denied = os.mkdir, [3]
+
+    def mkdir(path, *a):
+        if denied[0]:
+            denied[0] -= 1
+            raise PermissionError(13, "Access is denied")
+        real(path, *a)
+
+    monkeypatch.setattr(am.os, "mkdir", mkdir)
+    am._lock(str(tmp_path), 600)
+    assert (tmp_path / "lock").exists()
+    am._unlock(str(tmp_path))
+    denied[0] = 10 ** 9                                    # a folder we may not write in
+    with pytest.raises(PermissionError):
+        am._lock(str(tmp_path), 600)
+
+
+def test_a_filesystem_without_flock_only_means_not_broken(tmp_path, monkeypatch):
+    from lib import testrun
+
+    def no_flock(_fd):
+        raise OSError(95, "Operation not supported")
+
+    monkeypatch.setattr(testrun, "_try_lock", no_flock)
+    plant_lock(tmp_path, dead_pid())
+    with pytest.raises(am.Unavailable, match="still running"):
+        am._lock(str(tmp_path), 1)
+
+
+def test_a_failed_call_releases_the_lock(tmp_path):
+    env = {"QA_ADVISOR_STATE": str(tmp_path), "QA_ADVISOR_MAX_CALLS": "0"}
+    with pytest.raises(am.Unavailable, match="budget"):
+        am.ask("q", "", None, env, str(tmp_path))
+    assert not (tmp_path / "lock").exists() and not (tmp_path / "lock.pid").exists()
+
+
+# Takes the lock again and again, each time leaving it as a killed holder would: with the
+# pid of a process that is gone. Two holders at once show up as a failed O_EXCL create.
+RACER = r'''import os, sys
+sys.path.insert(0, sys.argv[1])
+from lib import advisor_mcp as am
+state, dead = sys.argv[2], sys.argv[3]
+am.time.sleep = lambda s, real=am.time.sleep: real(0.001)
+
+def patient(path, flags):                    # Windows denies a file still being deleted
+    while True:
+        try:
+            return os.open(path, flags)
+        except PermissionError:
+            am.time.sleep(0)
+
+for _ in range(int(sys.argv[4])):
+    am._lock(state, 60)
+    inside = os.path.join(state, "inside")
+    os.close(patient(inside, os.O_CREAT | os.O_EXCL))
+    with open(os.path.join(state, "taken"), "a") as fh:
+        fh.write("x")
+    os.unlink(inside)
+    fd = patient(os.path.join(state, "lock.pid"), os.O_CREAT | os.O_WRONLY | os.O_TRUNC)
+    os.write(fd, dead.encode())
+    os.close(fd)
+'''
+
+
+def test_two_waiters_never_both_take_a_dead_holders_lock(tmp_path):
+    dead, rounds = str(dead_pid()), 40
+    plant_lock(tmp_path, dead)
+    procs = [subprocess.Popen([sys.executable, "-c", RACER, LIB, str(tmp_path), dead,
+                               str(rounds)], stderr=subprocess.PIPE, text=True)
+             for _ in range(4)]
+    try:
+        for p in procs:
+            _out, err = p.communicate(timeout=60)
+            assert p.returncode == 0, err
+    finally:
+        for p in procs:
+            if p.poll() is None:
+                p.kill()
+    assert (tmp_path / "taken").read_text() == "x" * (4 * rounds)

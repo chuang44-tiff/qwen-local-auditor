@@ -164,7 +164,7 @@ PAGE_SEEN_FILE = "page-seen"        # {"t": N}: --next-ask's page-actions cursor
 PAGE_SEEN_LOCK = ".page-seen.lock"  # that cursor's O_EXCL lock (transient)
 PAGE_SEEN_STALE = 10.0          # seconds before a .page-seen.lock is taken over
 _PAGE_SEEN_MAX = 4096           # a page-seen we will even read
-PAGE_ACTIONS = ("note", "ask", "answer")   # what the watch page records it did
+PAGE_ACTIONS = ("note", "steer", "ask", "answer")   # what the watch page records it did
 
 # The "first answer wins" marker (11.3): RUN/asks/answered/q<N> is taken by an
 # exclusive create, so the CLI and the watch page race for it exactly once.
@@ -1423,13 +1423,14 @@ def run_ended(run_dir: str, pointer: dict) -> bool:
 # ------------------------------------------------------ the page's actions told
 def page_line(rec) -> str:
     """One spoken line for one audit record (no message text rides in it):
-    ``page: note to <address> at HH:MM (<len> chars)``, ``page: ask <id> to
-    ...``, ``page: answer <q> to ...`` -- HH:MM is the record's own local time,
-    and len == 1 still says "chars" (keep it simple)."""
+    ``page: note to <address> at HH:MM (<len> chars)`` (``steer`` for an urgent
+    one),
+    ``page: ask <id> to ...``, ``page: answer <q> to ...`` -- HH:MM is the record's
+    own local time, and len == 1 still says "chars" (keep it simple)."""
     clock = time.strftime("%H:%M", time.localtime(rec["t"]))
     tail = " at %s (%s chars)" % (clock, rec["len"])
-    if rec["action"] == "note":
-        return "page: note to %s%s" % (rec["address"], tail)
+    if rec["action"] in ("note", "steer"):
+        return "page: %s to %s%s" % (rec["action"], rec["address"], tail)
     if rec["action"] == "ask":
         return "page: ask %s to %s%s" % (rec["id"], rec["address"], tail)
     return "page: answer %s to %s%s" % (rec["q"], rec["address"], tail)

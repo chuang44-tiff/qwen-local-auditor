@@ -10,6 +10,7 @@ pins the header clock through fmt_clock.
 import json
 import os
 import queue
+import re
 import threading
 
 import pytest
@@ -213,3 +214,17 @@ def test_render_share_quotes_unicode_line_separators():
     out = notes.render_note(body)
     assert "\n> [Note from main" in out
     assert not any(line.startswith("[Note from") for line in out.splitlines())
+
+
+# ---------------------------------------------------------------- urgent notes
+def test_urgent_header_only_when_interrupted():
+    body = note_body(text="stop", urgent=True)
+    cut = notes.render_note(body, interrupted=True)
+    assert re.fullmatch(r"\[Urgent note from main at \d\d:\d\d:\d\d local time -- your "
+                        r"previous action was stopped so you could read this\]\nstop", cut)
+    assert notes.render_note(body).startswith("[Note from main at ")
+
+
+def test_new_headers_cannot_be_imitated():
+    assert notes.imitates_header("[Urgent note from main at 10:00:00")
+    assert notes.imitates_header("[Side question from main at 10:00:00")

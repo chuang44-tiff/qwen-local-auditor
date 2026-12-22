@@ -137,14 +137,15 @@ def test_marker_failure_sweeps_note(tmp_path, monkeypatch):
     if os.access(str(seen), os.W_OK):
         pytest.skip("a read-only directory is still writable here")
 
-    r = Run(tmp_path / "drv", mode="ok", gated=True, poll="0.2", start=False)
+    r = Run(tmp_path / "drv", mode="ok", gated=True, poll="0.2", start=False,
+            env_extra={"QWEN_SIDE_ASK": "0"})     # the ask goes to the agent itself
     ask_id = notes.queue_note(str(r.inbox), RUN_ID, "how far along?", kind="ask")
     note_id = r.queue("please steer")
     at = r.argv.index("--")
     r.argv[at:at] = ["--msg-dir", str(msg)]
     try:
         r.launch()
-        r.marker("m_note_echoed")                 # the plain note echoed at the gate
+        r.marker("m_note_got")                 # the plain note waits for the tool
         r.gate("g_tool")
         r.gate("g_result1")
         assert r.wait() == 0, r.stderr

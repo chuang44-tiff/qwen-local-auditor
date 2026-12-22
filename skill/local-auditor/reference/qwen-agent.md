@@ -791,7 +791,7 @@ run, not running, closed inbox, dead pid). `undelivered` reasons: `cap` (at most
 `QWEN_NOTE_MAX_PER_RUN` notes, default 20, are delivered per agent attempt and every kind
 counts), `crashed` (the agent process died), `invalid_note`, `marker_failed`, `closed` (the
 inbox was swept while waiting), `pid_dead`, and the end-of-run sweeps `loop_ended` and
-`run_ended`.
+`run_ended`. `not_read_after_interrupt` is explained under Steer now.
 
 `--notes ADDRESS` lists every note the agent received or missed, one row per note:
 `HH:MM:SS  state[: reason]  id  first 80 characters`.
@@ -808,12 +808,54 @@ any file the main session reads.
 The streamed launch is the default for headless runs that own an inbox; `QWEN_STREAM=0`
 restores the old launch exactly and creates no inbox anywhere — such runs refuse `--send`.
 
-`qwen-agent --ask ADDRESS TEXT` queues a question and prints the agent's answer (`asked <id>`,
-then `answer from <address> (HH:MM:SS):` and the text). The agent answers with its `reply` tool;
-one that never calls it never answers. `--wait SECONDS` (1..3600, default 600) goes before or
-after the text. Exits: 0 answered, 10 no answer yet, 11 the agent ended without answering, 3
-unavailable, 2 usage. `qwen-agent --answer ADDRESS NOTE_ID` fetches that answer later, also after
-the run ended (unknown id exits 3). `qwen-agent --answer-question ADDRESS qN TEXT` answers an
+### Steer now: `--send --now`
+
+```bash
+qwen-agent --send --now 1a2b3c4d5e6f "stop the full suite; run tests/test_retry.py only"
+```
+
+`--now` (before or after the address, and before TEXT) does not wait for the agent's next model
+call. The agent's running tool call or reply is stopped and the note is its next input, under an
+"Urgent note" header. The stopped call is lost; edits already made stay. A plan review or advisor
+call that is cut off still counts as used. With nothing running, the note is simply delivered.
+
+- Each agent takes at most `QWEN_STEER_MAX` urgent notes (default 5; 0 turns it off). Every
+  swarm, research or team unit has its own inbox and its own allowance. One more is refused with
+  exit 2 and nothing is queued. Other exits are those of `--send`.
+- If the interrupt gets no response (`QWEN_STEER_TIMEOUT`, 15 s) or is refused, the note is
+  delivered as an ordinary one. After an interrupt has timed out without a response, a later
+  `--now` is also delivered as an ordinary note until claude answers it. A `--now` sent while a
+  steer is still in progress waits its turn.
+- Ordinary notes the agent had not read yet reach it just before the urgent one; it does not go
+  back to work on them first.
+- After an interrupt, a note the agent has not read is sent once more. If it still is not read,
+  it ends `undelivered: not_read_after_interrupt`.
+- An until-done loop's report.md marks the row `delivered, steered now`, with the stopped tool's
+  name when known.
+
+### Ask: a side answer
+
+`qwen-agent --ask ADDRESS TEXT` queues a question and prints the answer (`asked <id>`, then
+`answer from <address> (HH:MM:SS):` and the text). A side copy of the agent's session answers from
+what the agent has seen so far. It has no tools and cannot act, so an instruction belongs in a
+note. The agent is not disturbed and never sees the question; the last line then reads
+`(side answer; the agent did not see this)`. The first Ask of a run re-reads the session (about
+4 s at 31k tokens, about 25 s at 200k); later ones take 1–3 s. An Ask made between two rounds of
+a loop waits for the next round's agent to start.
+
+The agent gets the question itself when the side copy is off (`QWEN_SIDE_ASK=0`) or fails
+(an error, or no answer within `QWEN_SIDE_ASK_TIMEOUT`, 120 s) while the agent is working. It
+answers with its `reply` tool; one that never calls it never answers. Once the agent has
+finished, side answers hold the run open for one `QWEN_SIDE_ASK_TIMEOUT` in total (a `--timeout`
+that ends the run then still leaves the agent's answer), and a failed or
+late one is not passed to the agent: the asker gets exit 11 (in a loop, a next round's side copy
+may still answer it).
+
+`--wait SECONDS` (1..3600, default 600) goes before or after the text. Exits: 0 answered, 10 no
+answer yet, 11 the agent ended without answering, 3 unavailable, 2 usage. `qwen-agent --answer
+ADDRESS NOTE_ID` fetches the answer later, also after the run ended (unknown id exits 3).
+
+`qwen-agent --answer-question ADDRESS qN TEXT` answers an
 agent's open question `qN`; only the first answer goes, and it exits 13 when someone (the watch
 page, or another helper) answered first. Agents can ask you too: `qwen-agent --next-ask ID` claims
 their questions and `--amend ID -f FILE` sends a corrected task file ([`ask-main.md`](ask-main.md)).

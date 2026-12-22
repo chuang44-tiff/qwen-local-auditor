@@ -282,6 +282,57 @@ def test_note_text_agent_sees_is_main_header(ask_run):
     assert rendered.endswith("check the failing test first")
 
 
+def test_send_urgent_queues_and_audits_as_steer(ask_run):
+    """Steer now is a note with `urgent` in its body; the audit names it a steer."""
+    addr, inbox, _run = ask_run
+    code, obj = watch_msg.send({"address": addr, "kind": "note", "urgent": True,
+                                "text": "stop, wrong file"})
+    assert code == 200, obj
+    assert obj["ok"] is True and obj["state"] == "queued"
+    bodies = new_bodies(inbox)
+    assert [b["id"] for b in bodies] == [obj["id"]]
+    assert bodies[0]["urgent"] is True
+    lines = audit_lines()
+    assert [rec["action"] for rec in lines] == ["steer"]
+    assert lines[0]["len"] == 16
+    assert "stop, wrong file" not in json.dumps(lines)
+
+
+def test_send_urgent_false_is_a_plain_note(ask_run):
+    addr, inbox, _run = ask_run
+    code, _obj = watch_msg.send({"address": addr, "kind": "note", "urgent": False,
+                                 "text": "use tabs"})
+    assert code == 200
+    body, = new_bodies(inbox)
+    assert body["kind"] == "note" and "urgent" not in body
+    assert [rec["action"] for rec in audit_lines()] == ["note"]
+
+
+def test_send_urgent_refusals(ask_run, monkeypatch):
+    """Only a note steers, `urgent` is a boolean, and the cap is the server's to
+    refuse; nothing refused is queued or audited."""
+    addr, inbox, _run = ask_run
+    monkeypatch.delenv("QWEN_STEER_MAX", raising=False)
+    code, obj = watch_msg.send({"address": addr, "kind": "ask", "urgent": True,
+                                "text": "hi"})
+    assert code == 400 and obj == {"ok": False, "error": "only a note can steer now"}
+    for bad in ("yes", 1, None):
+        code, obj = watch_msg.send({"address": addr, "kind": "note", "urgent": bad,
+                                    "text": "hi"})
+        assert code == 400, bad
+        assert obj == {"ok": False, "error": "urgent must be true or false"}
+    assert new_bodies(inbox) == [] and audit_lines() == []
+    for n in range(5):
+        notes.queue_note(str(inbox), addr, "steer %d" % n, urgent=True)
+    code, obj = watch_msg.send({"address": addr, "kind": "note", "urgent": True,
+                                "text": "one too many"})
+    assert code == 400
+    assert obj == {"ok": False,
+                   "error": "steer limit reached: 5 of 5 used in this run"}
+    assert len(queued_lines(inbox)) == 5 and len(new_bodies(inbox)) == 5
+    assert audit_lines() == []
+
+
 # ---------------------------------------------------------------- the HTTP routes
 
 
@@ -316,6 +367,15 @@ def test_routes_through_http_with_key(ask_run, monkeypatch):
                            {"Content-Type": "application/json"})
         assert status == 403
         assert obj == {"ok": False, "error": "read-only"}
+        assert sorted(os.listdir(os.path.join(str(inbox), notes.NEW))) == before
+        # steer now is behind the same two checks: no key, or a foreign origin
+        steer = {"address": addr, "kind": "note", "urgent": True, "text": "stop"}
+        status, obj = post(base, "/api/send", steer,
+                           {"Content-Type": "application/json"})
+        assert status == 403 and obj == {"ok": False, "error": "read-only"}
+        status, obj = post(base, "/api/send", steer,
+                           dict(hdrs, Origin="http://evil.example"))
+        assert status == 403 and obj == {"ok": False, "error": "origin"}
         assert sorted(os.listdir(os.path.join(str(inbox), notes.NEW))) == before
         # an empty dict body is a real body (not the gate's None): it reaches the
         # module and answers 400, and still queues nothing

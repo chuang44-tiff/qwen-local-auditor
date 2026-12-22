@@ -1685,7 +1685,8 @@ def activity_fold(path, now):
     it. A subagent call (Task/Agent) is exempt from the abandon
     rule: the tool calls running inside it are its own doing, so it stays open until
     its post or the stop -- and a `stop` line closes every call still open, subagent
-    calls included, their round being over.
+    calls included, their round being over. So does the `note` line of a steer that stopped
+    the turn (`interrupted`), for the calls that began before the stop.
     """
     st = _act_state()
     if not path:
@@ -1716,12 +1717,27 @@ def _act_abandon(st, oc):                   # a call that never got its answer
         .append(len(st["calls"]) - 1)
 
 
+def _act_cut(st, t):
+    """A steer stopped the turn at `t`: no hook fires for the calls that were cut, so the
+    ones open since before it are closed here. A call of the turn after it stays."""
+    cut = [c for c in st["open"] if t is not None and c["t"] <= t]
+    for oc in cut:
+        st["open"].remove(oc)
+        _act_abandon(st, oc)
+    if cut:
+        st["last_t"] = max(st["last_t"], t)
+
+
 def _act_into(st, recs):
     """Fold activity records ON TOP of a state: what activity_fold does over one
     whole file, and what the incremental reader does with only the new lines, so
     the two can never drift apart (the _fold_into design for the activity files)."""
     for rec in recs:
         ev = rec.get("ev")
+        if ev == "note" and rec.get("interrupted") is True:
+            stopped = _num(rec.get("stopped_t"))
+            _act_cut(st, _num(rec.get("t")) if stopped is None else stopped)
+            continue
         if ev not in ("pre", "post", "stop"):
             continue
         t = _num(rec.get("t"))
