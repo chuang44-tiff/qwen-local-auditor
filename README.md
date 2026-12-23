@@ -139,8 +139,9 @@ where a cheaper executor consults a stronger model at decision points. If you tu
 on, turn on plan and advisor: on 30 hard exercises they cut the rounds needed to pass from
 2.87 to 2.13 for about $0.16 of Claude per exercise.
 **Recommended model for both: Opus 5.5** (`--plan claude-opus-5-5 --advisor claude-opus-5-5`, or the same names in the
-config). With Qwen3.8 Flash-Next as the coder, runs with 5.5 averaged 1.99 rounds and runs with 5.6 averaged 2.45, at the
-same solve rate ([comparison](bench/hard30/PLANNER.md)). `opus` picks your Claude Code's current Opus, so type the full
+config). On 30 public exercises, runs with 5.5 took fewer rounds than runs with 5.6: 1.99 against 2.45 with Qwen3.8
+Flash-Next as the coder, 2.01 against 2.80 with Muse Glimmer. Part of that may be Claude knowing the exercises, so
+expect less on private code ([comparison](bench/hard30/PLANNER.md)). `opus` picks your Claude Code's current Opus, so type the full
 name. Rescue was mixed, added nothing on top of
 them and cost the most, so we leave it off
 ([benchmark](skill/local-auditor/reference/benchmark.md#results),

@@ -8,13 +8,14 @@ This is what I saw on my tasks, not a verdict on the model cards.
 
 The write-up with the findings and my take: [WRITEUP.md](WRITEUP.md).
 
-**Update 2026-12-22: Muse Glimmer 1.5 30B.** 28.3 of 30 alone at about half of Flash-Next's output tokens, and
-little gain from a Claude plan: [MUSE.md](MUSE.md). It ran on a different engine (Basalt), so it has its own
+**Update 2026-12-22: Muse Glimmer 1.5 30B.** 28.3 of 30 alone at about half of Flash-Next's output tokens:
+[MUSE.md](MUSE.md). It ran on a different engine (Basalt), so it has its own
 table there.
 
 **Update 2026-12-23: Mistral 5 Nano, and Opus 5.5 vs 5.6.** Nano is fast but wordy, 27 of 30 alone:
-[NANO.md](NANO.md). As a planner for Flash-Next, Opus 5.5 saved about twice as many rounds as 5.6, on the same setup:
-[PLANNER.md](PLANNER.md). The first round below used Opus 5.5.
+[NANO.md](NANO.md). As a planner for Flash-Next and Muse, Opus 5.5 saved two to three times as many rounds as 5.6. Part
+of that may come from 5.5 giving more hints about these public exercises: [PLANNER.md](PLANNER.md). The first round
+below used Opus 5.5, so the same caution applies to it.
 
 Everything below is the first round (four models, 32 passes, vLLM) unless it says otherwise.
 
@@ -52,7 +53,7 @@ transcripts. It is the better column for comparing models:
 
 | Arm | Output tokens per solved, k (mean of passes) |
 |---|---:|
-| Muse alone / + Claude (Basalt) | 39 / 37 |
+| Muse alone / + Opus 5.5 / + Opus 5.6 (Basalt) | 39 / 32 / 37 |
 | Nano alone / + Claude (Basalt) | 92 / 73 |
 | Flash-Next alone (Basalt, 1 pass) / + Opus 5.5 / + Opus 5.6 | 73 / 56 / 58 |
 | Flash-Next alone / + Claude | 82 / 57 |

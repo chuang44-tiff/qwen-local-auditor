@@ -15,7 +15,7 @@ solves a little less than Muse or Flash-Next and writes far more than Muse to ge
 
 Nano runs at effort high, the model card's default; the others at xhigh. 5 tasks at a time. Mean rounds counts
 solved tasks only. All Claude passes in this table used Opus 5.6;
-Flash-Next did better with 5.5 ([PLANNER.md](PLANNER.md)).
+Flash-Next and Muse did better with 5.5 ([PLANNER.md](PLANNER.md)).
 
 ## What I saw
 

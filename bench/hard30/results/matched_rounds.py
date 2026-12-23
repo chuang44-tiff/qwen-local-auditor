@@ -17,6 +17,8 @@ PAIRS = [
     ("Inkling alone (high)", "Inkling + Claude (high)"),
     ("27B alone (xhigh)", "27B + Claude (xhigh)"),
     ("Muse alone (xhigh, Basalt)", "Muse + Claude (xhigh, Basalt)"),
+    ("Muse alone (xhigh, Basalt)", "Muse + Opus 5.5 (xhigh, Basalt)"),
+    ("Muse + Claude (xhigh, Basalt)", "Muse + Opus 5.5 (xhigh, Basalt)"),
     ("Nano alone (high, Basalt)", "Nano + Claude (high, Basalt)"),
     ("Flash-Next alone (xhigh, Basalt)", "Flash-Next + Opus 5.6 (xhigh, Basalt)"),
     ("Flash-Next alone (xhigh, Basalt)", "Flash-Next + Opus 5.5 (xhigh, Basalt)"),
