@@ -9598,5 +9598,2105 @@
   "local_tokens": 73312,
   "wall_s": 541,
   "claude_usd": 0.0801
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_cpp_all-your-base",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 286197,
+  "wall_s": 1100,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_cpp_bank-account",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 44389,
+  "wall_s": 285,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_cpp_meetup",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 374289,
+  "wall_s": 1225,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_cpp_parallel-letter-frequency",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 62631,
+  "wall_s": 349,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_cpp_spiral-matrix",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 120590,
+  "wall_s": 591,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_cpp_sublist",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 135258,
+  "wall_s": 826,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_go_beer-song",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 45533,
+  "wall_s": 322,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_go_hexadecimal",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 295489,
+  "wall_s": 789,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_go_palindrome-products",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 92019,
+  "wall_s": 720,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_go_robot-simulator",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 148608,
+  "wall_s": 1341,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_go_trinary",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 48079,
+  "wall_s": 340,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_java_connect",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 105806,
+  "wall_s": 554,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_java_hangman",
+  "solved": true,
+  "first_pass_round": 5,
+  "local_tokens": 346180,
+  "wall_s": 1312,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_java_rest-api",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 140528,
+  "wall_s": 912,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_java_satellite",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 254204,
+  "wall_s": 1091,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_java_state-of-tic-tac-toe",
+  "solved": true,
+  "first_pass_round": 1,
+  "local_tokens": 82466,
+  "wall_s": 500,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_javascript_forth",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 111900,
+  "wall_s": 576,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_javascript_go-counting",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 55529,
+  "wall_s": 666,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_javascript_grade-school",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 42826,
+  "wall_s": 263,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_javascript_house",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 42730,
+  "wall_s": 341,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_javascript_list-ops",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 115049,
+  "wall_s": 594,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_javascript_promises",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 247820,
+  "wall_s": 878,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_javascript_queen-attack",
+  "solved": true,
+  "first_pass_round": 1,
+  "local_tokens": 20015,
+  "wall_s": 142,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_javascript_rational-numbers",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 295844,
+  "wall_s": 1083,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_javascript_react",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 157956,
+  "wall_s": 578,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_python_dot-dsl",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 213515,
+  "wall_s": 867,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_python_go-counting",
+  "solved": true,
+  "first_pass_round": 5,
+  "local_tokens": 78560,
+  "wall_s": 749,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_python_phone-number",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 91589,
+  "wall_s": 319,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_rust_dot-dsl",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 97982,
+  "wall_s": 368,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Flash-Next alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261218T142526Z",
+  "task": "polyglot_rust_macros",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 75474,
+  "wall_s": 527,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_cpp_all-your-base",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 28928,
+  "wall_s": 147,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_cpp_bank-account",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 24562,
+  "wall_s": 131,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_cpp_meetup",
+  "solved": true,
+  "first_pass_round": 5,
+  "local_tokens": 78016,
+  "wall_s": 362,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_cpp_parallel-letter-frequency",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 25978,
+  "wall_s": 153,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_cpp_spiral-matrix",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 21543,
+  "wall_s": 103,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_cpp_sublist",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 25558,
+  "wall_s": 114,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_go_beer-song",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 30848,
+  "wall_s": 126,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_go_hexadecimal",
+  "solved": true,
+  "first_pass_round": 5,
+  "local_tokens": 113336,
+  "wall_s": 538,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_go_palindrome-products",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 40737,
+  "wall_s": 206,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_go_robot-simulator",
+  "solved": false,
+  "first_pass_round": "",
+  "local_tokens": 168601,
+  "wall_s": 2988,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_go_trinary",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 18167,
+  "wall_s": 108,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_java_connect",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 37027,
+  "wall_s": 279,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_java_hangman",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 88019,
+  "wall_s": 479,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_java_rest-api",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 77484,
+  "wall_s": 344,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_java_satellite",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 81818,
+  "wall_s": 389,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_java_state-of-tic-tac-toe",
+  "solved": true,
+  "first_pass_round": 1,
+  "local_tokens": 19218,
+  "wall_s": 142,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_javascript_forth",
+  "solved": true,
+  "first_pass_round": 6,
+  "local_tokens": 59826,
+  "wall_s": 473,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_javascript_go-counting",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 33320,
+  "wall_s": 256,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_javascript_grade-school",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 22798,
+  "wall_s": 179,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_javascript_house",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 20663,
+  "wall_s": 161,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_javascript_list-ops",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 46502,
+  "wall_s": 381,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_javascript_promises",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 41324,
+  "wall_s": 375,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_javascript_queen-attack",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 32459,
+  "wall_s": 204,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_javascript_rational-numbers",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 29047,
+  "wall_s": 183,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_javascript_react",
+  "solved": true,
+  "first_pass_round": 5,
+  "local_tokens": 39453,
+  "wall_s": 253,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_python_dot-dsl",
+  "solved": true,
+  "first_pass_round": 5,
+  "local_tokens": 66556,
+  "wall_s": 323,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_python_go-counting",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 36565,
+  "wall_s": 188,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_python_phone-number",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 16445,
+  "wall_s": 83,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_rust_dot-dsl",
+  "solved": false,
+  "first_pass_round": "",
+  "local_tokens": 131494,
+  "wall_s": 493,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261222T234738Z",
+  "task": "polyglot_rust_macros",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 29433,
+  "wall_s": 144,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_cpp_all-your-base",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 32996,
+  "wall_s": 157,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_cpp_bank-account",
+  "solved": true,
+  "first_pass_round": 1,
+  "local_tokens": 16670,
+  "wall_s": 116,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_cpp_meetup",
+  "solved": true,
+  "first_pass_round": 5,
+  "local_tokens": 34507,
+  "wall_s": 158,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_cpp_parallel-letter-frequency",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 22397,
+  "wall_s": 156,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_cpp_spiral-matrix",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 15538,
+  "wall_s": 90,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_cpp_sublist",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 18501,
+  "wall_s": 93,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_go_beer-song",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 21475,
+  "wall_s": 115,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_go_hexadecimal",
+  "solved": true,
+  "first_pass_round": 5,
+  "local_tokens": 44230,
+  "wall_s": 372,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_go_palindrome-products",
+  "solved": true,
+  "first_pass_round": 5,
+  "local_tokens": 35720,
+  "wall_s": 303,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_go_robot-simulator",
+  "solved": false,
+  "first_pass_round": "",
+  "local_tokens": 51251,
+  "wall_s": 449,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_go_trinary",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 20005,
+  "wall_s": 130,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_java_connect",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 39714,
+  "wall_s": 239,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_java_hangman",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 45645,
+  "wall_s": 341,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_java_rest-api",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 40902,
+  "wall_s": 240,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_java_satellite",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 40095,
+  "wall_s": 237,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_java_state-of-tic-tac-toe",
+  "solved": true,
+  "first_pass_round": 1,
+  "local_tokens": 18968,
+  "wall_s": 146,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_javascript_forth",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 44595,
+  "wall_s": 292,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_javascript_go-counting",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 34034,
+  "wall_s": 301,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_javascript_grade-school",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 22863,
+  "wall_s": 147,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_javascript_house",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 15932,
+  "wall_s": 103,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_javascript_list-ops",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 22986,
+  "wall_s": 171,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_javascript_promises",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 34824,
+  "wall_s": 273,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_javascript_queen-attack",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 21299,
+  "wall_s": 164,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_javascript_rational-numbers",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 40096,
+  "wall_s": 855,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_javascript_react",
+  "solved": true,
+  "first_pass_round": 5,
+  "local_tokens": 48268,
+  "wall_s": 284,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_python_dot-dsl",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 43836,
+  "wall_s": 239,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_python_go-counting",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 39088,
+  "wall_s": 406,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_python_phone-number",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 17175,
+  "wall_s": 102,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_rust_dot-dsl",
+  "solved": false,
+  "first_pass_round": "",
+  "local_tokens": 108021,
+  "wall_s": 487,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T004730Z",
+  "task": "polyglot_rust_macros",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 30176,
+  "wall_s": 181,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_cpp_all-your-base",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 234216,
+  "wall_s": 441,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_cpp_bank-account",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 32056,
+  "wall_s": 174,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_cpp_meetup",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 61039,
+  "wall_s": 298,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_cpp_parallel-letter-frequency",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 42334,
+  "wall_s": 223,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_cpp_spiral-matrix",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 22165,
+  "wall_s": 113,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_cpp_sublist",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 30205,
+  "wall_s": 144,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_go_beer-song",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 20032,
+  "wall_s": 94,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_go_hexadecimal",
+  "solved": true,
+  "first_pass_round": 5,
+  "local_tokens": 48008,
+  "wall_s": 441,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_go_palindrome-products",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 30334,
+  "wall_s": 157,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_go_robot-simulator",
+  "solved": false,
+  "first_pass_round": "",
+  "local_tokens": 147930,
+  "wall_s": 2013,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_go_trinary",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 16987,
+  "wall_s": 134,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_java_connect",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 33025,
+  "wall_s": 269,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_java_hangman",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 39430,
+  "wall_s": 234,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_java_rest-api",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 45416,
+  "wall_s": 251,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_java_satellite",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 86041,
+  "wall_s": 537,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_java_state-of-tic-tac-toe",
+  "solved": true,
+  "first_pass_round": 1,
+  "local_tokens": 23975,
+  "wall_s": 191,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_javascript_forth",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 58890,
+  "wall_s": 360,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_javascript_go-counting",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 18702,
+  "wall_s": 149,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_javascript_grade-school",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 16685,
+  "wall_s": 126,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_javascript_house",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 21650,
+  "wall_s": 167,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_javascript_list-ops",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 45646,
+  "wall_s": 274,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_javascript_promises",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 35764,
+  "wall_s": 275,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_javascript_queen-attack",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 22977,
+  "wall_s": 171,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_javascript_rational-numbers",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 31418,
+  "wall_s": 212,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_javascript_react",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 34341,
+  "wall_s": 223,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_python_dot-dsl",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 28975,
+  "wall_s": 167,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_python_go-counting",
+  "solved": true,
+  "first_pass_round": 6,
+  "local_tokens": 36637,
+  "wall_s": 186,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_python_phone-number",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 25545,
+  "wall_s": 113,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_rust_dot-dsl",
+  "solved": true,
+  "first_pass_round": 5,
+  "local_tokens": 198573,
+  "wall_s": 726,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse alone (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T011746Z",
+  "task": "polyglot_rust_macros",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 28901,
+  "wall_s": 356,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_cpp_all-your-base",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 31883,
+  "wall_s": 237,
+  "claude_usd": 0.1896
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_cpp_bank-account",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 28682,
+  "wall_s": 228,
+  "claude_usd": 0.1706
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_cpp_meetup",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 58091,
+  "wall_s": 307,
+  "claude_usd": 0.1117
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_cpp_parallel-letter-frequency",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 27985,
+  "wall_s": 174,
+  "claude_usd": 0.1058
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_cpp_spiral-matrix",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 20766,
+  "wall_s": 143,
+  "claude_usd": 0.1072
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_cpp_sublist",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 27787,
+  "wall_s": 189,
+  "claude_usd": 0.1108
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_go_beer-song",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 34113,
+  "wall_s": 138,
+  "claude_usd": 0.0858
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_go_hexadecimal",
+  "solved": true,
+  "first_pass_round": 6,
+  "local_tokens": 58372,
+  "wall_s": 414,
+  "claude_usd": 0.3716
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_go_palindrome-products",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 33342,
+  "wall_s": 216,
+  "claude_usd": 0.131
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_go_robot-simulator",
+  "solved": false,
+  "first_pass_round": "",
+  "local_tokens": 95467,
+  "wall_s": 554,
+  "claude_usd": 0.1802
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_go_trinary",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 23975,
+  "wall_s": 188,
+  "claude_usd": 0.1863
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_java_connect",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 44031,
+  "wall_s": 371,
+  "claude_usd": 0.0988
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_java_hangman",
+  "solved": true,
+  "first_pass_round": 5,
+  "local_tokens": 49428,
+  "wall_s": 332,
+  "claude_usd": 0.1109
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_java_rest-api",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 36392,
+  "wall_s": 241,
+  "claude_usd": 0.1113
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_java_satellite",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 62363,
+  "wall_s": 458,
+  "claude_usd": 0.2773
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_java_state-of-tic-tac-toe",
+  "solved": true,
+  "first_pass_round": 1,
+  "local_tokens": 20745,
+  "wall_s": 173,
+  "claude_usd": 0.0924
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_javascript_forth",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 53938,
+  "wall_s": 320,
+  "claude_usd": 0.0881
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_javascript_go-counting",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 25230,
+  "wall_s": 154,
+  "claude_usd": 0.0929
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_javascript_grade-school",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 28393,
+  "wall_s": 188,
+  "claude_usd": 0.0894
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_javascript_house",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 24638,
+  "wall_s": 199,
+  "claude_usd": 0.1007
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_javascript_list-ops",
+  "solved": true,
+  "first_pass_round": 1,
+  "local_tokens": 27686,
+  "wall_s": 182,
+  "claude_usd": 0.0829
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_javascript_promises",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 44134,
+  "wall_s": 266,
+  "claude_usd": 0.0937
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_javascript_queen-attack",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 20516,
+  "wall_s": 156,
+  "claude_usd": 0.0861
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_javascript_rational-numbers",
+  "solved": true,
+  "first_pass_round": 1,
+  "local_tokens": 37944,
+  "wall_s": 224,
+  "claude_usd": 0.1027
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_javascript_react",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 41745,
+  "wall_s": 262,
+  "claude_usd": 0.2368
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_python_dot-dsl",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 29414,
+  "wall_s": 188,
+  "claude_usd": 0.1625
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_python_go-counting",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 38701,
+  "wall_s": 194,
+  "claude_usd": 0.1345
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_python_phone-number",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 26137,
+  "wall_s": 149,
+  "claude_usd": 0.0901
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_rust_dot-dsl",
+  "solved": true,
+  "first_pass_round": 6,
+  "local_tokens": 156741,
+  "wall_s": 582,
+  "claude_usd": 0.0914
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T015127Z",
+  "task": "polyglot_rust_macros",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 29397,
+  "wall_s": 180,
+  "claude_usd": 0.0847
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_cpp_all-your-base",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 35839,
+  "wall_s": 245,
+  "claude_usd": 0.1171
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_cpp_bank-account",
+  "solved": true,
+  "first_pass_round": 1,
+  "local_tokens": 26666,
+  "wall_s": 212,
+  "claude_usd": 0.0985
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_cpp_meetup",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 52764,
+  "wall_s": 293,
+  "claude_usd": 0.1193
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_cpp_parallel-letter-frequency",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 31187,
+  "wall_s": 213,
+  "claude_usd": 0.1093
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_cpp_spiral-matrix",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 43117,
+  "wall_s": 233,
+  "claude_usd": 0.1922
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_cpp_sublist",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 23377,
+  "wall_s": 149,
+  "claude_usd": 0.1076
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_go_beer-song",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 25958,
+  "wall_s": 99,
+  "claude_usd": 0.0888
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_go_hexadecimal",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 53381,
+  "wall_s": 449,
+  "claude_usd": 0.3034
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_go_palindrome-products",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 39849,
+  "wall_s": 272,
+  "claude_usd": 0.1472
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_go_robot-simulator",
+  "solved": false,
+  "first_pass_round": "",
+  "local_tokens": 64676,
+  "wall_s": 458,
+  "claude_usd": 0.2391
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_go_trinary",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 29313,
+  "wall_s": 208,
+  "claude_usd": 0.2019
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_java_connect",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 37410,
+  "wall_s": 324,
+  "claude_usd": 0.1582
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_java_hangman",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 44130,
+  "wall_s": 328,
+  "claude_usd": 0.1821
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_java_rest-api",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 54955,
+  "wall_s": 397,
+  "claude_usd": 0.2022
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_java_satellite",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 69394,
+  "wall_s": 434,
+  "claude_usd": 0.1607
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_java_state-of-tic-tac-toe",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 20168,
+  "wall_s": 155,
+  "claude_usd": 0.0948
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_javascript_forth",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 60828,
+  "wall_s": 516,
+  "claude_usd": 0.1657
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_javascript_go-counting",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 36975,
+  "wall_s": 216,
+  "claude_usd": 0.1754
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_javascript_grade-school",
+  "solved": false,
+  "first_pass_round": "",
+  "local_tokens": 7389,
+  "wall_s": 57,
+  "claude_usd": 0.0
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_javascript_house",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 23686,
+  "wall_s": 214,
+  "claude_usd": 0.093
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_javascript_list-ops",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 45101,
+  "wall_s": 349,
+  "claude_usd": 0.1011
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_javascript_promises",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 37796,
+  "wall_s": 267,
+  "claude_usd": 0.1417
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_javascript_queen-attack",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 19860,
+  "wall_s": 141,
+  "claude_usd": 0.1533
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_javascript_rational-numbers",
+  "solved": true,
+  "first_pass_round": 1,
+  "local_tokens": 34709,
+  "wall_s": 320,
+  "claude_usd": 0.1802
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_javascript_react",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 49996,
+  "wall_s": 369,
+  "claude_usd": 0.1524
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_python_dot-dsl",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 45844,
+  "wall_s": 294,
+  "claude_usd": 0.1091
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_python_go-counting",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 36870,
+  "wall_s": 186,
+  "claude_usd": 0.1433
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_python_phone-number",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 21945,
+  "wall_s": 130,
+  "claude_usd": 0.086
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_rust_dot-dsl",
+  "solved": true,
+  "first_pass_round": 6,
+  "local_tokens": 152546,
+  "wall_s": 594,
+  "claude_usd": 0.1654
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T023009Z",
+  "task": "polyglot_rust_macros",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 32153,
+  "wall_s": 274,
+  "claude_usd": 0.0826
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_cpp_all-your-base",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 25990,
+  "wall_s": 191,
+  "claude_usd": 0.1052
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_cpp_bank-account",
+  "solved": true,
+  "first_pass_round": 1,
+  "local_tokens": 20180,
+  "wall_s": 183,
+  "claude_usd": 0.1629
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_cpp_meetup",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 33477,
+  "wall_s": 178,
+  "claude_usd": 0.1729
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_cpp_parallel-letter-frequency",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 34483,
+  "wall_s": 283,
+  "claude_usd": 0.1973
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_cpp_spiral-matrix",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 37489,
+  "wall_s": 216,
+  "claude_usd": 0.1051
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_cpp_sublist",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 22761,
+  "wall_s": 154,
+  "claude_usd": 0.1711
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_go_beer-song",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 18610,
+  "wall_s": 96,
+  "claude_usd": 0.0866
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_go_hexadecimal",
+  "solved": true,
+  "first_pass_round": 6,
+  "local_tokens": 53232,
+  "wall_s": 321,
+  "claude_usd": 0.0837
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_go_palindrome-products",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 29998,
+  "wall_s": 182,
+  "claude_usd": 0.0892
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_go_robot-simulator",
+  "solved": false,
+  "first_pass_round": "",
+  "local_tokens": 131466,
+  "wall_s": 1499,
+  "claude_usd": 0.3163
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_go_trinary",
+  "solved": true,
+  "first_pass_round": 1,
+  "local_tokens": 23140,
+  "wall_s": 176,
+  "claude_usd": 0.1443
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_java_connect",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 31753,
+  "wall_s": 270,
+  "claude_usd": 0.0965
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_java_hangman",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 38870,
+  "wall_s": 373,
+  "claude_usd": 0.2404
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_java_rest-api",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 51377,
+  "wall_s": 326,
+  "claude_usd": 0.2885
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_java_satellite",
+  "solved": true,
+  "first_pass_round": 5,
+  "local_tokens": 70731,
+  "wall_s": 488,
+  "claude_usd": 0.1673
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_java_state-of-tic-tac-toe",
+  "solved": true,
+  "first_pass_round": 1,
+  "local_tokens": 23184,
+  "wall_s": 202,
+  "claude_usd": 0.167
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_javascript_forth",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 54182,
+  "wall_s": 431,
+  "claude_usd": 0.1665
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_javascript_go-counting",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 30709,
+  "wall_s": 302,
+  "claude_usd": 0.1085
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_javascript_grade-school",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 24601,
+  "wall_s": 190,
+  "claude_usd": 0.1463
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_javascript_house",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 26639,
+  "wall_s": 204,
+  "claude_usd": 0.0962
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_javascript_list-ops",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 27266,
+  "wall_s": 167,
+  "claude_usd": 0.1005
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_javascript_promises",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 45891,
+  "wall_s": 315,
+  "claude_usd": 0.1024
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_javascript_queen-attack",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 15967,
+  "wall_s": 162,
+  "claude_usd": 0.0904
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_javascript_rational-numbers",
+  "solved": true,
+  "first_pass_round": 1,
+  "local_tokens": 32104,
+  "wall_s": 251,
+  "claude_usd": 0.0978
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_javascript_react",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 28437,
+  "wall_s": 216,
+  "claude_usd": 0.0834
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_python_dot-dsl",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 46270,
+  "wall_s": 300,
+  "claude_usd": 0.1627
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_python_go-counting",
+  "solved": true,
+  "first_pass_round": 4,
+  "local_tokens": 33143,
+  "wall_s": 221,
+  "claude_usd": 0.0812
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_python_phone-number",
+  "solved": true,
+  "first_pass_round": 2,
+  "local_tokens": 23593,
+  "wall_s": 133,
+  "claude_usd": 0.0869
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_rust_dot-dsl",
+  "solved": false,
+  "first_pass_round": "",
+  "local_tokens": 227099,
+  "wall_s": 967,
+  "claude_usd": 0.1608
+ },
+ {
+  "arm": "Muse + Claude (xhigh, Basalt)",
+  "pass_dir": "ud-20261223T030108Z",
+  "task": "polyglot_rust_macros",
+  "solved": true,
+  "first_pass_round": 3,
+  "local_tokens": 29740,
+  "wall_s": 398,
+  "claude_usd": 0.1664
  }
 ]

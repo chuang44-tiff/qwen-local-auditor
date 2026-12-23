@@ -4,23 +4,28 @@
 Reads the raw result directories read-only and writes only numeric/score fields: no transcripts,
 prompts, plans, advisor text or workspace content.
 
-usage: make_results.py RESULTS_ROOT ARMS_ROOT [OUT_DIR]
+usage: make_results.py RESULTS_ROOT ARMS_ROOT [OUT_DIR [TRANSCRIPTS_ROOT]]
   RESULTS_ROOT  directory holding the ud-<UTC> pass directories (BENCH_DIR/results)
   ARMS_ROOT     directory holding the per-run folders with arms.txt (the "took=" pass wall times);
                 optional: wall minutes are left empty when no arms.txt names a pass
+                passes missing there are timed from the start/done lines of RESULTS_ROOT/*.log
   OUT_DIR       default: the directory of this script
+  TRANSCRIPTS_ROOT  the client's session transcripts (~/.claude/projects); fills the output-token
+                columns, which stay empty without it. Only the usage counts are read.
 
 The first-passing-round logic (first_pass, harness_cost, load) is copied from bench/score_rounds.py
 so the numbers are the same as `python3 bench/score_rounds.py <pass dir>`.
 """
+import collections
 import csv
+import datetime
 import glob
 import json
 import os
 import re
 import sys
 
-# (arm label, pass dir): the 32 counted passes
+# (arm label, pass dir): the 32 counted passes of the first round (vLLM), then 7 on Basalt
 PASSES = [
     ('Flash-Next alone (xhigh)', 'ud-20261205T132815Z'),
     ('Flash-Next alone (xhigh)', 'ud-20261205T144926Z'),
@@ -54,6 +59,13 @@ PASSES = [
     ('27B + Claude (xhigh)', 'ud-20261207T215753Z'),
     ('27B + Claude (xhigh)', 'ud-20261207T234515Z'),
     ('27B + Claude (xhigh)', 'ud-20261208T012212Z'),
+    ('Flash-Next alone (xhigh, Basalt)', 'ud-20261218T142526Z'),
+    ('Muse alone (xhigh, Basalt)', 'ud-20261222T234738Z'),
+    ('Muse alone (xhigh, Basalt)', 'ud-20261223T004730Z'),
+    ('Muse alone (xhigh, Basalt)', 'ud-20261223T011746Z'),
+    ('Muse + Claude (xhigh, Basalt)', 'ud-20261223T015127Z'),
+    ('Muse + Claude (xhigh, Basalt)', 'ud-20261223T023009Z'),
+    ('Muse + Claude (xhigh, Basalt)', 'ud-20261223T030108Z'),
 ]
 
 EXCLUDED = ["ud-20261205T122533Z", "ud-20261206T210331Z", "ud-20261207T110438Z",
@@ -104,6 +116,54 @@ def line_count(d, name):
     return n
 
 
+def log_minutes(res_root, pass_dir):
+    for f in glob.glob(os.path.join(res_root, "*.log")):
+        start = None
+        for ln in open(f, encoding="utf-8", errors="replace"):
+            stamp = re.search(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d)\s*$", ln)
+            if not ln.startswith("== ") or not stamp:
+                continue
+            t = datetime.datetime.fromisoformat(stamp.group(1))
+            if " start " in ln:
+                start = t
+            elif " done " in ln and "/" + pass_dir + " " in ln and start:
+                return (t - start).total_seconds() / 60.0
+    return None
+
+
+def transcript_index(root):
+    main, sub = {}, collections.defaultdict(list)
+    for dp, _, files in os.walk(root):
+        for f in files:
+            if f.endswith(".jsonl"):
+                p = os.path.join(dp, f)
+                if os.path.basename(dp) == "subagents":
+                    sub[os.path.basename(os.path.dirname(dp))].append(p)
+                else:
+                    main[f[:-6]] = p
+    return main, sub
+
+
+def out_tokens(path):
+    """Output tokens of one transcript: the largest count seen per message id, summed."""
+    best = {}
+    for ln in open(path, encoding="utf-8", errors="replace"):
+        try:
+            m = json.loads(ln).get("message")
+        except (ValueError, AttributeError):
+            continue
+        if isinstance(m, dict) and m.get("id") and m.get("usage"):
+            best[m["id"]] = max(best.get(m["id"], 0), m["usage"].get("output_tokens") or 0)
+    return sum(best.values())
+
+
+def pass_output(d, index):
+    main, sub = index
+    ids = {json.load(open(f)).get("session") for f in glob.glob(d + "/*/state/*/*/round-*.json")}
+    own = sum(out_tokens(main[s]) for s in ids if s in main)
+    return own, sum(out_tokens(p) for s in ids if s for p in sub.get(s, []))
+
+
 def took_minutes(arms_root, pass_dir):
     for f in glob.glob(os.path.join(arms_root, "*", "arms.txt")):
         for ln in open(f, encoding="utf-8", errors="replace"):
@@ -119,6 +179,7 @@ def main():
         sys.exit(__doc__)
     res_root, arms_root = sys.argv[1], sys.argv[2]
     out_dir = sys.argv[3] if len(sys.argv) > 3 else os.path.dirname(os.path.abspath(__file__))
+    index = transcript_index(sys.argv[4]) if len(sys.argv) > 4 else None
     tasks, passes = [], []
     for arm, pd in PASSES:
         R = load(os.path.join(res_root, pd))
@@ -131,6 +192,9 @@ def main():
         n = len(R)
         tok = sum(v["tok"] for v in R.values())
         wall = took_minutes(arms_root, pd)
+        if wall is None:
+            wall = log_minutes(res_root, pd)
+        own, sub = pass_output(os.path.join(res_root, pd), index) if index else (None, None)
         passes.append({
             "arm": arm, "pass_dir": pd, "tasks": n, "solved": len(solved),
             "mean_rounds_solved": round(sum(solved) / len(solved), 2) if solved else "",
@@ -142,6 +206,9 @@ def main():
             "claude_usd": round(sum(v["cost"] for v in R.values()), 2),
             "ask_calls": line_count(os.path.join(res_root, pd), "advisor-calls.jsonl"),
             "plan_harness_calls": line_count(os.path.join(res_root, pd), "advisor-harness.jsonl"),
+            "output_tokens_m": round((own + sub) / 1e6, 2) if index else "",
+            "subagent_output_tokens_m": round(sub / 1e6, 2) if index else "",
+            "output_per_solved_k": round((own + sub) / len(solved) / 1000, 1) if index and solved else "",
         })
     for name, rows in (("per_task", tasks), ("per_pass", passes)):
         with open(os.path.join(out_dir, name + ".csv"), "w", newline="") as f:

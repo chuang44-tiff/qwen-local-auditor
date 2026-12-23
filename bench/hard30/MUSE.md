@@ -1,0 +1,46 @@
+# Muse Glimmer 1.5 30B on the same 30 tasks (2026-12-22)
+
+I ran Meta's Muse Glimmer 1.5 30B (NVFP4) through the hard-30 bench, 3 passes alone and 3 with Claude Opus
+planning. Short version: it lands about one task behind Flash-Next, writes about half the tokens, and gets much
+less out of a Claude plan than Flash-Next did.
+
+| Setup | Engine | Passes | Solved /30 | Mean rounds | Output tokens per solved | Claude $/pass |
+|---|---|---:|---:|---:|---:|---:|
+| **Muse alone** | Basalt | 3 | 28, 28, 29 | 3.11 | **39k** | – |
+| **Muse + Claude** | Basalt | 3 | 29, 28, 28 | 2.80 | **37k** | 4.16 |
+| Flash-Next alone | Basalt | 1 | 30 | 2.83 | 73k | – |
+| Flash-Next alone | vLLM | 3 | 30, 29, 29 | 2.94 | 82k | – |
+| Flash-Next + Claude | vLLM | 3 | 29, 30, 30 | 2.02 | 57k | 5.00 |
+
+Everything runs at xhigh effort, 5 tasks at a time, on one RTX PRO 6000. Mean rounds counts solved tasks only.
+
+## What I saw
+
+- **It's light on tokens.** 39k output tokens per solved task, against 73k for Flash-Next on the same engine.
+- **It's quick.** The passes alone took 60, 30 and 34 minutes; the one Flash-Next pass on Basalt took 72. In a
+  separate speed test Muse wrote about 410 tokens/s for one request and 830 in total for five, using Meta's drafter.
+- **Claude helped it less.** On the tasks solved in every pass of both arms, a Claude plan saved Muse 0.37
+  rounds and Flash-Next 0.92. With a plan, Muse solved 3, 2 and 4 tasks in round 1; Flash-Next solved 13, 8 and 10.
+  Not a clean comparison: Flash-Next was paired with Opus 5.5 and Muse with Opus 5.6.
+- **It has a blind spot.** Muse failed Go `robot-simulator` in all 6 passes. Rust `dot-dsl` failed in 3 of 6.
+
+## My take
+
+I'd run Muse on its own and skip the paid planner. For hard coding with Claude in the loop, Flash-Next is still
+my pick. A one-task gap over 3 passes is too small to rank them on quality.
+
+## Caveats
+
+- **Small sample:** 3 passes per setup, 30 public tasks, no significance tests. Flash-Next on Basalt is one pass.
+- **Different engines:** the earlier Flash-Next passes ran on vLLM. The Basalt row is the fairest
+  comparison for tokens. Time is only a rough guide even there: that pass ran on an older Basalt (0.8.0)
+  without the conversation cache Muse had.
+- **Other differences from the first round:** a newer Claude Code (2.1.355; 2.1.335 and 2.1.337 before), a
+  smaller client context for Muse (256k, compacting at 130k; Flash-Next used 256k/192k on Basalt and 512k/384k
+  on vLLM), and a time limit on the hidden tests that the first round didn't have.
+- **Not interleaved:** the Claude passes ran after the alone passes. Claude passes 2 and 3 ran on my everyday
+  server, where other requests could arrive.
+- **The tasks were picked from Flash-Next's failures,** so "hard" means hard for Flash-Next.
+
+Recipe: [`recipes/muse-glimmer-1.5-nvfp4-basalt`](recipes/muse-glimmer-1.5-nvfp4-basalt/README.md). Numbers per
+pass and per task: [`results/`](results/). How output tokens are counted: [README](README.md#output-tokens).

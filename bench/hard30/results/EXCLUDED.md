@@ -20,4 +20,4 @@ One counted pass is flagged rather than excluded: Qwen4 alone (high), `ud-202612
 check had no timeout at the time. The task counts as failed (25/30), and the 705 min wall time of that
 pass is left out of the medians in the README table (medians are used). Without this pass, Qwen4 alone
 (high) is about 27.0 solved and 330k tokens per solved task. `bench/ud/verify.sh` now has a grading
-timeout (`UD_GRADE_TIMEOUT`, default 900 s); the 32 counted passes were graded without it.
+timeout (`UD_GRADE_TIMEOUT`, default 900 s); the 32 first-round passes were graded without it, the 7 Basalt passes with it.
