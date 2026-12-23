@@ -58,17 +58,17 @@ Claude arms add:
 
 | Variable | Value |
 |---|---|
-| `UD_ADVISOR`, `UD_PLAN` | `opus`, `opus` (Claude model `claude-opus-5-5`) |
+| `UD_ADVISOR`, `UD_PLAN` | `opus`, `opus` (Opus 5.5 at the time; type `claude-opus-5-5` now) |
 | `UD_TRIGGERS` | `none` (no failure-triggered calls) |
 | `QWEN_ADVISOR_TOOLS` | `plan,ask` |
 | `QWEN_ADVISOR_CLAUDE` | `$BENCH_DIR/ud/fairplay-claude.sh` |
 
-`UD_ADVISOR` / `UD_TRIGGERS` / `UD_PLAN` become `--advisor opus --advisor-triggers none --plan opus` on the
+`UD_ADVISOR` / `UD_TRIGGERS` / `UD_PLAN` become `--advisor MODEL --advisor-triggers none --plan MODEL` on the
 `qwen-agent` command line. Per task, the command is:
 
 ```bash
 qwen-agent --until-done task.md -C repo --max-rounds 6 --budget-seconds 5400 --no-deviation-audit \
-  [--advisor opus --advisor-triggers none --plan opus]
+  [--advisor claude-opus-5-5 --advisor-triggers none --plan claude-opus-5-5]
 ```
 
 ## One pass

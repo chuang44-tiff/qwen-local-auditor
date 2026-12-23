@@ -294,7 +294,7 @@ def test_whats_new_once(tmp_path, server, fake):
 def test_whats_new_lists_restore_lines(tmp_path, server, fake):
     r = go(tmp_path, coder(tmp_path), server, fake,
            extra=notice_env(tmp_path, **cfg(tmp_path, "")))
-    for line in ("# QWEN_PLAN=opus", "# QWEN_ADVISOR=opus", "# QWEN_RESCUE=opus",
+    for line in ("# QWEN_PLAN=claude-opus-5-5", "# QWEN_ADVISOR=claude-opus-5-5", "# QWEN_RESCUE=opus",
                  "# QWEN_CONFIRM=opus", "QWEN_CLAUDE_TOOLS=0", "--rescue"):
         assert line in r.stderr, line
     assert str(tmp_path / "qa-config") in r.stderr or posix(tmp_path / "qa-config") in r.stderr

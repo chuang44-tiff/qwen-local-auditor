@@ -44,7 +44,7 @@ tool (up to 4 questions per run); rescue diagnoses each failing round for the ne
   (p<0.0001). Plan costs the same on every exercise while Haiku's varies, so on a different
   exercise set the cost gap could close.
 
-**Recommended:** plan + advisor (`QWEN_PLAN=opus`, `QWEN_ADVISOR=opus`), about $4.80 of Claude
+**Recommended:** plan + advisor (`QWEN_PLAN=claude-opus-5-5`, `QWEN_ADVISOR=claude-opus-5-5`), about $4.80 of Claude
 per 30 hard exercises; rescue stays off. This matches Anthropic's advisor findings that calls
 at fixed points beat leaving the call to the executor
 ([advisor strategy](https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#advisor-strategy-escalate-hard-decisions),

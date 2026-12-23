@@ -123,7 +123,8 @@ scores, counts, tokens, wall times and Claude cost.
 Harness: Claude Code is the client for the local model, driven by qla's `qwen-agent --until-done`
 (a pre-release build, commit `bbf4166` of 2026-10-18, which was never published; the `--plan`, `--advisor` and `QWEN_ADVISOR_TOOLS=plan,ask` features it used ship in the public release, so a re-run on current `main` uses the same loop but newer code). Per task: up to 6 rounds, 5400 s; the hidden tests run in a fresh
 container after each round and failures go into the next prompt. Claude arms use `--advisor opus
---advisor-triggers none --plan opus` with a fair-play system prompt (`bench/ud/fairplay-claude.sh`).
+--advisor-triggers none --plan opus` with a fair-play system prompt (`bench/ud/fairplay-claude.sh`). `opus` meant
+Opus 5.5 at the time; type `claude-opus-5-5` to get the same model now.
 
 ## Setup details
 

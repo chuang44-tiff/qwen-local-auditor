@@ -11,7 +11,7 @@ qwen-agent: Claude settings changed (shown once)
   An exported QWEN_PLAN etc. no longer counts; only the config file does:
     @CONFIG@
   To restore the old behaviour, add what you used to rely on:
-    # QWEN_PLAN=opus
-    # QWEN_ADVISOR=opus
+    # QWEN_PLAN=claude-opus-5-5
+    # QWEN_ADVISOR=claude-opus-5-5
     # QWEN_RESCUE=opus
     # QWEN_CONFIRM=opus

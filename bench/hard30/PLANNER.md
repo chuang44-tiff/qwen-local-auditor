@@ -7,8 +7,8 @@ and with Muse doing the coding. The engine and the client version didn't make a 
 of them, and 5.5 was much freer than 5.6 with hints about what the hidden tests expect
 ([below](#a-likely-reason-hints-about-the-tests)). On private code the gap may be smaller, or gone.
 
-**Recommendation:** from what I have so far, use `--plan claude-opus-5-5 --advisor claude-opus-5-5`. Type the full name, because `opus` picks
-your Claude Code's current Opus.
+**Recommendation, for now:** use `--plan claude-opus-5-5 --advisor claude-opus-5-5`. Type the full name, because
+`opus` picks your Claude Code's current Opus.
 
 I ran this because Flash-Next + Claude looked worse on Basalt with Opus 5.6 than in the first round on vLLM with
 Opus 5.5. That changed three things at once: the engine, Claude Code and Opus. So I ran both Opus versions on the
