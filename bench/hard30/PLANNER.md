@@ -3,6 +3,9 @@
 Short version: with Flash-Next doing the coding, plans from Opus 5.5 saved about twice as many rounds as plans
 from Opus 5.6. The engine and the client version didn't make a visible difference.
 
+**Recommendation:** use `--plan claude-opus-5-5 --advisor claude-opus-5-5`. Type the full name, because `opus` picks
+your Claude Code's current Opus.
+
 I ran this because Flash-Next + Claude looked worse on Basalt with Opus 5.6 than in the first round on vLLM with
 Opus 5.5. That changed three things at once: the engine, Claude Code and Opus. So I ran both Opus versions on the
 same day with everything else the same.

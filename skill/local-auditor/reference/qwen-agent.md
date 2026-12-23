@@ -586,6 +586,8 @@ advisor's tool) or `rescue`. The file holds two kinds of row: run records, which
 the tool result and re-issues the edit. It uses your own `claude` login, once per run, with
 the read tools Read, Grep and Glob on the working directory (`QWEN_CLAUDE_TOOLS=0` removes them).
 
+- Recommended model, for the advisor too: `claude-opus-5-5`. In our test with Flash-Next as the coder it needed fewer
+  rounds than Opus 5.6. Type the full name: `opus` picks your Claude Code's current Opus.
 - Off unless the config file sets `QWEN_PLAN=MODEL` or you type `--plan MODEL` (`--plan off`
   turns a configured one off for one run). Needs a run that can write (`-r coder`, `--write`,
   `--test` on a coder); from the config it is skipped on a read-only run (the `claude:` line

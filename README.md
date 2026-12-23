@@ -137,7 +137,11 @@ Each call is logged on your machine: `--until-done` runs write `claude-calls.jso
 [advisor tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/advisor-tool),
 where a cheaper executor consults a stronger model at decision points. If you turn Claude
 on, turn on plan and advisor: on 30 hard exercises they cut the rounds needed to pass from
-2.87 to 2.13 for about $0.16 of Claude per exercise. Rescue was mixed, added nothing on top of
+2.87 to 2.13 for about $0.16 of Claude per exercise.
+**Recommended model for both: Opus 5.5** (`--plan claude-opus-5-5 --advisor claude-opus-5-5`, or the same names in the
+config). With Qwen3.8 Flash-Next as the coder, runs with 5.5 averaged 1.99 rounds and runs with 5.6 averaged 2.45, at the
+same solve rate ([comparison](bench/hard30/PLANNER.md)). `opus` picks your Claude Code's current Opus, so type the full
+name. Rescue was mixed, added nothing on top of
 them and cost the most, so we leave it off
 ([benchmark](skill/local-auditor/reference/benchmark.md#results),
 [details](skill/local-auditor/reference/qwen-agent.md#advisor---advisor-model-experimental)).
