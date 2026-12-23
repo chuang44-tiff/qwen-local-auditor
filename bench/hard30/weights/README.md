@@ -15,9 +15,11 @@ The only change to any checkpoint: Flash-Next is served from a folder with a mod
 | `Qwen3.8-Flash-Next-FP4-Local` | `nvidia/Qwen3.8-Flash-Next-FP4-Local` | `b9ce18a6887e18c089fdea8509a33e63429a3300` | 21 |
 | `Muse-Glimmer-1.5-30B-NVFP4` | `meta-models/Muse-Glimmer-1.5-30B-NVFP4` | `10be8b0abc62ea899ac715f7d9ad29517b203604` | 5 |
 | `Muse-Glimmer-1.5-30B-NVFP4-assistant` | `meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant` | `29586efd3008f8df8f0c6fd573ec283e3cd85e43` | 1 |
+| `Mistral-5-Nano-Basalt` | `jesdga/Mistral-5-Nano-Basalt` (converted from `mistralai/NemoChonk-Nano-95B-A7B-Preview`) | `3a5683425369909fd2b9cb48fb8793567c6e156b` | 1 |
 
-The six Muse files were hashed on 2026-12-22 and also match. Basalt serves both models from a converted file
-(see `recipes/muse-glimmer-1.5-nvfp4-basalt/`).
+The six Muse files were hashed on 2026-12-22 and also match. The Nano file matched when it was downloaded on 2026-12-18.
+Basalt serves Muse and Flash-Next from files converted here (see `recipes/muse-glimmer-1.5-nvfp4-basalt/`);
+the Nano file is the engine author's ready-made one.
 
 Verify a download (the file names are relative to the checkpoint folder; Flash-Next's weights are under
 `tensors/`):

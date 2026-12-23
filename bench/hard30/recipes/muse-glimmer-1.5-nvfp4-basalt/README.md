@@ -30,9 +30,14 @@ release tensors byte-identical in it.
 Claude passes 2 and 3 ran on the everyday server: same image and flags with `CTX=524288`, and other requests
 could arrive during the run. Don't read anything into their wall times.
 
-## The Flash-Next pass on Basalt
+## The Flash-Next passes on Basalt
 
-`ud-20261218T142526Z` is the one pass of Flash-Next on this engine, for a fairer comparison of time and tokens:
+`ud-20261218T142526Z` is the one pass of Flash-Next alone on this engine, for a fairer comparison of time and tokens:
 Basalt 0.8.0 release, the same FP4-Local weights as the vLLM passes (converted), `--kv int8 --max-running 5
 --max-context 262144 --kv-pool on --ram-reserve-mib 16384 --fit-max-tokens`, client `QWEN_CTX=262144
 QWEN_AUTOCOMPACT=196608 QWEN_EFFORT=xhigh`.
+
+The six Claude passes of 2026-12-23 ([PLANNER.md](../../PLANNER.md)) used the same weights and client settings on
+Basalt 0.9.0, with the everyday server's flags: `--kv int8 --max-running 8 --max-context 524288 --rope-scaling yarn
+--rope-scale 2 --yarn-orig-ctx 262144 --kv-pool on --ram-reserve-mib 16384 --conversation-cache-mib 24576
+--conversation-cache-slots 32 --fit-max-tokens --vision dynamic --mmap-experts`.

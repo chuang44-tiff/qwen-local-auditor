@@ -25,7 +25,7 @@ import os
 import re
 import sys
 
-# (arm label, pass dir): the 32 counted passes of the first round (vLLM), then 7 on Basalt
+# (arm label, pass dir): the 32 counted passes of the first round (vLLM), then the passes on Basalt
 PASSES = [
     ('Flash-Next alone (xhigh)', 'ud-20261205T132815Z'),
     ('Flash-Next alone (xhigh)', 'ud-20261205T144926Z'),
@@ -66,6 +66,17 @@ PASSES = [
     ('Muse + Claude (xhigh, Basalt)', 'ud-20261223T015127Z'),
     ('Muse + Claude (xhigh, Basalt)', 'ud-20261223T023009Z'),
     ('Muse + Claude (xhigh, Basalt)', 'ud-20261223T030108Z'),
+    ('Nano alone (high, Basalt)', 'ud-20261223T044013Z'),
+    ('Nano alone (high, Basalt)', 'ud-20261223T062155Z'),
+    ('Nano alone (high, Basalt)', 'ud-20261223T073313Z'),
+    ('Nano + Claude (high, Basalt)', 'ud-20261223T053545Z'),
+    ('Nano + Claude (high, Basalt)', 'ud-20261223T083205Z'),
+    ('Flash-Next + Opus 5.6 (xhigh, Basalt)', 'ud-20261223T132607Z'),
+    ('Flash-Next + Opus 5.6 (xhigh, Basalt)', 'ud-20261223T142536Z'),
+    ('Flash-Next + Opus 5.6 (xhigh, Basalt)', 'ud-20261223T152612Z'),
+    ('Flash-Next + Opus 5.5 (xhigh, Basalt)', 'ud-20261223T165648Z'),
+    ('Flash-Next + Opus 5.5 (xhigh, Basalt)', 'ud-20261223T175554Z'),
+    ('Flash-Next + Opus 5.5 (xhigh, Basalt)', 'ud-20261223T191128Z'),
 ]
 
 EXCLUDED = ["ud-20261205T122533Z", "ud-20261206T210331Z", "ud-20261207T110438Z",

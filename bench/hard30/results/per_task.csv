@@ -1169,3 +1169,333 @@ Inkling + Claude (high),ud-20261206T234125Z,polyglot_rust_macros,False,,39914,28
 "Muse + Claude (xhigh, Basalt)",ud-20261223T030108Z,polyglot_python_phone-number,True,2,23593,133,0.0869
 "Muse + Claude (xhigh, Basalt)",ud-20261223T030108Z,polyglot_rust_dot-dsl,False,,227099,967,0.1608
 "Muse + Claude (xhigh, Basalt)",ud-20261223T030108Z,polyglot_rust_macros,True,3,29740,398,0.1664
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_cpp_all-your-base,True,4,42383,305,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_cpp_bank-account,True,3,34759,236,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_cpp_meetup,True,4,86052,712,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_cpp_parallel-letter-frequency,True,2,43117,353,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_cpp_spiral-matrix,True,2,34565,224,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_cpp_sublist,True,3,25308,167,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_go_beer-song,True,3,42246,221,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_go_hexadecimal,False,,72767,444,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_go_palindrome-products,True,3,52272,383,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_go_robot-simulator,False,,163732,1813,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_go_trinary,True,3,38519,308,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_java_connect,True,3,48762,398,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_java_hangman,True,3,54202,500,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_java_rest-api,True,3,86521,623,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_java_satellite,True,4,46222,234,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_java_state-of-tic-tac-toe,True,4,46062,451,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_javascript_forth,True,4,83993,761,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_javascript_go-counting,True,3,56091,422,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_javascript_grade-school,True,3,53349,437,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_javascript_house,True,3,34549,261,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_javascript_list-ops,True,3,57297,391,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_javascript_promises,True,3,60829,518,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_javascript_queen-attack,True,3,47293,325,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_javascript_rational-numbers,True,4,172681,1485,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_javascript_react,True,5,76879,748,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_python_dot-dsl,True,3,46732,381,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_python_go-counting,True,4,44551,328,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_python_phone-number,True,2,41237,275,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_rust_dot-dsl,True,4,116267,596,0.0
+"Nano alone (high, Basalt)",ud-20261223T044013Z,polyglot_rust_macros,False,,29410,158,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_cpp_all-your-base,True,3,54859,412,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_cpp_bank-account,True,4,44302,247,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_cpp_meetup,True,3,73163,540,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_cpp_parallel-letter-frequency,True,3,44819,251,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_cpp_spiral-matrix,True,2,18959,103,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_cpp_sublist,True,2,22259,114,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_go_beer-song,True,3,36577,176,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_go_hexadecimal,False,,39142,226,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_go_palindrome-products,True,3,51077,886,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_go_robot-simulator,False,,336032,3480,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_go_trinary,True,3,30240,155,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_java_connect,True,3,61697,668,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_java_hangman,True,6,54949,440,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_java_rest-api,True,3,83122,661,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_java_satellite,True,4,66887,447,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_java_state-of-tic-tac-toe,True,3,50657,456,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_javascript_forth,True,4,58567,494,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_javascript_go-counting,True,4,51718,284,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_javascript_grade-school,True,3,49417,334,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_javascript_house,True,3,24142,137,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_javascript_list-ops,True,4,34396,212,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_javascript_promises,True,3,67788,696,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_javascript_queen-attack,True,2,28248,172,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_javascript_rational-numbers,True,3,65074,381,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_javascript_react,True,4,80132,701,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_python_dot-dsl,True,3,42856,337,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_python_go-counting,True,4,72889,669,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_python_phone-number,True,2,47888,256,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_rust_dot-dsl,True,5,180572,1410,0.0
+"Nano alone (high, Basalt)",ud-20261223T062155Z,polyglot_rust_macros,False,,15158,80,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_cpp_all-your-base,True,3,37552,254,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_cpp_bank-account,True,4,43430,232,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_cpp_meetup,True,4,70344,663,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_cpp_parallel-letter-frequency,True,2,50986,331,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_cpp_spiral-matrix,True,2,28631,203,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_cpp_sublist,True,2,26772,133,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_go_beer-song,True,3,42614,198,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_go_hexadecimal,False,,63466,342,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_go_palindrome-products,True,3,60891,426,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_go_robot-simulator,False,,259038,2751,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_go_trinary,True,4,38831,226,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_java_connect,True,3,51993,543,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_java_hangman,True,5,68107,658,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_java_rest-api,True,4,80777,671,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_java_satellite,True,3,58754,398,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_java_state-of-tic-tac-toe,True,3,58552,584,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_javascript_forth,True,4,83198,844,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_javascript_go-counting,True,4,67362,450,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_javascript_grade-school,True,4,59671,429,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_javascript_house,True,4,33416,193,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_javascript_list-ops,True,3,53603,398,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_javascript_promises,True,3,51090,513,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_javascript_queen-attack,True,2,31928,224,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_javascript_rational-numbers,True,3,139914,1150,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_javascript_react,True,5,136741,862,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_python_dot-dsl,True,3,35475,182,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_python_go-counting,True,4,53327,356,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_python_phone-number,True,2,44036,382,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_rust_dot-dsl,True,4,123005,829,0.0
+"Nano alone (high, Basalt)",ud-20261223T073313Z,polyglot_rust_macros,False,,22896,119,0.0
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_cpp_all-your-base,True,4,56635,368,0.1031
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_cpp_bank-account,True,3,48831,283,0.2492
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_cpp_meetup,True,4,65565,318,0.1079
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_cpp_parallel-letter-frequency,True,3,61857,356,0.2839
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_cpp_spiral-matrix,True,2,29269,150,0.0991
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_cpp_sublist,True,3,27815,131,0.0992
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_go_beer-song,True,3,61236,305,0.1375
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_go_hexadecimal,False,,61859,370,0.1922
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_go_palindrome-products,True,3,69176,555,0.2364
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_go_robot-simulator,False,,190778,1441,0.5084
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_go_trinary,True,2,36658,234,0.327
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_java_connect,True,4,62332,393,0.283
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_java_hangman,True,4,93342,869,0.359
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_java_rest-api,True,5,92742,615,0.4951
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_java_satellite,True,1,65110,528,0.2709
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_java_state-of-tic-tac-toe,True,3,58310,431,0.2012
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_javascript_forth,True,2,71674,527,0.1915
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_javascript_go-counting,True,3,66095,396,0.1539
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_javascript_grade-school,True,3,58648,323,0.1318
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_javascript_house,True,3,39070,251,0.0874
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_javascript_list-ops,True,3,58807,375,0.1379
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_javascript_promises,True,3,107165,748,0.0907
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_javascript_queen-attack,True,2,34447,223,0.0907
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_javascript_rational-numbers,True,1,78690,468,0.2929
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_javascript_react,True,3,62807,426,0.1377
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_python_dot-dsl,True,3,52327,283,0.1521
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_python_go-counting,True,3,60419,343,0.1347
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_python_phone-number,True,2,40795,234,0.1553
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_rust_dot-dsl,True,3,134907,759,0.2547
+"Nano + Claude (high, Basalt)",ud-20261223T053545Z,polyglot_rust_macros,False,,18664,104,0.081
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_cpp_all-your-base,True,4,49111,362,0.0973
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_cpp_bank-account,True,5,66453,401,0.2496
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_cpp_meetup,True,5,73252,319,0.175
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_cpp_parallel-letter-frequency,True,2,36671,241,0.2663
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_cpp_spiral-matrix,True,2,28127,142,0.0936
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_cpp_sublist,True,2,25984,148,0.1044
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_go_beer-song,True,3,46505,223,0.1443
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_go_hexadecimal,True,6,68447,402,0.2641
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_go_palindrome-products,True,3,57955,420,0.0797
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_go_robot-simulator,False,,109965,1335,0.4457
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_go_trinary,True,2,38733,236,0.1878
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_java_connect,True,3,69321,461,0.3309
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_java_hangman,True,2,70540,376,0.2552
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_java_rest-api,True,3,62578,360,0.271
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_java_satellite,True,2,73384,416,0.4148
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_java_state-of-tic-tac-toe,True,3,61284,371,0.4029
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_javascript_forth,True,4,69892,588,0.2449
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_javascript_go-counting,True,2,63252,471,0.4099
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_javascript_grade-school,True,2,49611,287,0.1318
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_javascript_house,True,3,35357,241,0.1416
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_javascript_list-ops,True,3,62472,510,0.3037
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_javascript_promises,True,3,60858,381,0.0878
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_javascript_queen-attack,True,3,41108,218,0.1563
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_javascript_rational-numbers,True,2,171299,1360,0.5106
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_javascript_react,True,4,63966,735,0.2889
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_python_dot-dsl,True,3,61250,396,0.2141
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_python_go-counting,True,3,45448,230,0.1463
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_python_phone-number,True,2,57507,569,0.2036
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_rust_dot-dsl,True,5,129730,692,0.3247
+"Nano + Claude (high, Basalt)",ud-20261223T083205Z,polyglot_rust_macros,False,,28930,130,0.0828
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_cpp_all-your-base,True,3,38470,332,0.4488
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_cpp_bank-account,True,3,47559,408,0.3445
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_cpp_meetup,True,1,43651,358,0.1067
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_cpp_parallel-letter-frequency,True,2,33611,281,0.2252
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_cpp_spiral-matrix,True,2,24597,211,0.0994
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_cpp_sublist,True,1,21086,150,0.0995
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_go_beer-song,True,3,55233,376,0.0882
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_go_hexadecimal,True,6,89838,723,0.241
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_go_palindrome-products,True,2,82638,862,0.205
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_go_robot-simulator,True,3,205438,2013,0.6842
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_go_trinary,True,1,42740,413,0.136
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_java_connect,True,2,61845,605,0.2835
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_java_hangman,True,3,49821,452,0.2004
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_java_rest-api,True,3,58902,450,0.1233
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_java_satellite,True,2,45706,407,0.1666
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_java_state-of-tic-tac-toe,True,2,58693,510,0.2727
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_javascript_forth,True,2,46369,550,0.0914
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_javascript_go-counting,True,3,62453,622,0.1727
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_javascript_grade-school,True,2,45276,379,0.0763
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_javascript_house,True,3,37945,306,0.0939
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_javascript_list-ops,True,3,73147,663,0.0935
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_javascript_promises,True,3,72589,764,0.3578
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_javascript_queen-attack,True,2,49415,354,0.0845
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_javascript_rational-numbers,True,1,51887,659,0.1833
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_javascript_react,True,1,66904,565,0.3536
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_python_dot-dsl,True,3,72545,548,0.2374
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_python_go-counting,True,4,101565,913,0.1663
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_python_phone-number,True,2,30538,316,0.1507
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_rust_dot-dsl,True,3,117345,946,0.2639
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T132607Z,polyglot_rust_macros,True,2,53804,473,0.0832
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_cpp_all-your-base,True,2,43924,443,0.1888
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_cpp_bank-account,True,2,45327,461,0.1774
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_cpp_meetup,True,4,91079,717,0.213
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_cpp_parallel-letter-frequency,True,1,34472,434,0.1203
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_cpp_spiral-matrix,True,2,42689,480,0.0969
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_cpp_sublist,True,2,50702,383,0.1039
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_go_beer-song,True,3,64875,627,0.1608
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_go_hexadecimal,True,5,121340,1095,0.3404
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_go_palindrome-products,True,2,68942,602,0.0924
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_go_robot-simulator,True,3,100668,1850,0.3383
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_go_trinary,True,2,42883,422,0.1453
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_java_connect,True,2,70601,780,0.1991
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_java_hangman,True,2,61592,623,0.2909
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_java_rest-api,True,2,53739,644,0.3688
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_java_satellite,True,2,74311,719,0.4051
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_java_state-of-tic-tac-toe,True,2,57502,590,0.099
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_javascript_forth,True,3,52855,591,0.0935
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_javascript_go-counting,True,1,50851,494,0.1767
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_javascript_grade-school,True,2,31405,288,0.0759
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_javascript_house,True,3,26414,246,0.0922
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_javascript_list-ops,True,3,55208,559,0.1651
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_javascript_promises,True,3,74985,852,0.2553
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_javascript_queen-attack,True,2,32994,270,0.0916
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_javascript_rational-numbers,True,1,37730,344,0.1054
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_javascript_react,True,1,51410,457,0.0867
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_python_dot-dsl,True,3,64714,552,0.1639
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_python_go-counting,True,4,37562,317,0.1505
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_python_phone-number,True,2,53835,243,0.2247
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_rust_dot-dsl,True,2,70238,564,0.1633
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T142536Z,polyglot_rust_macros,True,2,50939,408,0.1836
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_cpp_all-your-base,True,3,42223,290,0.104
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_cpp_bank-account,True,4,65163,523,0.3521
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_cpp_meetup,True,4,76332,599,0.1199
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_cpp_parallel-letter-frequency,True,1,56827,436,0.3371
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_cpp_spiral-matrix,True,3,29137,201,0.0989
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_cpp_sublist,True,2,54373,382,0.2429
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_go_beer-song,True,3,39374,287,0.1532
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_go_hexadecimal,True,5,78173,626,0.2188
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_go_palindrome-products,True,2,58977,377,0.0904
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_go_robot-simulator,False,,132064,2496,0.3033
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_go_trinary,True,1,43746,419,0.2061
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_java_connect,True,2,48783,500,0.182
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_java_hangman,True,3,50486,359,0.1144
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_java_rest-api,True,2,53472,491,0.3328
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_java_satellite,True,3,97084,1159,0.4035
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_java_state-of-tic-tac-toe,True,2,29915,275,0.1658
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_javascript_forth,True,3,85628,934,0.2114
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_javascript_go-counting,True,2,52651,590,0.111
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_javascript_grade-school,True,2,26210,246,0.0799
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_javascript_house,True,3,40347,455,0.14
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_javascript_list-ops,True,3,62075,477,0.0876
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_javascript_promises,True,3,70926,754,0.0898
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_javascript_queen-attack,True,2,23476,196,0.078
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_javascript_rational-numbers,True,1,30701,307,0.2061
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_javascript_react,True,1,56638,508,0.1656
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_python_dot-dsl,True,3,82339,675,0.2067
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_python_go-counting,True,4,83263,817,0.138
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_python_phone-number,True,2,40165,230,0.0813
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_rust_dot-dsl,True,3,76490,620,0.2801
+"Flash-Next + Opus 5.6 (xhigh, Basalt)",ud-20261223T152612Z,polyglot_rust_macros,True,3,55612,452,0.0899
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_cpp_all-your-base,True,1,43720,399,0.1924
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_cpp_bank-account,True,1,37247,347,0.2797
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_cpp_meetup,True,1,103363,832,0.0922
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_cpp_parallel-letter-frequency,True,1,44554,478,0.2012
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_cpp_spiral-matrix,True,2,38530,249,0.1042
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_cpp_sublist,True,1,28938,221,0.0958
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_go_beer-song,True,3,55415,500,0.0867
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_go_hexadecimal,True,2,63781,542,0.3262
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_go_palindrome-products,True,2,63791,425,0.089
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_go_robot-simulator,True,5,184790,2787,0.5383
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_go_trinary,True,1,28257,241,0.1147
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_java_connect,True,2,27152,242,0.0843
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_java_hangman,True,1,47871,441,0.1605
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_java_rest-api,True,3,77715,617,0.0915
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_java_satellite,True,3,67072,639,0.2692
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_java_state-of-tic-tac-toe,True,1,57958,607,0.1412
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_javascript_forth,True,3,76224,896,0.271
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_javascript_go-counting,True,1,37076,393,0.2234
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_javascript_grade-school,True,2,53191,537,0.2195
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_javascript_house,True,3,41101,369,0.0871
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_javascript_list-ops,True,1,54718,429,0.0861
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_javascript_promises,True,2,67285,691,0.1615
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_javascript_queen-attack,True,2,40531,377,0.0729
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_javascript_rational-numbers,True,2,60866,590,0.1562
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_javascript_react,True,3,77263,613,0.2114
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_python_dot-dsl,True,3,79726,592,0.3367
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_python_go-counting,True,2,51368,314,0.0776
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_python_phone-number,True,2,37715,309,0.1512
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_rust_dot-dsl,True,2,49448,328,0.0939
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T165648Z,polyglot_rust_macros,True,2,68653,545,0.1743
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_cpp_all-your-base,True,1,37135,353,0.0931
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_cpp_bank-account,True,2,28874,290,0.2345
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_cpp_meetup,True,2,84793,1350,0.188
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_cpp_parallel-letter-frequency,True,1,37622,633,0.1045
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_cpp_spiral-matrix,True,3,55800,640,0.1592
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_cpp_sublist,True,1,40471,843,0.1092
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_go_beer-song,True,3,54377,403,0.0865
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_go_hexadecimal,True,2,45754,340,0.1374
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_go_palindrome-products,True,2,55651,592,0.0892
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_go_robot-simulator,False,,451867,4123,0.511
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_go_trinary,True,1,38406,357,0.0721
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_java_connect,True,1,36040,345,0.1655
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_java_hangman,True,2,67561,898,0.1694
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_java_rest-api,True,3,74884,930,0.1897
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_java_satellite,True,2,69937,988,0.212
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_java_state-of-tic-tac-toe,True,1,44493,443,0.1335
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_javascript_forth,True,3,85723,640,0.0762
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_javascript_go-counting,True,3,52836,564,0.0912
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_javascript_grade-school,True,2,53356,431,0.1323
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_javascript_house,True,1,30344,244,0.079
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_javascript_list-ops,True,3,83181,1413,0.0853
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_javascript_promises,True,1,41328,391,0.1948
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_javascript_queen-attack,True,3,44405,695,0.1363
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_javascript_rational-numbers,True,1,48006,550,0.0894
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_javascript_react,True,1,48244,524,0.1414
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_python_dot-dsl,True,3,56583,411,0.0969
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_python_go-counting,True,3,61074,559,0.0759
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_python_phone-number,True,2,49541,330,0.1756
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_rust_dot-dsl,True,3,64592,821,0.0876
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T175554Z,polyglot_rust_macros,True,2,35806,470,0.084
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_cpp_all-your-base,True,2,48857,356,0.1006
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_cpp_bank-account,True,1,44684,387,0.1944
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_cpp_meetup,True,3,83596,653,0.3879
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_cpp_parallel-letter-frequency,True,1,49117,544,0.2135
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_cpp_spiral-matrix,True,1,20257,161,0.0804
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_cpp_sublist,True,2,55685,930,0.2767
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_go_beer-song,True,3,55770,453,0.1382
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_go_hexadecimal,True,1,42044,416,0.142
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_go_palindrome-products,True,2,92873,709,0.1787
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_go_robot-simulator,True,2,115011,1248,0.4451
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_go_trinary,True,2,73546,584,0.3138
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_java_connect,True,1,28399,347,0.0803
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_java_hangman,True,2,59596,570,0.1849
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_java_rest-api,True,2,60736,726,0.2278
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_java_satellite,True,2,46665,397,0.0872
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_java_state-of-tic-tac-toe,True,2,45970,363,0.0802
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_javascript_forth,True,3,80801,1002,0.2997
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_javascript_go-counting,True,2,58268,509,0.1427
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_javascript_grade-school,True,2,34336,260,0.0759
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_javascript_house,True,1,15855,127,0.084
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_javascript_list-ops,True,2,29778,237,0.0714
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_javascript_promises,True,3,57186,535,0.1879
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_javascript_queen-attack,True,1,22340,216,0.0826
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_javascript_rational-numbers,True,2,71807,676,0.2076
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_javascript_react,True,2,45736,382,0.071
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_python_dot-dsl,True,2,57436,463,0.0829
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_python_go-counting,True,4,88857,717,0.1208
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_python_phone-number,True,2,35505,238,0.0832
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_rust_dot-dsl,True,2,75815,591,0.2241
+"Flash-Next + Opus 5.5 (xhigh, Basalt)",ud-20261223T191128Z,polyglot_rust_macros,True,2,40156,497,0.2006
