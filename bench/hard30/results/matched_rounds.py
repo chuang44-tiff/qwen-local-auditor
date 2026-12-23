@@ -16,6 +16,7 @@ PAIRS = [
     ("Qwen4 alone (high)", "Qwen4 + Claude (high)"),
     ("Inkling alone (high)", "Inkling + Claude (high)"),
     ("27B alone (xhigh)", "27B + Claude (xhigh)"),
+    ("Muse alone (xhigh, Basalt)", "Muse + Claude (xhigh, Basalt)"),
 ]
 
 

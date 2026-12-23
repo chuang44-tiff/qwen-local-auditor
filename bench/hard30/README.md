@@ -8,6 +8,10 @@ This is what I saw on my tasks, not a verdict on the model cards.
 
 The write-up with the findings and my take: [WRITEUP.md](WRITEUP.md).
 
+**Update 2026-12-22: Muse Glimmer 1.5 30B.** 28.3 of 30 alone at about half of Flash-Next's output tokens, and
+little gain from a Claude plan: [MUSE.md](MUSE.md). It ran on a different engine (Basalt), so it has its own
+table there. Everything below is the first round (four models, 32 passes, vLLM) unless it says otherwise.
+
 ![Rounds to pass and minutes per run, alone vs with Claude](claude-in-the-loop.png)
 
 ## Results
@@ -32,6 +36,27 @@ Pass wall time is for 5 tasks at a time on one card. Claude $ is what the Claude
 
 Per-pass rows: [`results/per_pass.csv`](results/per_pass.csv) (and `.json`); per-task rows:
 [`results/per_task.csv`](results/per_task.csv). Passes left out, and why: [`results/EXCLUDED.md`](results/EXCLUDED.md).
+
+## Output tokens
+
+"tokens/solved" above is what the harness reports for the main session: its output plus the input the server
+did not have cached. It depends on the engine's cache and leaves subagents out. `per_pass.csv` now also has
+`output_per_solved_k`: only the tokens the model wrote, subagents included, counted from the client's
+transcripts. It is the better column for comparing models:
+
+| Arm | Output tokens per solved, k (mean of passes) |
+|---|---:|
+| Muse alone / + Claude (Basalt) | 39 / 37 |
+| Flash-Next alone (Basalt, 1 pass) | 73 |
+| Flash-Next alone / + Claude | 82 / 57 |
+| 27B alone (xhigh) / + Claude | 93 / 88 |
+| Inkling alone (high) / + Claude | 103 / 70 |
+| Qwen4 alone (high) / + Claude | 375 / 157 |
+
+Qwen4 still writes far more than the rest. Two things look different from the first-round table: Flash-Next
+writes less than the 27B and Inkling instead of about the same, and a Claude plan cuts its output by about 30%
+(82k to 57k), where the old column showed almost no change (96k to 93k). A few Qwen4 and Inkling rounds have no
+recorded session, so their numbers may be slightly low.
 
 ## Reading the numbers
 
@@ -70,7 +95,7 @@ Qwen4 alone (38 Wh for Qwen4 with Claude).
 | `bench/` | the runner scripts, the 30-task list, `score_rounds.py`, env vars and the per-task command ([`bench/README.md`](bench/README.md)) |
 | `results/` | per-pass and per-task CSV/JSON (numbers only), the script that makes them, excluded passes |
 | `recipes/` | one folder per model: `serve.sh` with the exact docker command, image digest, checkpoint, spec decode, effort notes; the patched chat templates; the Flash-Next image build and the YaRN x2 config change |
-| `weights/` | HF revisions and per-file SHA-256 of every checkpoint (60 files) |
+| `weights/` | HF revisions and per-file SHA-256 of every checkpoint (66 files) |
 
 No transcripts, model outputs, reasoning text or task workspaces are included; result files carry only
 scores, counts, tokens, wall times and Claude cost.
@@ -80,8 +105,8 @@ scores, counts, tokens, wall times and Claude cost.
 1. Get the checkpoints at the revisions in [`weights/README.md`](weights/README.md) and check them with
    `sha256sum -c`.
 2. Start one server from `recipes/<model>/serve.sh` (`MODELS=/path/to/models`). Flash-Next needs its image
-   build and YaRN folder first (`recipes/qwen3.8-flash-next-fp4-local/README.md`). One model at a time; all
-   four run at 5 seats and 0.95 GPU memory utilization.
+   build and YaRN folder first (`recipes/qwen3.8-flash-next-fp4-local/README.md`). One model at a time; the
+   four vLLM servers run at 5 seats and 0.95 GPU memory utilization.
 3. Set up the harness: qla, this repository (current `main`; see the note below),
    Claude Code 2.1.335, and the task data and Gradle home described in [`bench/README.md`](bench/README.md).
 4. Set the environment variables for the arm (`bench/README.md`) and run `bench/ud/run-all-r6.sh` three times.
@@ -96,7 +121,7 @@ container after each round and failures go into the next prompt. Claude arms use
 
 - Hardware: 1x NVIDIA RTX PRO 6000 Blackwell Workstation Edition 96 GB, power limit 550 W (card default
   600 W), driver 595.84, CUDA 13.2; AMD Ryzen 9 5900X, 125 GiB RAM, Ubuntu 24.04.5, Linux 7.0.0-44.
-- All four servers share: `--trust-remote-code --max-num-seqs 5 --max-num-batched-tokens 8192
+- The four vLLM servers share: `--trust-remote-code --max-num-seqs 5 --max-num-batched-tokens 8192
   --gpu-memory-utilization 0.95 --kv-cache-dtype fp8 --enable-prefix-caching --enable-auto-tool-choice
   --enable-prompt-tokens-details`, docker `--gpus all --ipc=host`, offline env, models mounted read-only.
 - Sampling: no flags; vLLM used each checkpoint's `generation_config.json`.
