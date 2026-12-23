@@ -752,6 +752,15 @@ blocks has been seen at both rc=0 and rc=8 (see [`limits.md`](limits.md)).
 | 10 | `--send`/`--ask` with `--wait`: `still queued` / `no answer yet` |
 | 11-14 | `--until-done` outcomes (see [`coding.md`](coding.md)); `--send --wait` also uses 11 (`undelivered`) and 12 (`deferred to the next round`), `--ask` 11 (the agent ended without answering) |
 
+## Programs an agent leaves running
+
+On Windows, whatever an agent started and left running (a dev server, a watcher, an
+application) is stopped when the run ends. Between the rounds and calls of one run it stays
+up, so a review round or an `--until-done` check can still use it; a call that is killed, at
+`--timeout` for instance, takes its programs with it at once. Start anything that must outlive
+the run yourself. Not covered: the `--record` call and `QWEN_STREAM=0`. On Linux and macOS
+only a call that is killed takes its programs with it.
+
 ## Examples
 
 ```bash

@@ -111,7 +111,8 @@ bytes (so run_claude's retry path works); 1 for 126/127 after some output or 0/1
 before any result; every other code propagates (negative -> 128 + (-rc)). On
 SIGTERM/SIGINT (and in the abnormal finally) claude's whole process group gets
 SIGTERM, then SIGKILL after at most 2 s (POSIX killpg under start_new_session; a
-Windows Job Object with KILL_ON_JOB_CLOSE), the reader joins with a 1 s cap, and the
+Windows Job Object with KILL_ON_JOB_CLOSE; after a normal end what claude left running
+lives until the run's owner closes the inbox, lib/leftovers.py), the reader joins with a 1 s cap, and the
 driver exits 128 + signum.
 
 `--defer-on-end` (until-done rounds, P2): notes still in `new/` at exit are logged
@@ -137,7 +138,7 @@ import time
 if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import msgdir, notes, side_ask, watch  # noqa: E402
+from lib import leftovers, msgdir, notes, side_ask, watch  # noqa: E402
 
 STREAM_FLAGS = ["--input-format", "stream-json", "--output-format", "stream-json",
                 "--verbose", "--replay-user-messages"]
@@ -272,82 +273,6 @@ def _resolve_claude(argv, bash):
     return [found] + list(argv[1:])
 
 
-if os.name == "nt":                                          # ctypes only on Windows
-    import ctypes
-
-    class _BasicLimit(ctypes.Structure):                     # ntobjapi.h, packed=False
-        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64),
-                    ("PerJobUserTimeLimit", ctypes.c_int64),
-                    ("LimitFlags", ctypes.c_uint32),
-                    ("MinimumWorkingSetSize", ctypes.c_size_t),
-                    ("MaximumWorkingSetSize", ctypes.c_size_t),
-                    ("ActiveProcessLimit", ctypes.c_uint32),
-                    ("Affinity", ctypes.c_size_t),
-                    ("PriorityClass", ctypes.c_uint32),
-                    ("SchedulingClass", ctypes.c_uint32)]
-
-    class _IoCounters(ctypes.Structure):
-        _fields_ = [("ReadOperationCount", ctypes.c_uint64),
-                    ("WriteOperationCount", ctypes.c_uint64),
-                    ("OtherOperationCount", ctypes.c_uint64),
-                    ("ReadTransferCount", ctypes.c_uint64),
-                    ("WriteTransferCount", ctypes.c_uint64),
-                    ("OtherTransferCount", ctypes.c_uint64)]
-
-    class _ExtendedLimit(ctypes.Structure):
-        _fields_ = [("BasicLimitInformation", _BasicLimit),
-                    ("IoInfo", _IoCounters),
-                    ("ProcessMemoryLimit", ctypes.c_size_t),
-                    ("JobMemoryLimit", ctypes.c_size_t),
-                    ("PeakProcessMemoryUsed", ctypes.c_size_t),
-                    ("PeakJobMemoryUsed", ctypes.c_size_t)]
-
-    KILL_ON_JOB_CLOSE = 0x00002000
-    JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
-
-    class _Job:
-        """A Job Object that kills its members when its handle closes: the driver's
-        death -- or its _kill_group -- takes claude's whole subtree with it."""
-
-        def __init__(self):
-            self.handle = None
-            try:
-                kernel32 = ctypes.windll.kernel32
-                handle = kernel32.CreateJobObjectW(None, None)
-                if not handle:
-                    return
-                info = _ExtendedLimit()
-                info.BasicLimitInformation.LimitFlags = KILL_ON_JOB_CLOSE
-                if not kernel32.SetInformationJobObject(
-                        handle, JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,
-                        ctypes.byref(info), ctypes.sizeof(info)):
-                    kernel32.CloseHandle(handle)
-                    return
-                self.handle = handle
-            except Exception:
-                self.handle = None
-
-        def assign(self, proc):
-            # Known gap: Popen has no `handle` (it is `_handle`), so this does nothing
-            # and claude is in no job. Joining it would also end, at every driver exit,
-            # whatever the agent left running on purpose.
-            with contextlib.suppress(Exception):
-                self.add(proc.handle)
-
-        def add(self, handle):
-            if not self.handle:
-                return
-            with contextlib.suppress(Exception):
-                ctypes.windll.kernel32.AssignProcessToJobObject(
-                    self.handle, ctypes.c_void_p(int(handle)))
-
-        def kill(self):
-            if self.handle:
-                with contextlib.suppress(Exception):
-                    ctypes.windll.kernel32.CloseHandle(self.handle)
-                self.handle = None
-
-
 class Driver:
     # Defaults for an instance built without __init__ (an in-process test stubs
     # one up): a driver with no msg dir marks nothing, counts nothing and has no
@@ -474,8 +399,8 @@ class Driver:
             kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
         self.proc = subprocess.Popen(argv, **kwargs)
         if os.name == "nt":
-            self.job = _Job()
-            self.job.assign(self.proc)
+            self.job = leftovers.Job()
+            self.job.add(self.proc)
         self.spawned = True
 
     # ---------------------------------------------------------------- threads
@@ -840,7 +765,7 @@ class Driver:
                 self.interrupted.add(index)
             claimed = [self.interrupts.pop(k) for k in cut]
             for interrupt in claimed:
-                interrupt["cut"] = time.time()
+                interrupt["cut"] = round(time.time(), 3)     # as the log rounds its `t`
             return claimed
         self.interrupts = {k: v for k, v in self.interrupts.items()
                            if not (v["answer"] and v["answer"][1] <= index)
@@ -1112,7 +1037,7 @@ class Driver:
         prompt = side_ask.side_prompt(body["text"], notes.queued_via(self.inbox, note_id),
                                       self._note_header_time(body))
         if os.name == "nt" and self.side_job is None:
-            self.side_job = _Job()           # a terminated driver runs no handler
+            self.side_job = leftovers.Job()           # a terminated driver runs no handler
         self._log_state(note_id, body, "queued", "side")
         entry["thread"] = threading.Thread(
             target=self._side_worker, daemon=True,
@@ -1144,7 +1069,7 @@ class Driver:
         """run()'s on_spawn, called again for each retry. A process that starts after
         _stop_side took its list is not on it: raising makes run() kill it."""
         if self.side_job is not None:
-            self.side_job.add(proc._handle)
+            self.side_job.add(proc)
         with self.cond:
             self.side_procs[note_id] = proc
             stopped = self.side_stopped
@@ -1553,6 +1478,8 @@ class Driver:
                                and (self.signum is not None or self.side_lost))
         except OSError as e:
             self._warn("cannot write $RAW %s (%s)" % (self.raw_path, e))
+        if self.job is not None and clean and self.signum is None:
+            self.job.leave(self.inbox)             # the run's owner ends them
         self._join_side()                          # last: $RAW must not wait for it
         if self.signum is not None:
             return 128 + self.signum

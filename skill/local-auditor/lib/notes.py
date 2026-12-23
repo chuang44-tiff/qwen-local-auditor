@@ -111,7 +111,7 @@ import unicodedata
 if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import watch  # noqa: E402
+from lib import leftovers, watch  # noqa: E402
 
 # ---------------------------------------------------------------- grammar and limits
 ADDRESS_RE = re.compile(r"^[0-9a-f]{12}(/[A-Za-z0-9][A-Za-z0-9._-]{0,63})?$")
@@ -755,6 +755,7 @@ def close_inbox(inbox, reason):
         log_note(inbox, note_id, to_addr, SENDER, "undelivered",
                  reason=reason, text_len=text_len)
         swept.append(note_id)
+    leftovers.end(inbox)                             # what the agent left running (Windows)
     return swept
 
 

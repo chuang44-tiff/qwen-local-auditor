@@ -17,7 +17,7 @@ from __future__ import annotations
 import os
 import threading
 
-from lib import asks, msgdir, notes, supervisor
+from lib import asks, leftovers, msgdir, notes, supervisor
 
 RELAY_POLL = 1.0                 # seconds between two passes over the msg dirs
 
@@ -148,3 +148,5 @@ class TeamRelay:
             stop.set()
             thread.join(timeout=5)
         self.poll_once()
+        for name in list(self._envs):              # what the agents left running (Windows)
+            leftovers.end(self.inbox(name))
